@@ -1,0 +1,32 @@
+# Die Serverfassung für den Betrieb. Einstellungen stehen in der .env daneben (Vorlage: .env.example).
+# Bauen, starten und später erneuern:   docker compose up -d --build
+# Zum Ausprobieren ohne Einrichtung:    docker-compose.local.yml
+name: klassenplaner
+services:
+  klassenplaner:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    # Gilt vor der .env: PORT dort meint den Anschluss auf dem Server, nicht den im Container.
+    environment:
+      HOST: ""
+      PORT: "8095"
+      DATEN: /daten
+      PROXY_VERTRAUEN: "1"
+    # Nur für den Proxy auf diesem Rechner. Stünde der Anschluss allen offen, käme man an HTTPS vorbei
+    # und könnte sich mit X-Real-IP als erlaubter Rechner ausgeben.
+    ports:
+      - "127.0.0.1:${PORT:-8095}:8095"
+    volumes:
+      - daten:/daten
+      - ./zertifikate:/zertifikate:ro
+    # Der Server schreibt nur nach /daten und braucht keine Sonderrechte.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Anders als die Vorgabe begrenzt dieser Treiber das Protokoll von selbst.
+    logging:
+      driver: local
+volumes:
+  daten:
+    name: klassenplaner-daten

@@ -22,7 +22,7 @@ bekannte_datei() {
 	docs/bedienungsanleitung_icons.pdf | 'docs/prinzipien der klasseneinteilung.pdf') return 0 ;;
 	scripts/git-hooks/pre-commit | scripts/git-hooks/pre-push | scripts/git-hooks/commit-msg) return 0 ;;
 	scripts/git-hooks/keine-daten.sh | scripts/git-hooks/nie-oeffentlich.pl) return 0 ;;
-	.gitignore | license) return 0 ;;
+	.gitignore | license | dockerfile | .dockerignore | .env.example) return 0 ;;
 	esac
 	return 1
 }

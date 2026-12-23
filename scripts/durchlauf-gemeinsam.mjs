@@ -7,6 +7,7 @@
  * Servers geht es ohne Verlust weiter. Dazu Bildschirmfotos, hell und dunkel.
  *
  *   npm run build:server && npm run durchlauf:gemeinsam [-- ausgabeordner]
+ *   docker build -t klassenplaner . && IMAGE=klassenplaner npm run durchlauf:gemeinsam
  *
  * Braucht Go und Chrome, siehe browser.mjs. Alle Personen und Kinder sind erfunden.
  */
@@ -22,7 +23,9 @@ const PROGRAMM = path.join(AUSGABE, process.platform === 'win32' ? 'server.exe' 
 fs.mkdirSync(AUSGABE, { recursive: true });
 // Bilder eines früheren, vielleicht abgebrochenen Laufs sähen aus, als gehörten sie zu diesem.
 for (const name of fs.readdirSync(AUSGABE)) if (/^[ab]\d\d-.*\.png$/.test(name)) fs.rmSync(path.join(AUSGABE, name));
-execFileSync('go', ['build', '-o', PROGRAMM, '.'], { cwd: path.join(WURZEL, 'server'), stdio: 'inherit' });
+// Mit IMAGE steht statt des Programms von hier ein Docker-Image auf dem Prüfstand.
+const IMAGE = process.env.IMAGE;
+if (!IMAGE) execFileSync('go', ['build', '-o', PROGRAMM, '.'], { cwd: path.join(WURZEL, 'server'), stdio: 'inherit' });
 
 function pruefe(was, stimmt) {
     if (!stimmt) throw new Error(`Stimmt nicht: ${was}`);
@@ -78,7 +81,16 @@ class Buehne {
     }
 
     async starte() {
-        this.server = spawn(PROGRAMM, ['-probe'], { env: { ...process.env, PORT: this.port, DATEN: this.daten }, stdio: 'ignore' });
+        if (IMAGE) {
+            // Unter dem eigenen Konto, weil der Datenordner hier keiner aus dem Image ist. Sonst so
+            // eingesperrt wie in docker-compose.yml.
+            fs.mkdirSync(this.daten, { recursive: true });
+            this.server = spawn('docker', ['run', '--rm', '--read-only', '--cap-drop=ALL', '--security-opt=no-new-privileges:true',
+                `--user=${process.getuid()}:${process.getgid()}`, `--volume=${this.daten}:/daten`, '--env=HOST=0.0.0.0',
+                `--publish=127.0.0.1:${this.port}:8095`, IMAGE, '-probe'], { stdio: 'ignore' });
+        } else {
+            this.server = spawn(PROGRAMM, ['-probe'], { env: { ...process.env, PORT: this.port, DATEN: this.daten }, stdio: 'ignore' });
+        }
         await bis('Der Server antwortet', () => fetch(this.hier + '/healthz').then(a => a.ok, () => false));
     }
 

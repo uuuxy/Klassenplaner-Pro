@@ -58,3 +58,8 @@ Klassenplanung_*.json
 /server/klassenplaner-server*
 daten/
 probedaten/
+
+# Einstellungen des Servers samt Passwort des Dienstkontos. Die Vorlage ist .env.example.
+.env
+/zertifikate/
+/sicherung*/

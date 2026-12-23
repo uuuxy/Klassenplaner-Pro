@@ -1,0 +1,17 @@
+# Zum Ausprobieren auf dem eigenen Rechner: erfundene Leute, kein Passwort, http://localhost:8095
+#   docker compose -f docker-compose.local.yml up -d --build
+# Beenden mit „down“ statt „up …“, mit „down -v“ sind auch die Daten weg.
+name: klassenplaner-probe
+services:
+  klassenplaner:
+    build: .
+    command: ["-probe"]
+    environment:
+      HOST: 0.0.0.0
+    # 127.0.0.1 muss stehen bleiben: Hier kommt jeder ohne Passwort herein.
+    ports:
+      - "127.0.0.1:8095:8095"
+    volumes:
+      - daten:/daten
+volumes:
+  daten:

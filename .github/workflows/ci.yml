@@ -126,6 +126,12 @@ jobs:
       - run: npm ci
       - run: npm run build:server
       - run: npm run durchlauf:gemeinsam
+      # Dasselbe noch einmal mit dem Image: Dort läuft der Server ohne Shell, ohne Rechte und unter
+      # einem anderen Konto.
+      - run: docker build -t klassenplaner .
+      - run: npm run durchlauf:gemeinsam
+        env:
+          IMAGE: klassenplaner
       - name: Bildschirmfotos nach einem Fehler
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

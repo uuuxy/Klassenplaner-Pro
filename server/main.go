@@ -24,11 +24,34 @@ var gebaut embed.FS
 
 func main() {
 	probe := flag.Bool("probe", false, "zum Ausprobieren: nur dieser Rechner, erfundene Leute, kein Passwort")
+	nachfrage := flag.Bool("gesund", false, "fragt den laufenden Server, ob er antwortet (für Docker)")
 	flag.Parse()
+	if *nachfrage {
+		if err := gesund(); err != nil {
+			slog.Error("Der Server antwortet nicht", "fehler", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := starte(*probe); err != nil {
 		slog.Error("Start abgebrochen", "fehler", err)
 		os.Exit(1)
 	}
+}
+
+// gesund fragt den Server im selben Container. Das Image hat weder Shell noch curl, die das könnten.
+func gesund() error {
+	// Ein eigener Transport, damit ein HTTP_PROXY aus der Umgebung nicht dazwischenkommt.
+	k := http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{}}
+	antwort, err := k.Get("http://" + net.JoinHostPort(wert("HOST", "127.0.0.1"), wert("PORT", "8095")) + "/healthz")
+	if err != nil {
+		return err
+	}
+	defer antwort.Body.Close()
+	if antwort.StatusCode != http.StatusOK {
+		return errors.New(antwort.Status)
+	}
+	return nil
 }
 
 func starte(probe bool) error {

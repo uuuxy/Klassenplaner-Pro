@@ -135,6 +135,9 @@ func (a *app) sicherheit(weiter http.Handler) http.Handler {
 		h.Set("X-Frame-Options", rahmenAlt)
 		h.Set("Cache-Control", "no-store")
 		switch {
+		// Docker fragt aus dem Container heraus und steht in keiner Liste erlaubter Rechner. Mehr als „ok“
+		// erfährt hier niemand.
+		case r.URL.Path == "/healthz":
 		case !a.konf.netzErlaubt(a.clientIP(r)):
 			fehler(w, http.StatusForbidden, "Von diesem Rechner aus ist der Klassenplaner nicht freigegeben.")
 			return

@@ -53,11 +53,11 @@ Zum Ausprobieren ohne echte Daten erzeugt `npm run testdaten` einen erfundenen J
 
 Neben der Einzeldatei gibt es eine Serverfassung: Mehrere Lehrkräfte arbeiten gleichzeitig am selben
 Plan und sehen jede Änderung sofort. Sie läuft auf einem Rechner der Schule, mit Anmeldung über deren
-Verzeichnisdienst. Zum Ausprobieren mit erfundenen Personen und Kindern brauchst du außerdem
-[Go](https://go.dev/dl/):
+Verzeichnisdienst. Zum Ausprobieren mit erfundenen Personen und Kindern genügt
+[Docker](https://docs.docker.com/get-started/get-docker/):
 
 ```sh
-npm run probe
+docker compose -f docker-compose.local.yml up -d --build
 ```
 
 Danach öffnest du <http://localhost:8095>. Alles Weitere steht in der

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -249,6 +250,31 @@ func TestNurErlaubteRechner(t *testing.T) {
 	if w := frage(a, r); w.Code != http.StatusOK {
 		t.Errorf("hinter dem Proxy: %d", w.Code)
 	}
+	// Der Gesundheitscheck von Docker kommt aus dem Container, nicht von einem Schulrechner. Mit einem
+	// 403 hier gälte ein Server als krank, sobald jemand ERLAUBTE_NETZE setzt.
+	krank := false
+	dienst := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if krank {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		a.routen().ServeHTTP(w, r)
+	}))
+	defer dienst.Close()
+	host, port, _ := net.SplitHostPort(dienst.Listener.Addr().String())
+	t.Setenv("HOST", host)
+	t.Setenv("PORT", port)
+	if err := gesund(); err != nil {
+		t.Errorf("Gesundheitscheck: %v", err)
+	}
+	krank = true
+	if gesund() == nil {
+		t.Error("ein Server, der nur Fehler liefert, gilt als gesund")
+	}
+	dienst.Close()
+	if gesund() == nil {
+		t.Error("ein Server, der nicht läuft, gilt als gesund")
+	}
 }
 
 func TestOberflaeche(t *testing.T) {
@@ -281,6 +307,10 @@ func TestEinstellungen(t *testing.T) {
 	}
 	if k, err := ladeKonfiguration(true); err != nil || k.Adresse != "127.0.0.1:8095" || k.Daten != "probedaten" {
 		t.Errorf("Probebetrieb: %q %v", k.Adresse, err)
+	}
+	t.Setenv("HOST", "0.0.0.0")
+	if k, err := ladeKonfiguration(true); err != nil || k.Adresse != "0.0.0.0:8095" {
+		t.Errorf("Probebetrieb im Container: %q %v", k.Adresse, err)
 	}
 	t.Setenv("ERLAUBTE_NETZE", "10.1.2.0/24,keller")
 	if _, err := ladeKonfiguration(true); err == nil {

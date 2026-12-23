@@ -26,6 +26,7 @@ J5-Profil. Für die Anzeige werden daraus „Gymnasium" und „Förderklasse".
 | `npm run build` | erzeugt `dist/Klassenplaner-Pro.html` |
 | `npm run durchlauf` | fährt die gebaute App im Browser durch und prüft die Icons |
 | `npm run probe` | startet die Serverfassung zum Ausprobieren auf <http://localhost:8095> |
+| `docker compose -f docker-compose.local.yml up -d --build` | dasselbe im Container, ohne Node und Go auf dem Rechner |
 | `npm run test:server` | nur `go vet` und die Tests des Servers |
 | `npm run build:server` | baut die Oberfläche der Serverfassung nach `server/oberflaeche/bau` |
 | `npm run durchlauf:gemeinsam` | fährt sie mit mehreren Personen zugleich durch |
@@ -174,6 +175,9 @@ von dem das Fenster ausging. So macht niemand die Arbeit anderer zunichte.
 - **Jede Änderung muss über `saveToLocalStorage` gehen**, auch wenn der Name nach der Einzeldatei
   klingt: Dort erfährt `mitarbeit.svelte.ts` davon.
 - **Rechte prüft der Server.** `darfEinteilen` in der Oberfläche blendet nur aus, was er ablehnte.
+- **Image** (`Dockerfile`, `docker-compose.yml`): Der Server schreibt nur nach `/daten`, alles andere ist
+  gesperrt. Was der Bau neu braucht, muss in `.dockerignore` freigegeben werden. Nach Änderungen daran
+  prüft `IMAGE=… npm run durchlauf:gemeinsam` das fertige Image.
 - **Ohne HTTPS** fehlen dem Browser Teile von `crypto`, etwa `randomUUID`. Unter `localhost` fällt das
   nicht auf, beim Zugriff von einem anderen Rechner schon.
 

@@ -17,20 +17,25 @@ Die Einzeldatei bleibt, wie sie ist. Eine Projektdatei von dort lässt sich hier
 
 ## Ausprobieren
 
-Dafür brauchst du [Node.js](https://nodejs.org) und [Go](https://go.dev/dl/).
+Mit [Docker](https://docs.docker.com/get-started/get-docker/) genügt ein Befehl im Ordner des
+Programms:
 
 ```sh
-npm ci
-npm run probe
+docker compose -f docker-compose.local.yml up -d --build
 ```
 
 Dann öffnest du <http://localhost:8095>. Im Probebetrieb gibt es kein Passwort, du wählst eine
 erfundene Person aus. Zwei Fenster sind zwei Personen, oder du nimmst gleich „Klara Meier und Arne
 Schulz nebeneinander“. Der Knopf „Mit erfundenen Kindern füllen“ legt einen Plan an.
 
+Mit `docker compose -f docker-compose.local.yml down` hört er wieder auf, mit `down -v` sind auch die
+erfundenen Daten weg.
+
+Ohne Docker geht es mit [Node.js](https://nodejs.org) und [Go](https://go.dev/dl/): `npm ci`, dann
+`npm run probe`. Die Daten liegen dann in `server/probedaten`.
+
 Der Probebetrieb ist nur auf diesem Rechner zu erreichen und startet nicht, wenn eine Anmeldung
-eingerichtet ist. Seine Daten liegen in `server/probedaten`; ist der Ordner gelöscht, beginnt alles
-von vorn.
+eingerichtet ist.
 
 ## Wer was darf
 
@@ -52,7 +57,28 @@ Daten auf einem Server. Das entscheidet die Schulleitung zusammen mit der oder d
 Datenschutzbeauftragten. Der Verlauf hält außerdem fest, wer vom Kollegium wann was geändert hat.
 Auch das gehört in dieses Gespräch.
 
-### Bauen
+### Mit Docker
+
+Auf dem Server braucht es nur Docker und Git. Die Serverfassung liegt auf einem eigenen Zweig:
+
+```sh
+git clone -b gemeinsam-bearbeiten https://github.com/uuuxy/Klassenplaner-Pro.git
+cd Klassenplaner-Pro
+cp .env.example .env && chmod 600 .env
+```
+
+In der `.env` trägst du die [Einstellungen](#einstellungen) ein. Dann baut und startet ein Befehl
+alles, und nach einem Neustart des Rechners kommt der Klassenplaner von selbst wieder:
+
+```sh
+docker compose up -d --build
+docker compose logs
+```
+
+Er ist danach nur auf dem Server selbst zu erreichen, unter `127.0.0.1:8095`. Für alle anderen gehört
+[HTTPS](#https) davor.
+
+### Ohne Docker
 
 ```sh
 npm ci
@@ -61,22 +87,26 @@ GOOS=linux GOARCH=amd64 go -C server build -trimpath -o klassenplaner-server .
 ```
 
 Das ergibt eine einzige Datei, `server/klassenplaner-server`. Sie bringt die Oberfläche und alle
-Lizenztexte mit. Auf dem Server braucht es weder Node.js noch Go noch eine Datenbank.
+Lizenztexte mit. Auf dem Server braucht es dann weder Node.js noch Go. Die Einstellungen kommen als
+Umgebungsvariablen, und `HOST=127.0.0.1` und `PROXY_VERTRAUEN=1` gehören hier von Hand dazu. Ohne
+`HOST` käme man am Proxy vorbei und könnte sich als erlaubter Rechner ausgeben. Ohne
+`PROXY_VERTRAUEN` hielte der Server alle für ein und denselben Rechner.
 
 ### Einstellungen
 
-Alle kommen als Umgebungsvariablen. Fehlt etwas Nötiges, startet der Server nicht und sagt, was.
+Fehlt etwas Nötiges, startet der Server nicht und sagt, was. Mit Docker stehen sie in der `.env`; `HOST`,
+`DATEN` und `PROXY_VERTRAUEN` sind dort schon richtig gesetzt.
 
 | Name | Bedeutung |
 | --- | --- |
 | `LDAP_URL` | Verzeichnisdienst der Schule: `ldaps://host:636`, oder `ldap://host:389` mit STARTTLS. Unverschlüsselt geht es nicht. |
-| `LDAP_CA_DATEI` | Zertifizierungsstelle der Schule als PEM-Datei, falls das Zertifikat des Verzeichnisdienstes von ihr stammt |
+| `LDAP_CA_DATEI` | Zertifizierungsstelle der Schule als PEM-Datei, falls das Zertifikat des Verzeichnisdienstes von ihr stammt. Mit Docker kommt sie in den Ordner `zertifikate`, und hier steht `/zertifikate/schule.pem`. |
 | `LDAP_BIND_DN`, `LDAP_BIND_PASSWORT` | Dienstkonto, das nach dem Anmeldenamen sucht. Leserecht genügt. |
 | `LDAP_BASIS_DN` | wo gesucht wird; mehrere Ordner mit `;` trennen |
 | `LDAP_FILTER` | wie gesucht wird, `%s` ist der Anmeldename. Am besten gleich auf das Kollegium begrenzen: `(&(sAMAccountName=%s)(memberOf=CN=Kollegium,DC=schule,DC=example))` |
 | `ADMINS` | Anmeldenamen, die immer Rollen vergeben dürfen, mit Komma getrennt. Mindestens einer, sonst kann niemand anfangen. |
 | `ERLAUBTE_NETZE` | Netze und einzelne Rechner, die den Server erreichen dürfen, etwa `10.1.2.0/24, 10.1.5.17`. Leer heißt alle. |
-| `HOST`, `PORT` | worauf der Server hört; ohne Angabe Port 8095 auf allen Adressen |
+| `HOST`, `PORT` | worauf der Server hört; ohne Angabe Port 8095 auf allen Adressen. Mit Docker ist `PORT` der Anschluss für den Proxy. |
 | `PROXY_VERTRAUEN` | `1`, wenn ein Proxy davorsteht und `X-Real-IP` setzt |
 | `DATEN` | Ordner für Pläne und Rollen; ohne Angabe `daten` im Arbeitsverzeichnis |
 | `SCHULNAME` | steht über der Anmeldung |
@@ -86,34 +116,70 @@ gingen die Passwörter lesbar durchs Netz.
 
 ### HTTPS
 
-Der Server selbst spricht nur HTTP. Davor gehört ein Proxy mit Zertifikat, zum Beispiel nginx auf
-demselben Rechner:
+Der Server selbst spricht nur HTTP. Davor gehört ein Proxy mit Zertifikat. Am besten bekommt der
+Klassenplaner dort einen eigenen Port, den die Firewall der Schule nicht weiterleitet, hier 8443. Dann
+kommt von außen gar nichts an.
+
+Mit Caddy auf demselben Rechner:
+
+```caddyfile
+planer.schule.example:8443 {
+	reverse_proxy 127.0.0.1:8095 {
+		header_up X-Real-IP {remote_host}
+	}
+}
+```
+
+Läuft Caddy selbst in einem Container, heißt das Ziel `klassenplaner:8095`. Dazu kommen die beiden
+letzten Zeilen aus `.env.example`, und der Container von Caddy muss den Port 8443 freigeben.
+
+Mit nginx:
 
 ```nginx
 location / {
     proxy_pass http://127.0.0.1:8095;
     proxy_http_version 1.1;
-    proxy_set_header Host $host;
+    # Nicht $host: Dem fehlt der Port, und der Server hielte die eigene Seite für eine fremde.
+    proxy_set_header Host $http_host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection "upgrade";
 }
 ```
 
-Dazu gehören `HOST=127.0.0.1` und `PROXY_VERTRAUEN=1`. Ohne `HOST` käme man am Proxy vorbei und
-könnte sich als erlaubter Rechner ausgeben. Ohne `PROXY_VERTRAUEN` hielte der Server alle für ein und
-denselben Rechner.
-
 ### Betrieb
 
 - **Daten:** Im Ordner `DATEN` liegen `rollen.json` und je Jahrgang der Plan, sein Verlauf und bis zu
-  drei Pläne von vor einer neuen Liste. Lesen darf ihn nur das Konto, unter dem der Server läuft.
-- **Sichern:** den Ordner kopieren. Das geht im laufenden Betrieb. Zurückspielen: Server anhalten,
-  Ordner ersetzen, Server starten.
+  drei Pläne von vor einer neuen Liste. Lesen darf ihn nur das Konto, unter dem der Server läuft. Mit
+  Docker ist es das Volume `klassenplaner-daten`. Es bleibt bei jeder neuen Fassung erhalten, erst
+  `docker compose down -v` löscht es.
+- **Sichern und zurückspielen:** Den Ordner zu kopieren genügt, auch im laufenden Betrieb. Die Befehle
+  für Docker stehen [unten](#sichern-mit-docker). Zum Zurückspielen den Server anhalten, den Ordner
+  ersetzen und den Server starten.
 - **Löschen:** „Plan für alle löschen“ im Menü entfernt den Plan, seinen Verlauf und die früheren
   Stände von der Platte. In euren Sicherungen steht er dann noch.
 - **Neustart:** Der Plan ist danach wieder da, aber alle melden sich neu an. Sonst gilt eine
   Anmeldung zwölf Stunden.
-- **Neue Fassung:** die Datei ersetzen und neu starten. Mit der nächsten Anmeldung haben sie alle.
-- **Protokoll:** Der Server meldet Störungen auf der Konsole. Namen von Kindern und Anmeldenamen
-  schreibt er nicht dazu.
+- **Neue Fassung:** `git pull && docker compose up -d --build`, ohne Docker die Datei ersetzen und neu
+  starten. Mit der nächsten Anmeldung haben sie alle.
+- **Protokoll:** Der Server meldet Störungen auf der Konsole, mit Docker zeigt sie `docker compose logs`.
+  Namen von Kindern und Anmeldenamen schreibt er nicht dazu.
+
+### Sichern mit Docker
+
+```sh
+docker compose cp klassenplaner:/daten "sicherung-$(date +%F-%H%M)"
+```
+
+Darin stehen die Namen der Kinder. Die Sicherung gehört also auf ein geschütztes Laufwerk, und ihr
+braucht eine Frist, nach der sie gelöscht wird.
+
+Zurückspielen, der Name in der ersten Zeile ist der Ordner der Sicherung:
+
+```sh
+SICHERUNG=sicherung-2027-02-01-1800
+docker compose stop
+docker run --rm -v klassenplaner-daten:/daten -v "$PWD/$SICHERUNG:/sicherung:ro" alpine sh -c \
+  'test -f /sicherung/rollen.json && rm -rf /daten/* && cp -R /sicherung/. /daten && chown -R 65532:65532 /daten'
+docker compose start
+```
