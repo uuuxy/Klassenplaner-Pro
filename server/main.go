@@ -86,9 +86,6 @@ func starte(probe bool) error {
 		if len(konf.Admins) == 0 {
 			slog.Warn("ADMINS ist leer: Solange niemand Schulleitung ist, kann keiner Rollen vergeben.")
 		}
-		if len(konf.Netze) == 0 {
-			slog.Warn("ERLAUBTE_NETZE ist leer: Jeder Rechner, der diesen Server erreicht, sieht die Anmeldung.")
-		}
 	}
 	go func() {
 		<-laeuft.Done()

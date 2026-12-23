@@ -23,7 +23,7 @@ type konfiguration struct {
 	Schulname      string
 	Admins         map[string]bool
 	ProxyVertrauen bool
-	// Netze, aus denen der Server Anfragen annimmt; leer heißt aus allen.
+	// Netze, aus denen der Server Anfragen annimmt. Leer, also aus allen, sind sie nur im Probebetrieb.
 	Netze []netip.Prefix
 	LDAP  ldapKonfig
 }
@@ -64,6 +64,10 @@ func ladeKonfiguration(probe bool) (konfiguration, error) {
 		return k, nil
 	case !k.LDAP.istEingerichtet():
 		return k, errors.New("LDAP_URL fehlt, ohne Verzeichnisdienst kann sich niemand anmelden (zum Ausprobieren: -probe)")
+	case len(k.Netze) == 0:
+		// Ein vergessener Eintrag soll niemanden hereinlassen. Wer wirklich alle meint, schreibt es hin.
+		return k, errors.New("ERLAUBTE_NETZE fehlt: Welche Rechner dürfen den Klassenplaner öffnen? Zum Beispiel " +
+			"10.1.2.0/24, 10.1.5.17 (wirklich alle: 0.0.0.0/0, ::/0)")
 	}
 	return k, k.LDAP.pruefe()
 }

@@ -59,10 +59,10 @@ Auch das gehört in dieses Gespräch.
 
 ### Mit Docker
 
-Auf dem Server braucht es nur Docker und Git. Die Serverfassung liegt auf einem eigenen Zweig:
+Auf dem Server braucht es nur Docker und Git:
 
 ```sh
-git clone -b gemeinsam-bearbeiten https://github.com/uuuxy/Klassenplaner-Pro.git
+git clone https://github.com/uuuxy/Klassenplaner-Pro.git
 cd Klassenplaner-Pro
 cp .env.example .env && chmod 600 .env
 ```
@@ -105,7 +105,7 @@ Fehlt etwas Nötiges, startet der Server nicht und sagt, was. Mit Docker stehen 
 | `LDAP_BASIS_DN` | wo gesucht wird; mehrere Ordner mit `;` trennen |
 | `LDAP_FILTER` | wie gesucht wird, `%s` ist der Anmeldename. Am besten gleich auf das Kollegium begrenzen: `(&(sAMAccountName=%s)(memberOf=CN=Kollegium,DC=schule,DC=example))` |
 | `ADMINS` | Anmeldenamen, die immer Rollen vergeben dürfen, mit Komma getrennt. Mindestens einer, sonst kann niemand anfangen. |
-| `ERLAUBTE_NETZE` | Netze und einzelne Rechner, die den Server erreichen dürfen, etwa `10.1.2.0/24, 10.1.5.17`. Leer heißt alle. |
+| `ERLAUBTE_NETZE` | Netze und einzelne Rechner, die hineindürfen, etwa `10.1.2.0/24, 10.1.5.17`. Ein einzelner Rechner braucht dafür eine feste Adresse. Alle anderen sehen nur eine Absage, in der ihre Adresse steht. Ohne Angabe startet der Server nicht; wirklich alle wären `0.0.0.0/0, ::/0`. |
 | `HOST`, `PORT` | worauf der Server hört; ohne Angabe Port 8095 auf allen Adressen. Mit Docker ist `PORT` der Anschluss für den Proxy. |
 | `PROXY_VERTRAUEN` | `1`, wenn ein Proxy davorsteht und `X-Real-IP` setzt |
 | `DATEN` | Ordner für Pläne und Rollen; ohne Angabe `daten` im Arbeitsverzeichnis |

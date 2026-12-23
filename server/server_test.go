@@ -243,8 +243,14 @@ func TestNurErlaubteRechner(t *testing.T) {
 	a := neueTestApp(t, konfiguration{Netze: konf.Netze})
 	r := anfrage("GET", "/", nil)
 	r.RemoteAddr, r.Header["X-Real-Ip"] = "172.16.0.1:9", []string{"10.1.2.77"}
-	if w := frage(a, r); w.Code != http.StatusForbidden {
-		t.Errorf("der gefälschte Kopf half: %d", w.Code)
+	// Die Absage nennt die Adresse, die in der Liste fehlt: auf der Seite als Text, sonst als JSON.
+	if w := frage(a, r); w.Code != http.StatusForbidden || !strings.HasPrefix(w.Body.String(), "Von diesem Rechner aus (172.16.0.1)") {
+		t.Errorf("der gefälschte Kopf half: %d %s", w.Code, w.Body)
+	}
+	api := anfrage("GET", "/api/start", nil)
+	api.RemoteAddr = "172.16.0.1:9"
+	if w := frage(a, api); w.Code != http.StatusForbidden || !strings.HasPrefix(w.Body.String(), `{"fehler":"Von diesem Rechner aus (172.16.0.1)`) {
+		t.Errorf("Absage an das Programm: %d %s", w.Code, w.Body)
 	}
 	a.konf.ProxyVertrauen = true
 	if w := frage(a, r); w.Code != http.StatusOK {
@@ -329,6 +335,13 @@ func TestEinstellungen(t *testing.T) {
 	t.Setenv("LDAP_BASIS_DN", "dc=example")
 	t.Setenv("LDAP_FILTER", "(sAMAccountName=%s)")
 	t.Setenv("ADMINS", "Tilo.Vogel")
+	if _, err := ladeKonfiguration(false); err == nil || !strings.Contains(err.Error(), "ERLAUBTE_NETZE") {
+		t.Errorf("ohne Liste der erlaubten Rechner stünde der Server allen offen: %v", err)
+	}
+	t.Setenv("ERLAUBTE_NETZE", "0.0.0.0/0, ::/0")
+	if k, err := ladeKonfiguration(false); err != nil || !k.netzErlaubt("10.1.2.3") || !k.netzErlaubt("2001:db8::7") {
+		t.Errorf("ausdrücklich alle: %+v %v", k.Netze, err)
+	}
 	if k, err := ladeKonfiguration(false); err != nil || !k.Admins["tilo.vogel"] || k.Adresse != ":8095" {
 		t.Errorf("%+v %v", k, err)
 	}

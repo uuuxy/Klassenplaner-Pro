@@ -134,12 +134,19 @@ func (a *app) sicherheit(weiter http.Handler) http.Handler {
 		h.Set("Referrer-Policy", "same-origin")
 		h.Set("X-Frame-Options", rahmenAlt)
 		h.Set("Cache-Control", "no-store")
+		ip := a.clientIP(r)
 		switch {
 		// Docker fragt aus dem Container heraus und steht in keiner Liste erlaubter Rechner. Mehr als „ok“
 		// erfährt hier niemand.
 		case r.URL.Path == "/healthz":
-		case !a.konf.netzErlaubt(a.clientIP(r)):
-			fehler(w, http.StatusForbidden, "Von diesem Rechner aus ist der Klassenplaner nicht freigegeben.")
+		case !a.konf.netzErlaubt(ip):
+			// Mit der Adresse, damit jemand sagen kann, welcher Rechner in die Liste gehört.
+			absage := "Von diesem Rechner aus (" + ip + ") ist der Klassenplaner nicht freigegeben."
+			if strings.HasPrefix(r.URL.Path, "/api/") {
+				fehler(w, http.StatusForbidden, absage)
+			} else {
+				http.Error(w, absage, http.StatusForbidden)
+			}
 			return
 		// Im Probebetrieb fragt niemand nach einem Passwort. Ohne diese Prüfung könnte eine fremde
 		// Webseite ihren eigenen Namen auf diesen Rechner zeigen lassen und hier mitlesen.
