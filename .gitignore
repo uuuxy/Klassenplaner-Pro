@@ -1,0 +1,52 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+coverage
+
+# Streu-Artefakte aus automatisierten PRs (Backup-Kopien, Ad-hoc-Skripte).
+# Echte Benchmarks gehören nach benchmarks/ und werden davon nicht erfasst.
+*.orig
+*.bak
+*.rej
+*.patch
+test_perf.*
+/benchmark.*
+/bench.*
+
+# Erzeugt, wenn tsconfig.node.json versehentlich mit composite/emit läuft
+/vite.config.js
+/vite.config.d.ts
+
+# Ausgabe von scripts/durchlauf.mjs (Screenshots)
+/durchlauf/
+
+# Schülerlisten und gespeicherte Projekte enthalten Namen, Bemerkungen und
+# Förderschwerpunkte echter Kinder. Sie bleiben ausnahmslos draußen: Was einmal
+# hochgeladen ist, bleibt auch nach dem Löschen in der Geschichte lesbar.
+*.csv
+*.xls
+*.xlsx
+*.xlsm
+*.ods
+Klassenplanung_*.json

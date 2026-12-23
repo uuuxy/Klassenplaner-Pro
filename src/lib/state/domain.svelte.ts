@@ -1,0 +1,1278 @@
+import type { Student, Klasse, UndoState, ProjectData, Profile, SchoolFormSettings, Kennzahlen, Wurf } from '../types';
+import { toastState } from '../toast.svelte';
+import { decodeCSVBuffer, parseCSV, type SpaltenZuordnung } from '../parser/csvParser';
+import { resolveStudentName, buildNameIndex } from '../algorithm/nameResolver';
+import { cleanName, tryFixUTF8Garbage, generateStudentKey } from '../utils/stringUtils';
+import { secureRandom } from '../utils/mathUtils';
+import { assignUnassignedWithScoring, shuffleAndDistribute } from '../algorithm/distributor';
+import { addToMap } from '../algorithm/namensIndex';
+import { getEffectiveSize, istUeberfuellt } from '../algorithm/klassen';
+import { beurteileWunsch, bliebOhneWunsch, type Wunschstand } from '../algorithm/wunschstand';
+import { erstelleRahmen } from '../algorithm/bewertung';
+import { schlageVor, type Vorschlag } from '../algorithm/vorschlaege';
+import { sortByWishDependenciesInSubset } from '../algorithm/wunschgraph';
+import { baueKlassenGeruest } from '../algorithm/klassenGeruest';
+import { verschmelzeSchueler } from './schuelerSync';
+import {
+    saveStateToLocalStorage, loadStateFromLocalStorage, loescheGespeichertenStand, pruefeAnderesFenster,
+    importProjectData, exportProjectData
+} from '../persistence';
+import { uiState } from './ui.svelte';
+
+const PROFILES = {
+    J7: { id: 'j7', title: 'Jahrgang 7 (R/H)', tags: ['BKU', 'Spanisch'], showGS: false, defaultMaxGym: null, defaultMaxFoe: null },
+    J5: { id: 'j5', title: 'Jahrgang 5 (Gym/Fö)', tags: ['Bläserklasse', 'Singklasse', 'VM', 'THA'], showGS: true, defaultMaxGym: 30, defaultMaxFoe: 23 }
+};
+
+export class DomainState {
+    rawStudentsData = $state<Student[]>([]);
+    klassen = $state<Klasse[]>([]);
+    allNamesInList = $state<Set<string>>(new Set());
+    unmatchedWishes = $state<string[]>([]);
+    undoStack = $state<UndoState[]>([]);
+    /**
+     * Gegenstück zum Undo-Stapel. Ohne ihn war ein Druck zu viel auf Strg+Z
+     * endgültig – in einem Werkzeug, dessen Kern das behutsame Nachbessern von
+     * Hand ist, geht so echte Arbeit verloren.
+     */
+    redoStack = $state<UndoState[]>([]);
+
+    selectedProfile = $state<Profile | null>(null);
+    defaultMaxGym = $state(30);
+    defaultMaxFoe = $state(23);
+
+    get canUndo() {
+        return this.undoStack.length > 0;
+    }
+
+    get canRedo() {
+        return this.redoStack.length > 0;
+    }
+    
+    numR = $state(3);
+    numH = $state(2);
+    fspSplitModeR = $state(false);
+    fspSplitModeH = $state(false);
+    settingsR = $state({
+        prioritaetWuensche: 'ausgewogen' as 'ausgewogen' | 'hoch' | 'absolut',
+        strengesBkuLimit: true,
+        geschlechtAusgleichen: true,
+        spanischAusgleichen: true
+    });
+    settingsH = $state({
+        prioritaetWuensche: 'ausgewogen' as 'ausgewogen' | 'hoch' | 'absolut',
+        strengesBkuLimit: true,
+        geschlechtAusgleichen: true,
+        spanischAusgleichen: true
+    });
+    csvHeaders = $state('');
+    csvSeparator = $state(';');
+    customCapacities = $state<Record<string, number>>({});
+
+    /**
+     * Anzeigenamen der Klassen, z.B. '05G1' -> '5a'.
+     *
+     * Bewusst eine Abbildung neben dem Schlüssel statt einer Umbenennung: Der
+     * interne Name ist Schlüssel in zugewiesenZu, customCapacities, jedem
+     * Undo-Schnappschuss und in der Profilklassen-Regel (05G1 = Bläserklasse).
+     * Ihn zu ändern hieße, all das mitzuziehen. Der Anzeigename ist dagegen
+     * reine Beschriftung – auf Karte, Druck und Export – und sonst nirgends.
+     */
+    klassenNamen = $state<Record<string, string>>({});
+
+    /**
+     * Die letzten Ergebnisse von "Neu würfeln", höchstens WUERFE_JE_ZWEIG je Zweig.
+     *
+     * Rückgängig genügt zum Vergleichen nicht: Es kennt nur ein Hintereinander, und wer
+     * von dort aus weiterarbeitet, verliert den anderen Zweig der Geschichte. Nur für
+     * diese Sitzung – gespeichert wird allein der sichtbare Stand.
+     */
+    wuerfe = $state.raw<Wurf[]>([]);
+    /** Nummer des sichtbaren Wurfs je Zweig, 0 = keiner. */
+    aktiverWurf = $state<Record<'R' | 'H', number>>({ R: 0, H: 0 });
+    private static readonly WUERFE_JE_ZWEIG = 5;
+    /**
+     * Zählt die geladenen Listen. Rückgängig kann in die vorherige zurückführen; die Würfe
+     * gelten dort nicht, denn dieselben laufenden Nummern tragen dann andere Kinder.
+     */
+    private datenbestand = 0;
+
+    /** Was der Benutzer für eine Klasse sieht: vergebener Name, sonst der Schlüssel. */
+    anzeigeName(klassenName: string): string {
+        return this.klassenNamen[klassenName] || klassenName;
+    }
+
+    /** Leerer Name löscht die Beschriftung; der Schlüssel scheint dann wieder durch. */
+    benenneKlasse(klassenName: string, neuerName: string) {
+        const bereinigt = neuerName.trim();
+        if ((this.klassenNamen[klassenName] ?? '') === bereinigt) return;
+        this.saveUndoState();
+        if (bereinigt) {
+            this.klassenNamen[klassenName] = bereinigt;
+        } else {
+            delete this.klassenNamen[klassenName];
+        }
+        this.klassenNamen = { ...this.klassenNamen };
+        this.saveToLocalStorage();
+    }
+
+    get isDataLoaded() {
+        return this.rawStudentsData.length > 0;
+    }
+
+    // PERF: O(1)-Nachschlagen statt Array.find() pro Aufruf. Diese Lookups liefen bisher
+    // in der Vorlage jeder StudentCard (bis zu ~10× pro Karte) und damit bei jedem
+    // Hover/Render über die komplette Schülerliste – bei 300 Schülern O(n²) pro Frame.
+    studentByLowerName = $derived.by(() => {
+        const map = new Map<string, Student>();
+        for (const s of this.rawStudentsData) {
+            const key = s.fullname.toLowerCase();
+            // find() liefert den ERSTEN Treffer – dieselbe Semantik beibehalten.
+            if (!map.has(key)) map.set(key, s);
+        }
+        return map;
+    });
+
+    /** Schlüssel: `<schulform>|<kleingeschriebener Vollname>` – erster Treffer gewinnt. */
+    studentByFormAndLowerName = $derived.by(() => {
+        const map = new Map<string, Student>();
+        for (const s of this.rawStudentsData) {
+            const key = s.schulform + '|' + s.fullname.toLowerCase();
+            if (!map.has(key)) map.set(key, s);
+        }
+        return map;
+    });
+
+    /** Kleingeschriebener Vollname -> alle Kinder dieses Namens. */
+    schuelerNachName = $derived.by(() => {
+        const map = new Map<string, Student[]>();
+        for (const s of this.rawStudentsData) addToMap(map, s);
+        return map;
+    });
+
+    /** Stand von W1, W2 und W3 je Schüler-ID. Karte, Übersicht, Druck und Kennzahlen lesen alle hier. */
+    wunschstandById = $derived.by(() => new Map(this.rawStudentsData.map(s => [
+        s.id,
+        [s.w1, s.w2, s.w3].map(w => beurteileWunsch(s, w, this.schuelerNachName, this.selectedProfile?.id))
+    ])));
+
+    klassenByName = $derived.by(() => {
+        const map = new Map<string, Klasse>();
+        for (const k of this.klassen) {
+            if (!map.has(k.name)) map.set(k.name, k);
+        }
+        return map;
+    });
+
+    /** Alle Trennungspartner je Schüler-ID (beide Richtungen), einmal statt pro Karte berechnet. */
+    separationsById = $derived.by(() => {
+        const map = new Map<number, Set<string>>();
+        const get = (id: number) => {
+            let set = map.get(id);
+            if (!set) { set = new Set(); map.set(id, set); }
+            return set;
+        };
+        const byFormAndName = new Map<string, Student[]>();
+        for (const s of this.rawStudentsData) {
+            const key = s.schulform + '|' + s.fullname.toLowerCase();
+            let arr = byFormAndName.get(key);
+            if (!arr) { arr = []; byFormAndName.set(key, arr); }
+            arr.push(s);
+        }
+        for (const s of this.rawStudentsData) {
+            const own = get(s.id);
+            if (s.dn1) own.add(s.dn1);
+            if (s.dn2) own.add(s.dn2);
+            // Gegenrichtung: wer nennt diesen Schüler als Trennung?
+            for (const name of [s.dn1, s.dn2]) {
+                if (!name) continue;
+                const partners = byFormAndName.get(s.schulform + '|' + name.toLowerCase());
+                if (!partners) continue;
+                for (const p of partners) {
+                    if (p.id !== s.id) get(p.id).add(s.fullname);
+                }
+            }
+        }
+        return map;
+    });
+
+    constructor() {
+        // Will be called when state is initialized
+    }
+
+    init() {
+        this.loadFromLocalStorage();
+    }
+
+    updateClassCapacity(className: string, max: number) {
+        this.customCapacities[className] = max;
+        const k = this.klassen.find(kl => kl.name === className);
+        if (k) {
+            k.max = max;
+        }
+        this.saveToLocalStorage();
+    }
+
+    selectProfile(profileId: 'j5' | 'j7' | null) {
+        if (profileId === null) {
+            this.selectedProfile = null;
+            this.saveToLocalStorage();
+            return;
+        }
+        const isJ5 = profileId === 'j5';
+        this.selectedProfile = isJ5 ? PROFILES.J5 : PROFILES.J7;
+        
+        if (isJ5) {
+            this.numR = 5;
+            this.numH = 4;
+            this.defaultMaxGym = 30;
+            this.defaultMaxFoe = 23;
+        } else {
+            this.numR = 3;
+            this.numH = 2;
+        }
+        this.saveToLocalStorage();
+    }
+
+    updateDefaultClassCapacity(typ: 'R' | 'H', newMax: number) {
+        if (newMax < 1) return;
+        if (typ === 'R') {
+            this.defaultMaxGym = newMax;
+            this.klassen.forEach(k => {
+                // M2-Fix: Klassen mit manuell gesetzter Kapazität nicht überschreiben
+                if (k.typ === 'R' && !(k.name in this.customCapacities)) k.max = newMax;
+            });
+        } else {
+            this.defaultMaxFoe = newMax;
+            this.klassen.forEach(k => {
+                if (k.typ === 'H' && !(k.name in this.customCapacities)) k.max = newMax;
+            });
+        }
+        this.saveToLocalStorage();
+    }
+
+    saveToLocalStorage() {
+        saveStateToLocalStorage(this, uiState);
+    }
+
+    loadFromLocalStorage() {
+        return loadStateFromLocalStorage(this, uiState);
+    }
+
+    /** Friert den laufenden Stand ein – für beide Richtungen dasselbe Format. */
+    private erzeugeSchnappschuss(): UndoState {
+        return {
+            rawStudentsData: $state.snapshot(this.rawStudentsData),
+            klassen: this.klassen.map(k => ({
+                name: k.name,
+                typ: k.typ,
+                max: k.max,
+                targetSpan: k.targetSpan
+            })),
+            numR: this.numR,
+            numH: this.numH,
+            fspSplitModeR: this.fspSplitModeR,
+            fspSplitModeH: this.fspSplitModeH,
+            selectedProfile: this.selectedProfile ? $state.snapshot(this.selectedProfile) : null,
+            defaultMaxGym: this.defaultMaxGym,
+            defaultMaxFoe: this.defaultMaxFoe,
+            activeTab: uiState.activeTab,
+            currentView: uiState.currentView,
+            settingsR: $state.snapshot(this.settingsR),
+            settingsH: $state.snapshot(this.settingsH),
+            customCapacities: $state.snapshot(this.customCapacities),
+            klassenNamen: $state.snapshot(this.klassenNamen),
+            aktiverWurf: $state.snapshot(this.aktiverWurf),
+            datenbestand: this.datenbestand
+        };
+    }
+
+    /**
+     * Füllt die Klassenlisten aus der Schülerliste neu.
+     *
+     * Beide müssen DIESELBEN Objekte enthalten. Svelte legt um jedes einfache Objekt, das
+     * in einen $state gelangt, eine eigene reaktive Hülle. Kommt ein Schüler über beide
+     * Listen hinein, gibt es ihn zweimal, und jede Änderung erreicht nur eine Hälfte:
+     * "Klasse fixieren" zeigte so dreissig Schlösser, speicherte keines, und das nächste
+     * Würfeln mischte die Klasse durch.
+     */
+    private verknuepfeKlassenMitSchuelern() {
+        const klasseNachName = new Map(this.klassen.map(k => [k.name, k]));
+        for (const k of this.klassen) k.mitglieder = [];
+        for (const s of this.rawStudentsData) {
+            if (s.zugewiesenZu) klasseNachName.get(s.zugewiesenZu)?.mitglieder.push(s);
+        }
+    }
+
+    /** Setzt einen eingefrorenen Stand zurück in den laufenden Zustand. */
+    private stelleWiederHer(zustand: UndoState) {
+        this.numR = zustand.numR;
+        this.numH = zustand.numH;
+        this.fspSplitModeR = (zustand as any).fspSplitModeR ?? (zustand as any).fspSplitMode ?? false;
+        this.fspSplitModeH = (zustand as any).fspSplitModeH ?? (zustand as any).fspSplitMode ?? false;
+        this.selectedProfile = zustand.selectedProfile ?? null;
+        this.defaultMaxGym = zustand.defaultMaxGym ?? 30;
+        this.defaultMaxFoe = zustand.defaultMaxFoe ?? 23;
+        if (zustand.settingsR) this.settingsR = zustand.settingsR;
+        if (zustand.settingsH) this.settingsH = zustand.settingsH;
+        if (zustand.customCapacities) this.customCapacities = zustand.customCapacities;
+        this.klassenNamen = zustand.klassenNamen ?? {};
+        this.aktiverWurf = zustand.aktiverWurf ?? { R: 0, H: 0 };
+        if (zustand.datenbestand !== this.datenbestand) {
+            this.verwirfWuerfe();
+            this.datenbestand = zustand.datenbestand ?? this.datenbestand;
+        }
+        uiState.activeTab = zustand.activeTab;
+        uiState.currentView = zustand.currentView;
+
+        this.klassen = zustand.klassen.map((k) => ({
+            name: k.name,
+            typ: k.typ,
+            max: k.max,
+            targetSpan: k.targetSpan,
+            mitglieder: []
+        }));
+
+        this.rawStudentsData = zustand.rawStudentsData.map((s) => ({ ...s }));
+        this.verknuepfeKlassenMitSchuelern();
+
+        this.allNamesInList = new Set(this.rawStudentsData.map(s => s.fullname.toLowerCase()));
+        this.recalculateRelations();
+        this.updateStatus();
+    }
+
+    saveUndoState() {
+        try {
+            if (this.undoStack.length >= 20) {
+                this.undoStack.shift();
+            }
+            this.undoStack.push(this.erzeugeSchnappschuss());
+            // Eine neue Aktion macht den Wiederherstellen-Zweig ungültig: Von hier aus
+            // führt kein Weg mehr zu den zurückgenommenen Ständen.
+            this.redoStack = [];
+        } catch (e) {
+            console.error('Error saving undo state:', e);
+        }
+    }
+
+    undo() {
+        if (this.undoStack.length === 0) return;
+        const vorheriger = this.undoStack.pop();
+        if (!vorheriger) return;
+        try {
+            // Erst den aktuellen Stand sichern, sonst wäre er nach dem Zurücknehmen weg.
+            if (this.redoStack.length >= 20) this.redoStack.shift();
+            this.redoStack.push(this.erzeugeSchnappschuss());
+            this.stelleWiederHer(vorheriger);
+            toastState.add('Aktion rückgängig gemacht.', 'info', 2000);
+        } catch (e) {
+            console.error('Error restoring undo state:', e);
+            toastState.add('Fehler beim Rückgängigmachen.', 'error');
+        }
+    }
+
+    redo() {
+        if (this.redoStack.length === 0) return;
+        const naechster = this.redoStack.pop();
+        if (!naechster) return;
+        try {
+            if (this.undoStack.length >= 20) this.undoStack.shift();
+            this.undoStack.push(this.erzeugeSchnappschuss());
+            this.stelleWiederHer(naechster);
+            toastState.add('Aktion wiederhergestellt.', 'info', 2000);
+        } catch (e) {
+            console.error('Error restoring redo state:', e);
+            toastState.add('Fehler beim Wiederherstellen.', 'error');
+        }
+    }
+
+    toggleLockClass(klasseName: string) {
+        const k = this.klassen.find(kl => kl.name === klasseName);
+        if (!k || k.mitglieder.length === 0) return;
+
+        this.saveUndoState();
+        const allLocked = k.mitglieder.every(s => s.isLocked);
+        k.mitglieder.forEach(s => {
+            s.isLocked = !allLocked;
+        });
+        this.saveToLocalStorage();
+    }
+
+    saveEditorData(data: Partial<Student>) {
+        // K3-Fix: != null statt truthy-Check, damit id=0 korrekt als Update erkannt wird
+        if (data.id != null) {
+            this.updateStudent(data.id, data);
+        } else {
+            this.addStudent(data);
+        }
+        uiState.closeEditor();
+    }
+
+    addStudent(newStudent: Partial<Student>) {
+        this.saveUndoState();
+        const maxId = this.rawStudentsData.reduce((max, s) => Math.max(max, s.id), 0);
+        
+        const fullname = cleanName(tryFixUTF8Garbage((newStudent.nachname || "") + " " + (newStudent.vorname || "")), false);
+        
+        const angaben: Student = {
+            id: maxId + 1,
+            nachname: cleanName(tryFixUTF8Garbage(newStudent.nachname || ""), false),
+            vorname: cleanName(tryFixUTF8Garbage(newStudent.vorname || ""), false),
+            fullname: fullname,
+            geschlecht: newStudent.geschlecht || "M",
+            alteKlasse: cleanName(tryFixUTF8Garbage(newStudent.alteKlasse || ""), false),
+            w1: "",
+            w2: "",
+            w3: "",
+            dn1: "",
+            dn2: "",
+            rawW1: cleanName(tryFixUTF8Garbage(newStudent.w1 || "")),
+            rawW2: cleanName(tryFixUTF8Garbage(newStudent.w2 || "")),
+            rawW3: cleanName(tryFixUTF8Garbage(newStudent.w3 || "")),
+            rawDn1: cleanName(tryFixUTF8Garbage(newStudent.dn1 || "")),
+            rawDn2: cleanName(tryFixUTF8Garbage(newStudent.dn2 || "")),
+            schulform: newStudent.schulform || "R",
+            bku: (newStudent.schulform || "R") === 'R' ? (newStudent.bku || false) : false,
+            spanisch: (newStudent.schulform || "R") === 'R' ? (newStudent.spanisch || false) : false,
+            zugewiesenZu: null,
+            isLocked: false,
+            hasFSP: newStudent.hasFSP || false,
+            grundschule: newStudent.grundschule ? cleanName(tryFixUTF8Garbage(newStudent.grundschule), false) : '',
+            customTags: newStudent.customTags || {},
+            rawData: {}
+        };
+
+        this.rawStudentsData.push(angaben);
+        // Ab hier mit dem Eintrag aus dem Zustand weiterarbeiten, nicht mit `angaben` –
+        // sonst stünde in der Klasse ein zweites Objekt (siehe verknuepfeKlassenMitSchuelern).
+        const student = this.rawStudentsData[this.rawStudentsData.length - 1];
+
+        this.allNamesInList.add(student.fullname.toLowerCase());
+        this.allNamesInList = new Set(this.allNamesInList);
+
+        // Im Dialog gewählte Klasse: eintragen und fixieren, wie beim Ziehen.
+        const wunschKlasse = newStudent.zugewiesenZu
+            ? this.klassen.find(k => k.name === newStudent.zugewiesenZu && k.typ === student.schulform)
+            : undefined;
+        if (wunschKlasse) {
+            student.zugewiesenZu = wunschKlasse.name;
+            student.isLocked = true;
+            wunschKlasse.mitglieder.push(student);
+        }
+
+        const matchingKlassen = this.klassen.filter(k => k.typ === student.schulform);
+        if (!wunschKlasse && matchingKlassen.length > 0 && student.schulform !== 'schwebend') {
+            assignUnassignedWithScoring(
+                [student],
+                this.klassen,
+                $state.snapshot(this.settingsR),
+                $state.snapshot(this.settingsH),
+                this.fspSplitModeR,
+                this.fspSplitModeH,
+                this.selectedProfile?.id || 'j7'
+            );
+            this.klassen = [...this.klassen];
+        }
+
+        this.recalculateRelations();
+        this.updateStatus();
+        this.saveToLocalStorage();
+        
+        uiState.scrollToStudent(student);
+    }
+
+    updateStudent(id: number, data: Partial<Student>) {
+        const index = this.rawStudentsData.findIndex(s => s.id === id);
+        if (index === -1) return;
+        
+        this.saveUndoState();
+        
+        const s = this.rawStudentsData[index];
+        const oldFullname = s.fullname;
+        
+        if (data.nachname !== undefined) s.nachname = cleanName(tryFixUTF8Garbage(data.nachname), false);
+        if (data.vorname !== undefined) s.vorname = cleanName(tryFixUTF8Garbage(data.vorname), false);
+        
+        s.fullname = cleanName(s.nachname + " " + s.vorname, false);
+        
+        if (data.geschlecht !== undefined) s.geschlecht = data.geschlecht;
+        if (data.alteKlasse !== undefined) s.alteKlasse = cleanName(tryFixUTF8Garbage(data.alteKlasse), false);
+        if (data.w1 !== undefined) { s.rawW1 = cleanName(tryFixUTF8Garbage(data.w1)); s.w1 = ""; }
+        if (data.w2 !== undefined) { s.rawW2 = cleanName(tryFixUTF8Garbage(data.w2)); s.w2 = ""; }
+        if (data.w3 !== undefined) { s.rawW3 = cleanName(tryFixUTF8Garbage(data.w3)); s.w3 = ""; }
+        if (data.dn1 !== undefined) { s.rawDn1 = cleanName(tryFixUTF8Garbage(data.dn1)); s.dn1 = ""; }
+        if (data.dn2 !== undefined) { s.rawDn2 = cleanName(tryFixUTF8Garbage(data.dn2)); s.dn2 = ""; }
+        if (data.bku !== undefined) s.bku = data.bku;
+        if (data.spanisch !== undefined) s.spanisch = data.spanisch;
+        if (data.hasFSP !== undefined) s.hasFSP = data.hasFSP;
+        if (data.grundschule !== undefined) s.grundschule = cleanName(tryFixUTF8Garbage(data.grundschule), false);
+        if (data.customTags !== undefined) s.customTags = { ...s.customTags, ...data.customTags };
+
+        if (oldFullname.toLowerCase() !== s.fullname.toLowerCase()) {
+            this.allNamesInList.delete(oldFullname.toLowerCase());
+            this.allNamesInList.add(s.fullname.toLowerCase());
+            this.allNamesInList = new Set(this.allNamesInList);
+        }
+
+        const alteSchulform = s.schulform;
+        if (data.schulform !== undefined && data.schulform !== s.schulform) {
+            const wasAssigned = s.zugewiesenZu !== null;
+            if (wasAssigned) {
+                const oldK = this.klassen.find(k => k.name === s.zugewiesenZu);
+                if (oldK) oldK.mitglieder = oldK.mitglieder.filter(m => m.id !== id);
+            }
+            s.schulform = data.schulform;
+            
+            if (s.schulform === 'schwebend') {
+                s.zugewiesenZu = null;
+            } else if (wasAssigned) {
+                s.zugewiesenZu = null; // Wird unten durch Instant Allocation neu verteilt
+            }
+        } else if (data.schulform !== undefined) {
+            s.schulform = data.schulform;
+        }
+
+        // K1-Fix: BKU/Spanisch-Reset NACH dem Schulformwechsel, damit R→H korrekt greift
+        if (s.schulform === 'H') {
+            s.bku = false;
+            s.spanisch = false;
+        }
+
+        // Klassenzuweisung aus dem Dialog. Der Dialog schickt das Formular
+        // vollständig, also auch ein unverändertes zugewiesenZu. Nach einem
+        // Schulformwechsel passt das alte Ziel nicht mehr zum Zweig – es wird
+        // verworfen, sonst hinge der Schüler in der alten Klasse (so geschehen).
+        const ziel = data.zugewiesenZu ? this.klassen.find(k => k.name === data.zugewiesenZu) : undefined;
+        const zielPasst = !!ziel && ziel.typ === s.schulform;
+        const entferneAusAlterKlasse = () => {
+            const oldK = this.klassen.find(k => k.name === s.zugewiesenZu);
+            if (oldK) oldK.mitglieder = oldK.mitglieder.filter(m => m.id !== id);
+        };
+        if (data.zugewiesenZu === null && s.zugewiesenZu) {
+            // "Automatisch": Fixierung lösen, unten sofort neu verteilen.
+            entferneAusAlterKlasse();
+            s.zugewiesenZu = null;
+            s.isLocked = false;
+        } else if (zielPasst && ziel.name !== s.zugewiesenZu) {
+            // Von Hand gesetzt – fixieren, wie das Ziehen es tut, sonst würfelt
+            // der nächste Durchlauf die Entscheidung wieder weg.
+            entferneAusAlterKlasse();
+            s.zugewiesenZu = ziel.name;
+            s.isLocked = true;
+            if (!ziel.mitglieder.some(m => m.id === id)) ziel.mitglieder.push(s);
+        } else if (ziel && !zielPasst && alteSchulform === s.schulform) {
+            // Nur bei bewusster Wahl warnen – nach einem Zweigwechsel ist das
+            // mitgeschickte alte Ziel kein Benutzerfehler.
+            toastState.add(`Schulform-Konflikt: ${s.fullname} kann nicht in ${ziel.name} eingetragen werden.`, 'error');
+        }
+
+        if (s.zugewiesenZu) {
+            const k = this.klassen.find(kl => kl.name === s.zugewiesenZu);
+            if (k) {
+                const idx = k.mitglieder.findIndex(m => m.id === id);
+                if (idx !== -1) k.mitglieder[idx] = s;
+            }
+        }
+
+        // Automatische Einzel-Zuweisung (Instant Allocation)
+        if (s.zugewiesenZu === null && s.schulform !== 'schwebend') {
+            const matchingKlassen = this.klassen.filter(k => k.typ === s.schulform);
+            if (matchingKlassen.length > 0) {
+                assignUnassignedWithScoring(
+                    [s],
+                    this.klassen,
+                    $state.snapshot(this.settingsR),
+                    $state.snapshot(this.settingsH),
+                    this.fspSplitModeR,
+                    this.fspSplitModeH,
+                    this.selectedProfile?.id || 'j7'
+                );
+                this.klassen = [...this.klassen];
+            }
+        }
+
+        this.recalculateRelations();
+        this.updateStatus();
+        this.saveToLocalStorage();
+    }
+
+    deleteStudent(id: number) {
+        const index = this.rawStudentsData.findIndex(s => s.id === id);
+        if (index === -1) return;
+        
+        this.saveUndoState();
+        const s = this.rawStudentsData[index];
+        this.allNamesInList.delete(s.fullname.toLowerCase());
+        this.allNamesInList = new Set(this.allNamesInList);
+        
+        if (s.zugewiesenZu) {
+            const k = this.klassen.find(kl => kl.name === s.zugewiesenZu);
+            if (k) k.mitglieder = k.mitglieder.filter(m => m.id !== id);
+        }
+        
+        this.rawStudentsData.splice(index, 1);
+        this.recalculateRelations();
+        this.updateStatus();
+        this.saveToLocalStorage();
+    }
+
+    // --- HELPER FUNCTIONS FOR DERIVED STATE ---
+    /** Alle Paare, die trotz Trennung in derselben Klasse sitzen – jedes einmal, beide Zweige. */
+    trennungsKonflikte = $derived.by(() => {
+        const paare: { s1: Student; s2: Student; klasse: string }[] = [];
+        for (const k of this.klassen) {
+            k.mitglieder.forEach((s1, i) => {
+                const getrennt = this.separationsById.get(s1.id);
+                if (!getrennt?.size) return;
+                const namen = new Set([...getrennt].map(n => n.toLowerCase()));
+                for (const s2 of k.mitglieder.slice(i + 1)) {
+                    if (namen.has(s2.fullname.toLowerCase())) paare.push({ s1, s2, klasse: k.name });
+                }
+            });
+        }
+        return paare;
+    });
+
+    private kinderMitKonflikt = $derived.by(() =>
+        new Set(this.trennungsKonflikte.flatMap(({ s1, s2 }) => [s1.id, s2.id]))
+    );
+
+    hasConflict(student: Student): boolean {
+        return this.kinderMitKonflikt.has(student.id);
+    }
+
+    /** Stand von W1, W2 und W3 dieses Kindes; null, wo es keinen Wunsch gibt. */
+    wunschstand(student: Student): (Wunschstand | null)[] {
+        return this.wunschstandById.get(student.id) ?? [null, null, null];
+    }
+
+    /** Sitzt das Kind ohne jedes Wunschkind da, obwohl eines möglich gewesen wäre? */
+    istOhneWunsch(student: Student): boolean {
+        return !!student.zugewiesenZu && bliebOhneWunsch(this.wunschstand(student));
+    }
+
+    /**
+     * Gegenseitige Wünsche je Schüler-ID, einmal für alle berechnet.
+     *
+     * Vorher lief getMutualWishes() pro Aufruf über die komplette Schülerliste und
+     * baute dabei für jeden Mitschüler ein neues Wunsch-Array mit toLowerCase(). Da die
+     * Statistik die Methode für JEDEN Schüler aufruft, war das O(n²) mit hoher Konstante.
+     */
+    mutualWishesById = $derived.by(() => {
+        const map = new Map<number, string[]>();
+        const schluessel = (form: string, name: string) => form + '|' + name.toLowerCase();
+
+        const nachFormUndName = new Map<string, Student[]>();
+        for (const s of this.rawStudentsData) {
+            const k = schluessel(s.schulform, s.fullname);
+            let arr = nachFormUndName.get(k);
+            if (!arr) { arr = []; nachFormUndName.set(k, arr); }
+            arr.push(s);
+        }
+
+        for (const s of this.rawStudentsData) {
+            const eigeneWuensche = [s.w1, s.w2, s.w3].filter(Boolean) as string[];
+            if (eigeneWuensche.length === 0) continue;
+            const sNameLower = s.fullname.toLowerCase();
+
+            for (const wunsch of eigeneWuensche) {
+                const kandidaten = nachFormUndName.get(schluessel(s.schulform, wunsch));
+                if (!kandidaten) continue;
+                for (const t of kandidaten) {
+                    if (t.id === s.id) continue;
+                    // Gegenseitig, wenn der Gewünschte seinerseits diesen Schüler nennt.
+                    const nenntMichZurueck = [t.w1, t.w2, t.w3]
+                        .some(w => !!w && w.toLowerCase() === sNameLower);
+                    if (!nenntMichZurueck) continue;
+                    let liste = map.get(s.id);
+                    if (!liste) { liste = []; map.set(s.id, liste); }
+                    if (!liste.includes(t.fullname)) liste.push(t.fullname);
+                }
+            }
+        }
+        return map;
+    });
+
+    getMutualWishes(student: Student): string[] {
+        return this.mutualWishesById.get(student.id) ?? [];
+    }
+
+    getSeparations(student: Student): string[] {
+        const sep = this.separationsById.get(student.id);
+        return sep ? Array.from(sep) : [];
+    }
+    // ------------------------------------------
+
+    kennzahlenFuer(typ: string): Kennzahlen {
+        let erfuellt = 0, offen = 0, unerfuellbar = 0, ohneWunsch = 0;
+        for (const s of this.rawStudentsData) {
+            if (s.schulform !== typ) continue;
+            for (const stand of this.wunschstand(s)) {
+                if (stand === 'erfuellt') erfuellt++;
+                else if (stand === 'offen') offen++;
+                else if (stand) unerfuellbar++;
+            }
+            if (this.istOhneWunsch(s)) ohneWunsch++;
+        }
+        const erfuellbar = erfuellt + offen;
+        return {
+            quote: erfuellbar > 0 ? Math.round((erfuellt / erfuellbar) * 100) : 0,
+            erfuellt, erfuellbar, unerfuellbar, ohneWunsch,
+            konflikte: this.trennungsKonflikte.filter(({ s1 }) => s1.schulform === typ).length,
+            ueberfuellt: this.klassen.filter(k => k.typ === typ && istUeberfuellt(k)).length
+        };
+    }
+
+    /** Kennzahlen des Zweigs, der gerade zu sehen ist. */
+    kennzahlen = $derived.by(() => this.kennzahlenFuer(uiState.activeTab));
+
+    // Klassen, deren effektive Belegung (FSP zählt doppelt) die Kapazität übersteigt.
+    overfilledClasses = $derived.by(() =>
+        this.klassen
+            .filter(istUeberfuellt)
+            .map(k => ({ name: k.name, size: getEffectiveSize(k), max: k.max }))
+    );
+
+    /** Das in der Übersicht angeklickte Kind. Kinder mit offenem Zweig stehen in beiden Zweigen. */
+    gewaehltesKind = $derived.by(() =>
+        this.rawStudentsData.find(s =>
+            s.id === uiState.gewaehltId && (s.schulform === uiState.activeTab || s.schulform === 'schwebend')
+        ) ?? null
+    );
+
+    /** Das Kind, dessen Wunsch- und Trennungspartner das Board gerade hervorhebt. */
+    bezugskind = $derived.by(() =>
+        uiState.hoveredStudent ?? (uiState.boardAnsicht === 'uebersicht' ? this.gewaehltesKind : null)
+    );
+
+    /**
+     * Trennungspartner des Bezugskindes, kleingeschrieben.
+     * Wird EINMAL pro Hover berechnet statt einmal pro sichtbarer Karte.
+     */
+    private bezugTrennungen = $derived.by(() => {
+        const getrennt = this.bezugskind && this.separationsById.get(this.bezugskind.id);
+        return new Set([...(getrennt ?? [])].map(name => name.toLowerCase()));
+    });
+
+    /** Wie steht dieses Kind zum Bezugskind? Wünsche zählen in beide Richtungen. */
+    beziehung(student: Student): 'selbst' | 'trennung' | 'wunsch' | null {
+        const bezug = this.bezugskind;
+        if (!bezug) return null;
+        if (bezug.id === student.id) return 'selbst';
+        const name = student.fullname.toLowerCase();
+        if (this.bezugTrennungen.has(name)) return 'trennung';
+        const nennt = (s: Student, gesucht: string) => [s.w1, s.w2, s.w3].some(w => w?.toLowerCase() === gesucht);
+        return nennt(bezug, name) || nennt(student, bezug.fullname.toLowerCase()) ? 'wunsch' : null;
+    }
+
+    getStudentSuffix(name: string, preferSchulform?: string): string {
+        if (!name) return '';
+        const lower = name.toLowerCase();
+        // PERF: kein filter() über alle Schüler mehr – diese Methode wird bis zu 5× pro
+        // StudentCard direkt in der Vorlage aufgerufen (also bei jedem Render).
+        let target = preferSchulform
+            ? this.studentByFormAndLowerName.get(preferSchulform + '|' + lower)
+            : undefined;
+        if (!target) target = this.studentByLowerName.get(lower);
+        if (!target) return '';
+
+        const isJ5 = this.selectedProfile?.id === 'j5';
+        if (isJ5) {
+            const tags: string[] = ((this.selectedProfile?.tags as string[]) ?? [])
+                .filter(tag => target.customTags?.[tag]);
+            if (target.hasFSP) tags.push('FSP');
+            if (tags.length === 0) return '';
+            return ` (${tags.join(', ')})`;
+        }
+
+        let tags: string[] = [];
+        const isR = target.schulform === 'R';
+        if (target.bku && isR) tags.push('BKU');
+        if (target.spanisch && isR) tags.push('S');
+        if (target.hasFSP) tags.push('FSP');
+        
+        if (tags.length === 0) return '';
+        return ` (${tags.join(', ')})`;
+    }
+
+    isUnknownName(name: string): boolean {
+        if (!name) return false;
+        return !this.allNamesInList.has(cleanName(name).toLowerCase());
+    }
+
+    importProject(data: ProjectData) {
+        importProjectData(this, uiState, data);
+        this.verwirfWuerfe();
+    }
+
+    exportProject() {
+        exportProjectData(this);
+    }
+
+    importCSVFromBuffer(buffer: ArrayBuffer, zuordnung?: SpaltenZuordnung) {
+        const text = decodeCSVBuffer(buffer);
+        const result = parseCSV(text, this.selectedProfile?.tags || [], zuordnung);
+        
+        if (result.error) {
+            toastState.add(result.error, 'error', 8000);
+            return;
+        }
+
+        result.warnings.forEach(w => toastState.add(w, 'warning', 10000));
+
+        // Ein Erstimport verwirft die Vorgeschichte – beide Richtungen.
+        this.undoStack = [];
+        this.redoStack = [];
+        this.verwirfWuerfe();
+        this.rawStudentsData = result.students;
+        this.csvHeaders = result.csvHeaders;
+        this.csvSeparator = result.csvSeparator;
+        this.allNamesInList = result.allNamesInList;
+        this.fspSplitModeR = false;
+        this.fspSplitModeH = false;
+
+        this.recalculateRelations();
+        this.shuffleAndDistribute(true);
+    }
+
+    smartSyncCSVFromBuffer(buffer: ArrayBuffer, zuordnung?: SpaltenZuordnung) {
+        const text = decodeCSVBuffer(buffer);
+        const result = parseCSV(text, this.selectedProfile?.tags || [], zuordnung);
+        
+        if (result.error) {
+            toastState.add(result.error, 'error', 8000);
+            return;
+        }
+
+        result.warnings.forEach(w => toastState.add(w, 'warning', 10000));
+
+        this.saveUndoState();
+
+        // Die Verschmelzungsregeln stehen in schuelerSync.ts.
+        this.rawStudentsData = verschmelzeSchueler(this.rawStudentsData, result.students);
+        this.csvHeaders = result.csvHeaders;
+        this.csvSeparator = result.csvSeparator;
+
+        // Rebuild allNamesInList
+        const names = this.rawStudentsData.map(s => s.fullname.toLowerCase());
+        this.allNamesInList = new Set(names);
+
+        // Recalculate relations (friend/separation matches)
+        this.recalculateRelations();
+
+        // Sync with class members lists
+        this.klassen.forEach(k => {
+            k.mitglieder = [];
+        });
+        const orphanedStudents: string[] = [];
+        this.rawStudentsData.forEach(s => {
+            if (s.zugewiesenZu) {
+                const k = this.klassen.find(kl => kl.name === s.zugewiesenZu);
+                if (k) {
+                    k.mitglieder.push(s);
+                } else {
+                    orphanedStudents.push(s.fullname);
+                    s.zugewiesenZu = null;
+                    s.isLocked = false;
+                }
+            }
+        });
+
+        // Neue bzw. (nach dem Sync) nicht zugeordnete Schüler in Klassen einsortieren.
+        // Bestehende – ggf. manuelle – Zuweisungen bleiben erhalten. Verhindert, dass
+        // frisch importierte Schüler trotz gültigem Zweig unverteilt liegen bleiben.
+        if (this.klassen.length === 0) {
+            this.rebuildKlassenFromData();
+        } else {
+            const unassigned = this.rawStudentsData.filter(
+                s => !s.zugewiesenZu && s.schulform !== 'schwebend' && this.klassen.some(k => k.typ === s.schulform)
+            );
+            if (unassigned.length > 0) {
+                assignUnassignedWithScoring(
+                    unassigned,
+                    this.klassen,
+                    $state.snapshot(this.settingsR),
+                    $state.snapshot(this.settingsH),
+                    this.fspSplitModeR,
+                    this.fspSplitModeH,
+                    this.selectedProfile?.id || 'j7'
+                );
+                this.klassen = [...this.klassen];
+            }
+        }
+
+        this.updateStatus();
+        this.saveToLocalStorage();
+
+        if (orphanedStudents.length > 0) {
+            toastState.add(
+                `Smart Sync: ${orphanedStudents.length} Schüler wurden aus nicht mehr existierenden Klassen entfernt und neu zugewiesen:\n${orphanedStudents.join(', ')}`,
+                'warning',
+                10000
+            );
+        }
+        toastState.add('Daten erfolgreich per Smart Sync synchronisiert!', 'success');
+    }
+
+    recalculateRelations() {
+        // PERF: Index einmal pro Lauf bauen statt pro Auflösung die komplette Liste zu
+        // filtern und zu tokenisieren. Vorher O(n²) mit Levenshtein pro Feld – bei 300
+        // Schülern mit unscharfen Namen ~450 ms, und das bei JEDER Schüleränderung.
+        const index = buildNameIndex(this.rawStudentsData);
+        this.rawStudentsData.forEach(s => {
+            // Initialisiere raw-Felder für ältere/importierte Projektdaten falls nicht vorhanden
+            if (s.rawW1 === undefined) s.rawW1 = s.w1 || "";
+            if (s.rawW2 === undefined) s.rawW2 = s.w2 || "";
+            if (s.rawW3 === undefined) s.rawW3 = s.w3 || "";
+            if (s.rawDn1 === undefined) s.rawDn1 = s.dn1 || "";
+            if (s.rawDn2 === undefined) s.rawDn2 = s.dn2 || "";
+
+            s.w1 = s.rawW1 ? resolveStudentName(s.rawW1, this.rawStudentsData, s.schulform, index) : "";
+            s.w2 = s.rawW2 ? resolveStudentName(s.rawW2, this.rawStudentsData, s.schulform, index) : "";
+            s.w3 = s.rawW3 ? resolveStudentName(s.rawW3, this.rawStudentsData, s.schulform, index) : "";
+            s.dn1 = s.rawDn1 ? resolveStudentName(s.rawDn1, this.rawStudentsData, s.schulform, index) : "";
+            s.dn2 = s.rawDn2 ? resolveStudentName(s.rawDn2, this.rawStudentsData, s.schulform, index) : "";
+        });
+    }
+
+    getEffectiveSize(klasse: Klasse) {
+        return getEffectiveSize(klasse);
+    }
+
+    rebuildKlassenFromData() {
+        // Gerüst und Kapazitäten kommen aus derselben Quelle wie beim Verteilen.
+        const geruestEingaben = {
+            profileId: this.selectedProfile?.id,
+            numR: this.numR,
+            numH: this.numH,
+            schueler: this.rawStudentsData,
+            customCapacities: this.customCapacities,
+            defaultMaxGym: this.defaultMaxGym,
+            defaultMaxFoe: this.defaultMaxFoe
+        };
+        this.klassen = [
+            ...baueKlassenGeruest(geruestEingaben, 'R'),
+            ...baueKlassenGeruest(geruestEingaben, 'H')
+        ];
+
+        this.recalculateRelations();
+
+        const classMap = new Map<string, Klasse>();
+        this.klassen.forEach(k => classMap.set(k.name, k));
+        this.rawStudentsData.forEach(s => {
+            if (s.zugewiesenZu) {
+                const k = classMap.get(s.zugewiesenZu);
+                if (k) {
+                    k.mitglieder.push(s);
+                } else {
+                    s.isLocked = false;
+                    s.zugewiesenZu = null;
+                }
+            }
+        });
+
+        // Use a temporary array of wrappers for sorting without mutating the student objects
+        const unassignedWrappers = this.rawStudentsData
+            .filter(s => !s.zugewiesenZu)
+            .map(s => ({ s, rnd: secureRandom() }));
+            
+        unassignedWrappers.sort((a, b) => a.rnd - b.rnd);
+        let unassigned = unassignedWrappers.map(w => w.s);
+
+        const nameMap = new Map<string, Student[]>();
+        this.rawStudentsData.forEach(s => {
+            addToMap(nameMap, s);
+        });
+        unassigned = sortByWishDependenciesInSubset(unassigned, nameMap);
+        assignUnassignedWithScoring(
+            unassigned,
+            this.klassen,
+            $state.snapshot(this.settingsR),
+            $state.snapshot(this.settingsH),
+            this.fspSplitModeR,
+            this.fspSplitModeH,
+            this.selectedProfile?.id || 'j7'
+        );
+
+        this.updateStatus();
+    }
+
+    shuffleAndDistribute(regenerateRandom: boolean = false, scope: 'ALL' | 'R' | 'H' = 'ALL', skipUndoState: boolean = false) {
+        uiState.isLoading = true;
+        uiState.loadingMessage = 'Klassen werden berechnet...';
+
+        setTimeout(() => {
+            try {
+                if (!this.fspSplitModeR && this.klassen.some(k => k.typ === 'R')) {
+                    const rKlassen = this.klassen.filter(k => k.typ === 'R');
+                    const hasR_Fsp = rKlassen.some(k => k.mitglieder.some(m => m.hasFSP));
+                    if (hasR_Fsp) {
+                        const designatedRClass = rKlassen.find(k => k.mitglieder.some(m => m.hasFSP))?.name;
+                        const validClassesForR = rKlassen;
+                        if (validClassesForR.length > 0 && designatedRClass && !validClassesForR.some(k => k.name === designatedRClass)) {
+                            this.fspSplitModeR = true;
+                        }
+                    }
+                }
+                if (!this.fspSplitModeH && this.klassen.some(k => k.typ === 'H')) {
+                    const hKlassen = this.klassen.filter(k => k.typ === 'H');
+                    const hasH_Fsp = hKlassen.some(k => k.mitglieder.some(m => m.hasFSP));
+                    if (hasH_Fsp) {
+                        const designatedHClass = hKlassen.find(k => k.mitglieder.some(m => m.hasFSP))?.name;
+                        const validClassesForH = hKlassen;
+                        if (validClassesForH.length > 0 && designatedHClass && !validClassesForH.some(k => k.name === designatedHClass)) {
+                            this.fspSplitModeH = true;
+                        }
+                    }
+                }
+
+                const zweige = (['R', 'H'] as const).filter(typ => scope === 'ALL' || scope === typ);
+                zweige.forEach(typ => this.merkeAktivenWurf(typ));
+
+                // Als einfache Objekte übergeben: Die Verteilung liest jedes Kind
+                // zehntausendfach, und durch die reaktive Hülle dauert jedes Lesen länger.
+                const result = shuffleAndDistribute($state.snapshot(this.rawStudentsData), $state.snapshot(this.klassen), {
+                    numR: this.numR,
+                    numH: this.numH,
+                    settingsR: $state.snapshot(this.settingsR),
+                    settingsH: $state.snapshot(this.settingsH),
+                    fspSplitModeR: this.fspSplitModeR,
+                    fspSplitModeH: this.fspSplitModeH,
+                    customCapacities: $state.snapshot(this.customCapacities),
+                    scope,
+                    regenerateRandom,
+                    profile: this.selectedProfile?.id || 'j7',
+                    defaultMaxGym: this.defaultMaxGym,
+                    defaultMaxFoe: this.defaultMaxFoe
+                });
+
+                // Erst jetzt: Scheitert die Berechnung, bliebe sonst ein Schritt ohne Wirkung.
+                // skipUndoState: Aufrufer wie changeClassCount()/unlockAllStudents() haben
+                // bereits einen Undo-Punkt gesetzt. Ohne das Flag landeten zwei Einträge im
+                // Stack und der Nutzer musste zweimal auf "Rückgängig" drücken.
+                if (!skipUndoState) this.saveUndoState();
+
+                this.klassen = result.klassen;
+                this.rawStudentsData = result.students;
+                this.verknuepfeKlassenMitSchuelern();
+                zweige.forEach(typ => this.merkeNeuenWurf(typ));
+
+                this.updateStatus();
+            } catch (e) {
+                console.error('Fehler beim Berechnen der Klassen:', e);
+                toastState.add(
+                    'Die Klassen konnten nicht neu berechnet werden. Deine bisherige Einteilung ist noch da. ' +
+                    'Sichere sie über „Projekt speichern“, lade die Seite neu und versuche es noch einmal.',
+                    'error',
+                    0
+                );
+            } finally {
+                uiState.isLoading = false;
+            }
+        }, 50);
+    }
+
+    updateStatus() {
+        const unmatched = new Set<string>();
+        this.rawStudentsData.forEach(s => {
+            [s.w1, s.w2, s.w3, s.dn1, s.dn2].filter(x => x).forEach(name => {
+                if (!this.allNamesInList.has(name!.toLowerCase())) {
+                    unmatched.add(name!);
+                }
+            });
+        });
+        this.unmatchedWishes = Array.from(unmatched);
+
+        this.saveToLocalStorage();
+    }
+
+    toggleLock(id: number) {
+        let s = this.rawStudentsData.find(x => x.id === id);
+        if (s && s.zugewiesenZu) {
+            this.saveUndoState();
+            s.isLocked = !s.isLocked;
+            this.saveToLocalStorage();
+        }
+    }
+
+    toggleFSP(id: number) {
+        let s = this.rawStudentsData.find(x => x.id === id);
+        if (s) {
+            this.saveUndoState();
+            s.hasFSP = !s.hasFSP;
+            this.updateStatus();
+        }
+    }
+
+    changeClassCount(typ: 'R'|'H', delta: number) {
+        this.saveUndoState();
+        if (typ === 'R') {
+            this.numR = Math.max(1, Math.min(10, this.numR + delta));
+        } else if (typ === 'H') {
+            this.numH = Math.max(1, Math.min(10, this.numH + delta));
+        }
+
+        if (this.rawStudentsData.length > 0) {
+            this.shuffleAndDistribute(false, typ, true);
+        }
+    }
+
+    moveStudent(studentId: number, targetKlasseName: string) {
+        let student = this.rawStudentsData.find(x => x.id === studentId);
+        if (!student || student.zugewiesenZu === targetKlasseName) return;
+
+        let targetKlasse = this.klassen.find(k => k.name === targetKlasseName);
+
+        if (!targetKlasse) return;
+
+        let classTypeMatches = student.schulform === targetKlasse.typ;
+        if (!classTypeMatches) {
+            const isJ5 = this.selectedProfile?.id === 'j5';
+            const sfName = student.schulform === 'R' ? (isJ5 ? 'Gymnasium' : 'Realschule') : (isJ5 ? 'Förderklasse' : 'Hauptschule');
+            const targetSfName = targetKlasse.typ === 'R' ? (isJ5 ? 'Gymnasialklasse' : 'Realschulklasse') : (isJ5 ? 'Förderklasse' : 'Hauptschulklasse');
+            toastState.add(`Schulform-Konflikt: ${student.fullname} (${sfName}) kann nicht in eine ${targetSfName} verschoben werden.`, 'error');
+            return;
+        }
+
+        this.saveUndoState();
+        this.setzeVonHand(student, targetKlasse);
+        this.updateStatus();
+    }
+
+    /** Setzt ein Kind um und fixiert es: Handarbeit soll das nächste Würfeln überstehen. */
+    private setzeVonHand(student: Student, ziel: Klasse) {
+        const bisher = this.klassen.find(k => k.name === student.zugewiesenZu);
+        if (bisher) bisher.mitglieder = bisher.mitglieder.filter(m => m.id !== student.id);
+        student.zugewiesenZu = ziel.name;
+        student.isLocked = true;
+        ziel.mitglieder.push(student);
+    }
+
+    /** Zwei Kinder desselben Zweigs tauschen die Klasse – ein Schritt, einmal rückgängig. */
+    tauscheSchueler(idA: number, idB: number) {
+        const a = this.rawStudentsData.find(s => s.id === idA);
+        const b = this.rawStudentsData.find(s => s.id === idB);
+        const klasseA = this.klassen.find(k => k.name === a?.zugewiesenZu);
+        const klasseB = this.klassen.find(k => k.name === b?.zugewiesenZu);
+        if (!a || !b || !klasseA || !klasseB || klasseA === klasseB || klasseA.typ !== klasseB.typ) return;
+
+        this.saveUndoState();
+        this.setzeVonHand(a, klasseB);
+        this.setzeVonHand(b, klasseA);
+        this.updateStatus();
+    }
+
+    /** Wohin liesse sich dieses Kind setzen, und was brächte es? Siehe vorschlaege.ts. */
+    vorschlaegeFuer(student: Student): Vorschlag[] {
+        const imZweig = $state.snapshot(this.rawStudentsData.filter(s => s.schulform === student.schulform)) as Student[];
+        const klassen = this.klassen.filter(k => k.typ === student.schulform).map(k => ({
+            name: k.name, typ: k.typ, max: k.max, targetSpan: k.targetSpan,
+            mitglieder: imZweig.filter(s => s.zugewiesenZu === k.name)
+        }));
+        return schlageVor(student.id, klassen, erstelleRahmen(imZweig, {
+            settingsR: $state.snapshot(this.settingsR),
+            settingsH: $state.snapshot(this.settingsH),
+            fspSplitModeR: this.fspSplitModeR,
+            fspSplitModeH: this.fspSplitModeH,
+            profile: this.selectedProfile?.id || 'j7'
+        }));
+    }
+
+    private verwirfWuerfe() {
+        this.wuerfe = [];
+        this.aktiverWurf = { R: 0, H: 0 };
+        this.datenbestand++;
+    }
+
+    private erfasseWurf(typ: 'R' | 'H', nr: number): Wurf {
+        return {
+            nr, typ,
+            klassen: this.klassen.filter(k => k.typ === typ).map(k => k.name),
+            plaetze: new Map(this.rawStudentsData
+                .filter(s => s.schulform === typ)
+                .map(s => [s.id, { klasse: s.zugewiesenZu, fixiert: s.isLocked }])),
+            kennzahlen: this.kennzahlenFuer(typ)
+        };
+    }
+
+    /**
+     * Hält den sichtbaren Stand im aktiven Wurf fest, bevor er ersetzt wird. So gehört, was
+     * inzwischen von Hand geändert wurde, mit zu dem Wurf, zu dem man zurückkehren kann.
+     */
+    private merkeAktivenWurf(typ: 'R' | 'H') {
+        const nr = this.aktiverWurf[typ];
+        this.wuerfe = this.wuerfe.map(w => (w.typ === typ && w.nr === nr ? this.erfasseWurf(typ, nr) : w));
+    }
+
+    private merkeNeuenWurf(typ: 'R' | 'H') {
+        const imZweig = this.wuerfe.filter(w => w.typ === typ);
+        const nr = 1 + Math.max(0, ...imZweig.map(w => w.nr));
+        this.wuerfe = [
+            ...this.wuerfe.filter(w => w.typ !== typ),
+            ...imZweig.slice(1 - DomainState.WUERFE_JE_ZWEIG),
+            this.erfasseWurf(typ, nr)
+        ];
+        this.aktiverWurf[typ] = nr;
+    }
+
+    /** Die Würfe des Zweigs, die zur heutigen Klassenzahl passen. */
+    wuerfeVon(typ: 'R' | 'H'): Wurf[] {
+        const heutige = this.klassen.filter(k => k.typ === typ).map(k => k.name).join();
+        return this.wuerfe.filter(w => w.typ === typ && w.klassen.join() === heutige);
+    }
+
+    /** Holt einen früheren Wurf zurück. Kinder, die es damals noch nicht gab, bleiben sitzen. */
+    zeigeWurf(typ: 'R' | 'H', nr: number) {
+        const wurf = this.wuerfeVon(typ).find(w => w.nr === nr);
+        if (!wurf || this.aktiverWurf[typ] === nr) return;
+
+        this.merkeAktivenWurf(typ);
+        this.saveUndoState();
+        for (const s of this.rawStudentsData) {
+            const platz = wurf.plaetze.get(s.id);
+            if (!platz || s.schulform !== typ) continue;
+            s.zugewiesenZu = platz.klasse;
+            s.isLocked = platz.fixiert;
+        }
+        this.verknuepfeKlassenMitSchuelern();
+        this.aktiverWurf[typ] = nr;
+        this.updateStatus();
+    }
+
+    unlockAllStudents(scope: 'ALL' | 'R' | 'H' = 'ALL') {
+        this.saveUndoState();
+        let inScope = (s: Student) => scope === 'ALL' || (scope === 'R' ? s.schulform === 'R' : s.schulform === 'H');
+        this.rawStudentsData.forEach(s => {
+            if (inScope(s)) {
+                s.isLocked = false;
+            }
+        });
+        if (this.rawStudentsData.length > 0) {
+            this.shuffleAndDistribute(false, scope, true);
+        }
+    }
+
+    resetData() {
+        // Sonst löschte das Zurücksetzen hier, was in einem anderen Fenster entstanden ist.
+        if (pruefeAnderesFenster(uiState)) return;
+        this.saveUndoState();
+        this.rawStudentsData = [];
+        this.klassen = [];
+        this.allNamesInList = new Set();
+        this.unmatchedWishes = [];
+        this.fspSplitModeR = false;
+        this.fspSplitModeH = false;
+        uiState.searchQuery = '';
+        this.csvHeaders = '';
+        this.selectedProfile = null;
+        // Manuell gesetzte Klassenkapazitäten gehörten zum alten Jahrgang und würden sich
+        // sonst beim nächsten Import als "Geisterwerte" auf gleichnamige Klassen legen.
+        this.customCapacities = {};
+        this.klassenNamen = {};
+        this.verwirfWuerfe();
+        loescheGespeichertenStand();
+        toastState.add('Alle Daten wurden zurückgesetzt. (Rückgängig machen mit Cmd+Z oder Button)', 'info');
+    }
+}
+
+export const domainState = new DomainState();

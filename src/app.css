@@ -1,0 +1,424 @@
+@import "tailwindcss";
+
+@theme {
+  --color-md-primary: #0b57d0;
+  --color-md-on-primary: #ffffff;
+  --color-md-primary-container: #d4e3ff;
+  --color-md-on-primary-container: #001c38;
+  
+  --color-md-secondary: #535f70;
+  --color-md-on-secondary: #ffffff;
+  --color-md-secondary-container: #d7e3f7;
+  --color-md-on-secondary-container: #101c2b;
+  
+  --color-md-surface: #f8f9fc;
+  --color-md-on-surface: #1f1f1f;
+  --color-md-surface-variant: #e1e2ec;
+  --color-md-on-surface-variant: #44474e;
+  
+  --color-md-surface-lowest: #ffffff;
+  --color-md-surface-low: #f0f4f9;
+  --color-md-surface-container: #e9eef6;
+  --color-md-surface-high: #dee3eb;
+  
+  --color-md-outline: #74777f;
+  --color-md-outline-variant: #c4c6cf;
+  
+  --color-md-error: #ba1a1a;
+  --color-md-on-error: #ffffff;
+  --color-md-error-container: #ffdad6;
+  --color-md-on-error-container: #410002;
+  
+  --radius-md-full: 9999px;
+  --radius-md-large: 28px;
+  --radius-md-medium: 16px;
+  --radius-md-small: 12px;
+  --radius-md-extra-small: 8px;
+
+  /* ── Die acht Tailwind-Farbfamilien, umgebogen auf Material-3-Tonleitern ──
+   *
+   * Übernommen aus dem Bibliothek-Projekt (theme-farben.css): Der Aufruf im
+   * Bauteil bleibt `bg-amber-50` — was dabei herauskommt, steht hier. Gezählt am
+   * 15.08.2026: 198 Farbfundstellen in acht Familien (amber 129, green 31,
+   * slate 17, orange 8, pink 5, purple 3, emerald 3, red 2). Die Skala statt der
+   * Aufrufe: Alle 198 Stellen wechseln in einem Zugriff, ohne dass eine einzige
+   * Komponente angefasst wird. Die Helligkeitsordnung bleibt monoton (50 hell …
+   * 900 dunkel), sonst kippten Text und Fläche gegeneinander.
+   *
+   * Die Rollen dieses Programms: amber+orange → Warnung (Datenprobleme,
+   * zerrissene Wünsche), green+emerald → Erfolg (erfüllt, FSP-Zähler),
+   * red → Fehler (identisch mit der md-error-Leiter), slate → Neutral (auf die
+   * md-Flächenfamilie gestimmt). Anders als in der Bibliothek behalten pink
+   * (Geschlecht weiblich) und purple (BKU-Marke) eigene Leitern — sie sind hier
+   * Bedeutungsträger und dürfen nicht auf eine Nachbarrolle zusammenfallen.
+   *
+   * Vor der Wahl wurde gemessen (scripts im Sitzungsprotokoll): Von vierzehn
+   * geprüften Text/Flächen-Paaren fiel genau eines durch — slate-400 als
+   * Icon-Farbe der Kartenknöpfe auf slate-100 lag bei 2,40:1 statt der
+   * geforderten 3:1 (WCAG 1.4.11). Die 400er-Stufe ist deshalb, wie in der
+   * Bibliothek, deutlich abgedunkelt. Wer hier Werte ändert, misst nach. */
+
+  /* Warnung — Bernstein-Tonleiter (amber und orange sprechen mit einer Stimme) */
+  --color-amber-50: #fff8f2;
+  --color-amber-100: #ffdcc2;
+  --color-amber-200: #ffb77c;
+  --color-amber-300: #ee9f55;
+  --color-amber-400: #d0853c;
+  --color-amber-500: #b26c23;
+  --color-amber-600: #8f5300;
+  --color-amber-700: #6c3c00;
+  --color-amber-800: #4c2700;
+  --color-amber-900: #2e1500;
+  --color-orange-50: #fff8f2;
+  --color-orange-100: #ffdcc2;
+  --color-orange-200: #ffb77c;
+  --color-orange-300: #ee9f55;
+  --color-orange-400: #d0853c;
+  --color-orange-500: #b26c23;
+  --color-orange-600: #8f5300;
+  --color-orange-700: #6c3c00;
+  --color-orange-800: #4c2700;
+  --color-orange-900: #2e1500;
+
+  /* Erfolg — grüne Tonleiter (green und emerald zusammengelegt) */
+  --color-green-50: #f2fff0;
+  --color-green-100: #b7f5b9;
+  --color-green-200: #9cd89f;
+  --color-green-300: #81bc85;
+  --color-green-400: #67a06b;
+  --color-green-500: #4d8552;
+  --color-green-600: #346b39;
+  --color-green-700: #1a5324;
+  --color-green-800: #003910;
+  --color-green-900: #002106;
+  --color-emerald-50: #f2fff0;
+  --color-emerald-100: #b7f5b9;
+  --color-emerald-200: #9cd89f;
+  --color-emerald-300: #81bc85;
+  --color-emerald-400: #67a06b;
+  --color-emerald-500: #4d8552;
+  --color-emerald-600: #346b39;
+  --color-emerald-700: #1a5324;
+  --color-emerald-800: #003910;
+  --color-emerald-900: #002106;
+
+  /* Fehler — exakt die md-error-Leiter, damit rot überall dasselbe Rot ist */
+  --color-red-50: #fff8f7;
+  --color-red-100: #ffdad6;
+  --color-red-200: #ffb4ab;
+  --color-red-300: #ff897d;
+  --color-red-400: #ff5449;
+  --color-red-500: #de3730;
+  --color-red-600: #ba1a1a;
+  --color-red-700: #93000a;
+  --color-red-800: #690005;
+  --color-red-900: #410002;
+
+  /* Neutral — auf die md-Flächenfamilie dieses Programms gestimmt:
+   * 50=surface, 100=surface-container, 200=surface-high, 300=outline-variant,
+   * 600=on-surface-variant. 400/500 sind die abgedunkelten Stufen (s.o.). */
+  --color-slate-50: #f8f9fc;
+  --color-slate-100: #e9eef6;
+  --color-slate-200: #dee3eb;
+  --color-slate-300: #c4c6cf;
+  --color-slate-400: #5a5f66;
+  --color-slate-500: #4c5158;
+  --color-slate-600: #44474e;
+  --color-slate-700: #33363c;
+  --color-slate-800: #24262b;
+  --color-slate-900: #1a1c1e;
+
+  /* Geschlecht weiblich — eigene Rosa-Leiter, Gegenstück zum md-primary-Blau
+   * der Jungen. Bewusst NICHT auf die Fehlerleiter gelegt: rosa ist hier
+   * Identität, rot ist Alarm. */
+  --color-pink-50: #fff8f9;
+  --color-pink-100: #ffd9e2;
+  --color-pink-200: #ffb1c8;
+  --color-pink-300: #ff84ae;
+  --color-pink-400: #e46590;
+  --color-pink-500: #c34b77;
+  --color-pink-600: #a2305e;
+  --color-pink-700: #811947;
+  --color-pink-800: #650033;
+  --color-pink-900: #3f001d;
+
+  /* BKU-Marke — violette Leiter, unterscheidbar von primary-Blau und rosa */
+  --color-purple-50: #f9f4ff;
+  --color-purple-100: #ecdcff;
+  --color-purple-200: #d6baff;
+  --color-purple-300: #bf98ff;
+  --color-purple-400: #a578e8;
+  --color-purple-500: #8a5fcb;
+  --color-purple-600: #7146ae;
+  --color-purple-700: #582d92;
+  --color-purple-800: #401377;
+  --color-purple-900: #2a0060;
+}
+
+/* ── Dunkelmodus ──
+ *
+ * Erst durch das Schema oben bezahlbar geworden: Vorher hätte er 198 Aufruf-
+ * stellen gekostet, jetzt ist er ein zweiter Wertesatz für dieselben Variablen.
+ * Die md-Werte folgen dem Material-3-Dunkelschema zum blauen Primärton. Die
+ * Familienleitern sind in der Helligkeit gespiegelt, damit die Rollen der
+ * Stufen erhalten bleiben: 50–200 bleiben Fläche, 600–900 bleiben Text –
+ * nur eben dunkle Fläche und heller Text. Bewusst keine reine Index-Umkehr:
+ * slate-400 ist Icon-Farbe auf slate-100/200 und muss deshalb hell sein.
+ *
+ * @media screen, damit der Druck immer hell bleibt – die Druckansicht rechnet
+ * mit weißem Papier. Gemessen wie beim hellen Schema (scripts im Sitzungs-
+ * protokoll): alle benutzten Text/Flächen-Paare bestehen WCAG. Wer hier
+ * Werte ändert, misst nach. */
+@media screen {
+  :root.dark {
+    color-scheme: dark;
+
+    --color-md-primary: #a8c7fa;
+    --color-md-on-primary: #062e6f;
+    --color-md-primary-container: #0842a0;
+    --color-md-on-primary-container: #d3e3fd;
+
+    --color-md-secondary: #bbc7db;
+    --color-md-on-secondary: #253546;
+    --color-md-secondary-container: #3c4858;
+    --color-md-on-secondary-container: #d7e3f8;
+
+    --color-md-surface: #131316;
+    --color-md-on-surface: #e3e2e6;
+    --color-md-surface-variant: #44474e;
+    --color-md-on-surface-variant: #c4c6cf;
+
+    --color-md-surface-lowest: #0e0e11;
+    --color-md-surface-low: #1b1b1f;
+    --color-md-surface-container: #1f1f23;
+    --color-md-surface-high: #2a2a2d;
+
+    --color-md-outline: #8e9099;
+    --color-md-outline-variant: #44474e;
+
+    --color-md-error: #ffb4ab;
+    --color-md-on-error: #690005;
+    --color-md-error-container: #93000a;
+    --color-md-on-error-container: #ffdad6;
+
+    --color-amber-50: #2e1500;
+    --color-amber-100: #4c2700;
+    --color-amber-200: #6c3c00;
+    --color-amber-300: #8f5300;
+    --color-amber-400: #d0853c;
+    --color-amber-500: #ee9f55;
+    --color-amber-600: #ffb77c;
+    --color-amber-700: #ffcda0;
+    --color-amber-800: #ffdcc2;
+    --color-amber-900: #fff0e4;
+    --color-orange-50: #2e1500;
+    --color-orange-100: #4c2700;
+    --color-orange-200: #6c3c00;
+    --color-orange-300: #8f5300;
+    --color-orange-400: #d0853c;
+    --color-orange-500: #ee9f55;
+    --color-orange-600: #ffb77c;
+    --color-orange-700: #ffcda0;
+    --color-orange-800: #ffdcc2;
+    --color-orange-900: #fff0e4;
+
+    --color-green-50: #002106;
+    --color-green-100: #003910;
+    --color-green-200: #1a5324;
+    --color-green-300: #346b39;
+    --color-green-400: #67a06b;
+    --color-green-500: #81bc85;
+    --color-green-600: #9cd89f;
+    --color-green-700: #b7f5b9;
+    --color-green-800: #ccffcd;
+    --color-green-900: #f2fff0;
+    --color-emerald-50: #002106;
+    --color-emerald-100: #003910;
+    --color-emerald-200: #1a5324;
+    --color-emerald-300: #346b39;
+    --color-emerald-400: #67a06b;
+    --color-emerald-500: #81bc85;
+    --color-emerald-600: #9cd89f;
+    --color-emerald-700: #b7f5b9;
+    --color-emerald-800: #ccffcd;
+    --color-emerald-900: #f2fff0;
+
+    --color-red-50: #410002;
+    --color-red-100: #690005;
+    --color-red-200: #93000a;
+    --color-red-300: #ba1a1a;
+    --color-red-400: #de3730;
+    --color-red-500: #ff5449;
+    --color-red-600: #ff897d;
+    --color-red-700: #ffb4ab;
+    --color-red-800: #ffdad6;
+    --color-red-900: #fff8f7;
+
+    --color-slate-50: #1a1c1e;
+    --color-slate-100: #24262b;
+    --color-slate-200: #33363c;
+    --color-slate-300: #44474e;
+    --color-slate-400: #b8bbc3;
+    --color-slate-500: #c4c6cf;
+    --color-slate-600: #d5d7e0;
+    --color-slate-700: #dee3eb;
+    --color-slate-800: #e9eef6;
+    --color-slate-900: #f8f9fc;
+
+    --color-pink-50: #3f001d;
+    --color-pink-100: #650033;
+    --color-pink-200: #811947;
+    --color-pink-300: #a2305e;
+    --color-pink-400: #c34b77;
+    --color-pink-500: #e46590;
+    --color-pink-600: #ff84ae;
+    --color-pink-700: #ffb1c8;
+    --color-pink-800: #ffd9e2;
+    --color-pink-900: #fff8f9;
+
+    --color-purple-50: #2a0060;
+    --color-purple-100: #401377;
+    --color-purple-200: #582d92;
+    --color-purple-300: #7146ae;
+    --color-purple-400: #8a5fcb;
+    --color-purple-500: #a578e8;
+    --color-purple-600: #bf98ff;
+    --color-purple-700: #d6baff;
+    --color-purple-800: #ecdcff;
+    --color-purple-900: #f9f4ff;
+  }
+}
+
+body {
+  font-family: 'Roboto', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background-color: var(--color-md-surface);
+  color: var(--color-md-on-surface);
+  margin: 0;
+  padding: 20px;
+}
+
+h1, h2, h3, h4, h5, h6, .font-google {
+  font-family: 'Outfit', 'Google Sans', sans-serif;
+}
+
+/* Einzige Stelle für das Aussehen der Icons. Die zugeschnittene Schrift bringt
+   nur noch ihr @font-face mit (siehe scripts/subset-icons.mjs).
+
+   Die Regel muss in einer Ebene stehen. Ohne @layer gewinnt sie gegen jede
+   Tailwind-Klasse, gleich in welcher Reihenfolge – so standen lange alle Icons
+   bei 24 Pixeln, obwohl fast jedes mit text-[..px] seine eigene Größe setzt. Aus
+   einer 28 Pixel hohen Kartenzeile wurden dadurch 38. scripts/durchlauf.mjs prüft das. */
+@layer components {
+  .material-symbols-rounded {
+    font-family: 'Material Symbols Rounded';
+    font-weight: normal;
+    font-style: normal;
+    font-size: 24px;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    display: inline-block;
+    white-space: nowrap;
+    word-wrap: normal;
+    direction: ltr;
+    -webkit-font-feature-settings: 'liga';
+    font-feature-settings: 'liga';
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+}
+
+@media print {
+  @page {
+    size: landscape;
+    margin: 8mm;
+  }
+  
+  body {
+    background-color: white !important;
+    color: black !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  main {
+    max-width: 100% !important;
+    width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .print\:hidden {
+    display: none !important;
+  }
+
+  /* Force grid columns to render side-by-side on landscape sheets */
+  .grid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+    margin-top: 10px !important;
+  }
+
+  /* Clean columns and cards for high-contrast printing */
+  .bg-md-surface-low {
+    background-color: #f0f4f9 !important;
+    border: 1px solid #c4c6cf !important;
+    border-style: solid !important;
+    border-radius: 12px !important;
+    padding: 12px !important;
+    min-height: auto !important;
+  }
+
+  .bg-md-surface-lowest {
+    background-color: white !important;
+    border: 1px solid #74777f !important; /* Dunklerer Rand im Druck */
+    border-radius: 8px !important;
+    box-shadow: none !important;
+  }
+
+  /* Locked cards style */
+  .bg-amber-50\/20 {
+    background-color: #fffdf5 !important;
+    border: 2px solid #fbbf24 !important; /* Dickerer Rand für Locked */
+  }
+
+  /* Conflict cards style */
+  .bg-md-error-container\/10 {
+    background-color: #fff5f5 !important;
+    border: 2px solid #ba1a1a !important; /* Dickerer, dunkler Rand für Konflikte */
+  }
+
+  /* Strip shadows and animations for speed and clarity */
+  * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Horizontaler Scrollbar-Stil im Material Design 3 Look - Always visible track */
+.overflow-x-auto {
+  scrollbar-width: auto;
+  scrollbar-color: var(--color-md-outline) var(--color-md-surface-container);
+}
+.overflow-x-auto::-webkit-scrollbar {
+  height: 12px;
+  display: block;
+}
+.overflow-x-auto::-webkit-scrollbar-track {
+  background: var(--color-md-surface-container);
+  border-radius: 6px;
+}
+.overflow-x-auto::-webkit-scrollbar-thumb {
+  background-color: var(--color-md-outline-variant);
+  border-radius: 6px;
+  border: 3px solid var(--color-md-surface-container);
+}
+.overflow-x-auto::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-md-outline);
+}

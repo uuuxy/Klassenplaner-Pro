@@ -1,0 +1,46 @@
+{
+  "name": "klassenplaner",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "icons": "node scripts/subset-icons.mjs",
+    "testdaten": "node scripts/testdaten.mjs",
+    "durchlauf": "node scripts/durchlauf.mjs",
+    "predev": "npm run icons",
+    "dev": "vite",
+    "prebuild": "npm run icons",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json",
+    "test": "vitest run",
+    "bench": "vitest bench --run",
+    "verify": "npm run check && npm run test && npm run build",
+    "deploy": "npm run verify && git add -u && git commit -m 'Auto-deploy' && git push"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.1.2",
+    "@tailwindcss/vite": "^4.3.0",
+    "@tsconfig/svelte": "^5.0.8",
+    "@types/node": "^24.12.3",
+    "@vitest/coverage-v8": "^4.1.12",
+    "autoprefixer": "^10.5.0",
+    "postcss": "^8.5.15",
+    "subset-font": "^2.5.0",
+    "svelte": "^5.55.5",
+    "svelte-check": "^4.4.8",
+    "tailwindcss": "^4.3.0",
+    "typescript": "~6.0.2",
+    "vite": "^8.0.12",
+    "vite-plugin-singlefile": "^2.3.3",
+    "vitest": "^4.1.12"
+  },
+  "dependencies": {
+    "@fontsource/outfit": "^5.2.8",
+    "@fontsource/roboto": "^5.2.10",
+    "material-symbols": "^0.44.9",
+    "mobile-drag-drop": "^3.0.0-rc.0",
+    "xlsx-js-style": "^1.2.0",
+    "zod": "^4.4.3"
+  }
+}

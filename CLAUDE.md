@@ -1,0 +1,164 @@
+# Klassenplaner
+
+Werkzeug zur Einteilung von Schulklassen. Eine Lehrkraft lädt eine Schülerliste
+(CSV oder Excel), das Programm verteilt die Kinder auf Klassen und berücksichtigt
+dabei Freundschaftswünsche, Trennungen, Geschlechtermischung, Förderschwerpunkte
+und je nach Jahrgang weitere Merkmale. Das Ergebnis lässt sich von Hand
+nachbessern, auswerten, drucken und als Projektdatei sichern.
+
+Zwei Profile mit unterschiedlichen Regeln:
+
+- **Jahrgang 5** – Gymnasium (`05G…`) und Förderklasse (`05F…`). Kennt
+  Grundschul-Bündelung und die Musikprofile Bläser- und Singklasse.
+- **Jahrgang 7** – Realschule (`07R…`) und Hauptschule (`07H…`). Kennt
+  Bekenntnisunterricht (BKU) und den Ausgleich der Spanisch-Wahl.
+
+Im Quelltext heißt der obere Zweig durchgehend `R` und der untere `H`, auch im
+J5-Profil. Für die Anzeige werden daraus „Gymnasium" und „Förderklasse".
+
+## Befehle
+
+| Befehl | Wirkung |
+| --- | --- |
+| `npm run dev` | Entwicklungsserver |
+| `npm run verify` | Typprüfung, Tests und Build – **vor jedem Commit** |
+| `npm test` | nur die Tests |
+| `npm run build` | erzeugt `dist/index.html` |
+| `npm run durchlauf` | fährt die gebaute App im Browser durch und prüft die Icons |
+| `npm run testdaten` | erzeugt einen erfundenen Jahrgang als CSV |
+
+## Auslieferung als eine Datei
+
+`vite-plugin-singlefile` packt alles in ein einziges `dist/index.html`, das per
+Mail weitergegeben und lokal geöffnet wird. Es gibt keinen Server und keine
+Netzverbindung zur Laufzeit; gespeichert wird im `localStorage` des Browsers.
+
+Daraus folgt: **Jedes Kilobyte zählt.** Die Datei lag einmal bei 10 MB, fast
+ausschließlich wegen eingebetteter Schriften. Vier Vorkehrungen halten sie klein,
+und wer an ihnen dreht, sollte die Größe nachmessen:
+
+- `src/main.ts` lädt nur die Subsets `latin` und `latin-ext`. `latin-ext` muss
+  bleiben – Schülernamen tragen regelmäßig ć, š, ž oder ł.
+- `scripts/subset-icons.mjs` schneidet die Material-Symbols-Schrift beim Bauen auf
+  die tatsächlich benutzten Icons zu (5,1 MB → 13 KB). Läuft als `prebuild`
+  und `predev` automatisch mit.
+- Ein kleines Zusatzstück in `vite.config.ts` wirft die `woff`-Rückfallebene raus.
+- `projectValidation.ts` nutzt `zod/mini`. Das ganze `zod` bringt 100 KB mit, die
+  schlanke Fassung 26.
+
+## Aufbau
+
+```
+src/
+  App.svelte              Profilwahl, Import, Gesamtlayout
+  lib/
+    algorithm/            reine Rechenlogik, ohne Zustand
+      distributor.ts      Ablauf: Durchlauf, Monte-Carlo-Rahmen
+      nachoptimierung.ts  verbessert das beste Ergebnis (simulierte Abkühlung)
+      bewertung.ts        wie gut passt ein Schüler in eine Klasse (Punktesystem)
+      wunschstand.ts      erfüllt, offen, unmöglich, unbekannt – einzige Definition
+      vorschlaege.ts      wohin mit einem Kind, und mit wem tauschen
+      wunschgraph.ts      Wunschketten finden, Zuweisungsreihenfolge bestimmen
+      klassenGeruest.ts   leeres Klassengerüst samt Kapazitäten
+      klassen.ts          Kapazität in Plätzen, Profilklassen-Zuordnung
+      namensIndex.ts      Namen -> Schüler, immer zweiggenau
+      nameResolver.ts     Tippfehler in Wunschnamen auflösen
+    parser/csvParser.ts   Spaltenerkennung und Einlesen
+    persistence.ts        Speichern im Browser, Projektdatei laden und speichern
+    dateien.ts            ausgewählte Dateien einlesen, mit verständlichen Meldungen
+    state/                reaktiver Zustand (Svelte 5 Runes)
+      domain.svelte.ts    Schüler, Klassen, Einstellungen, Undo
+      ui.svelte.ts        Ansicht, Suche, Dialoge
+      stats.svelte.ts     Kennzahlen
+      warnungen.svelte.ts alle Hinweise in einem Durchlauf
+      schuelerSync.ts     Verschmelzen einer neu eingelesenen Liste
+      ziehen.ts           Ziehen und Ablegen, für alle Ansichten gleich
+    components/           Oberfläche; Klassenuebersicht.svelte ist die Standardansicht
+  test/                   Umgebung der Tests
+scripts/                  Werkzeuge (Icon-Zuschnitt, Testdaten, Durchlauf)
+docs/Sortierprinzipien.md ausführliche Beschreibung der Verteilungsregeln
+```
+
+## Wenn du an der Verteilung arbeitest
+
+Die Regeln stehen ausführlich in `docs/Sortierprinzipien.md` – dort zuerst lesen,
+die Datei ist auf dem Stand des Codes.
+
+Die Bewertung arbeitet mit Strafpunkten, **niedrig gewinnt**. Die Größenordnungen
+sind voneinander abhängig und nicht frei wählbar:
+
+| Größenordnung | wofür |
+| --- | --- |
+| ≥ 1.000.000 | Kapazitätsüberlauf, je Platz – die härteste Schranke |
+| 900.000 / 600.000 | falsche bzw. gemischte Profilklasse (J5) |
+| 500.000 | Reservierung der Musikklassen für ihr Profil |
+| 200.000 | Trennung verletzt – faktisch ein Ausschluss |
+| 100.000 | IB-Bündelung, strenges BKU-Limit |
+| bis 28.000 | Wunsch-Boni und der Aufschlag für ein Kind ohne jedes Wunschkind |
+| 10 – 50 | Größe, Geschlecht, Spanisch – die weiche Mischung |
+
+Wer einen Wert ändert, muss die Ordnung im Blick behalten: Läge die Bündelung über
+der Kapazitätsstrafe, liefen Sammelklassen über. Genau das ist schon passiert. Später
+lag sie über der Trennung, und zwei IB-Kinder, die getrennt werden sollten, saßen
+immer zusammen.
+
+Harte Strafen zählen je Kind oder je Platz, nie je Klasse. Mit einer Pauschale ist jeder
+weitere Verstoß umsonst, und eine gute Suche findet das: 54 BKU-Kinder saßen 20/19/15 statt
+18/18/18, und 39 Kinder in einer Klasse für 30 galten als besser als fünf Kinder ohne
+Instrument in den Musikklassen. Wer gleichmäßig verteilen will, braucht außerdem eine Strafe,
+die mit der Häufung wächst: Bei gleichem Betrag je Kind ist 9/5/3/3 so gut wie 5/5/5/5.
+
+`scoreOracle.test.ts` ist ein Differentialtest gegen eine unabhängig gebaute
+Referenzbewertung – er schlägt an, wenn die Bewertung sich ungewollt verschiebt.
+
+**Profil geht vor Wunsch (J5).** Eine Wunschkette wird nur dann als unteilbarer
+Block gesetzt, wenn alle Beteiligten in dieselbe Profilklasse gehören. Sonst zöge
+ein Bläserkind, das sich seinen Grundschulfreund wünscht, die ganze Kette in eine
+gemischte Klasse – und damit sich selbst aus der Bläserklasse heraus. Eine
+Bläserklasse ist aber ein ganzer Klassenverband mit Instrumentalunterricht, kein
+Merkmal einzelner Kinder. Aufgelöste Ketten werden in Phase 2 einzeln bewertet,
+die Wunsch-Boni gelten dort weiter. `profilklassen.test.ts` sichert das ab.
+
+## Was leicht schiefgeht
+
+- **Icon-Namen.** Material Symbols ist nicht Material Icons: `help_outline` gibt es
+  nicht mehr, es heißt `help`. Ein unbekannter Name erscheint dem Benutzer als
+  Wort auf dem Knopf. Zwei Schichten fangen das ab, beide brechen ab: der
+  Zuschnitt beim Bauen und `npm run durchlauf` im echten Browser. Die Namensliste
+  in `material-symbols/index.d.ts` ist unvollständig und taugt nicht als Quelle –
+  maßgeblich ist die post-Tabelle der Schrift selbst.
+- **Doppelte Regeln.** Klassengerüst und Profilklassen-Zuordnung standen je zweimal
+  im Projekt und waren bereits auseinandergelaufen. Beide haben jetzt genau eine
+  Quelle (`klassenGeruest.ts`, `klassen.ts`). Vor dem Kopieren einer Regel lohnt
+  die Suche, ob es sie schon gibt.
+- **Kopierte Markup-Blöcke.** Die Schülerkarte trug denselben Block fünfmal, das
+  StatsPanel zweimal – in beiden Fällen hat das einen Fehler vervielfacht. Für
+  Wiederholungen gibt es Snippets und eigene Komponenten.
+- **CSS-Reihenfolge.** `.material-symbols-rounded` wird ausschließlich in
+  `src/app.css` gestaltet. Die erzeugte Datei unter `src/assets/` enthält nur die
+  Schriftbindung. Die Regel muss in `@layer components` stehen: Ohne Ebene gewinnt sie
+  gegen jede Tailwind-Klasse, und alle Icons stehen bei 24 Pixeln.
+- **Schüler gibt es nur einmal.** Svelte legt um jedes einfache Objekt, das in einen
+  `$state` gelangt, eine eigene Hülle. Klassen werden deshalb immer aus
+  `rawStudentsData` befüllt (`verknuepfeKlassenMitSchuelern`). Kamen dieselben
+  Rohobjekte auch direkt in `klassen`, gab es jedes Kind doppelt: „Klasse fixieren"
+  zeigte Schlösser, die das nächste Würfeln nicht kannte.
+- **Zwei Fenster, ein Speicher.** Alle Fenster teilen sich den `localStorage`, und das
+  letzte Speichern gewinnt. Deshalb geht jedes Schreiben über `saveStateToLocalStorage`:
+  Liegt dort inzwischen der Plan eines anderen Fensters, hält dieses an, statt ihn zu
+  überschreiben. Das Laden selbst schreibt nicht, sonst hielte schon das zweite Öffnen
+  das erste Fenster an.
+- **Gesperrter Speicher.** Verbietet der Browser das Speichern, wirft bereits der Zugriff
+  auf `window.localStorage`. Er gehört immer in ein `try`; davor stehend verhinderte er
+  den Start. `ausfall.test.ts` sichert das und die übrigen Ausfälle ab.
+- **Tests brauchen die Browserfassung.** Unter Node übersetzt Vitest `.svelte.ts` für
+  den Server, dort ist `$state` nicht reaktiv und genau dieser Fehler unsichtbar.
+  `src/test/browserFassung.ts` stellt das um. Tests lesen Schüler aus dem Zustand
+  zurück, statt das hineingegebene Objekt zu prüfen.
+
+## Sprache
+
+Kommentare, Bezeichner in neuem Code, Commit-Nachrichten und alle Texte in der
+Oberfläche sind deutsch. Kommentare begründen Entscheidungen, statt den Code zu
+wiederholen – besonders dort, wo ein Wert nicht frei wählbar ist oder eine
+naheliegende Lösung bereits gescheitert ist.

@@ -1,0 +1,124 @@
+# Prinzipien der Klasseneinteilung
+
+Dieses Dokument dokumentiert die Logik und Reihenfolge der automatischen Klassenzuweisung. 
+
+## Jahrgänge und Profile
+
+Das System unterstützt zwei unterschiedliche Planungsprofile mit spezifischen Regeln:
+- **Jahrgang 7 (Realschule / Hauptschule):** Für die Zuweisung in Realschulklassen (R) und Hauptschulklassen (H). Es berücksichtigt Bekenntnisunterricht (BKU) und den Ausgleich von Spanisch-Schülern.
+- **Jahrgang 5 (Gymnasium / Förderklasse):** Für die Zuweisung in Gymnasialklassen (G) und Förderklassen (F). Es berücksichtigt Besonderheiten wie Musikprofile (Sing- und Bläserklassen) sowie eine automatische Grundschul-Bündelung.
+
+Bewertet wird mit **Strafpunkten: niedrig gewinnt.** Das Programm verteilt den Jahrgang zunächst 80-mal mit immer neuer Zufallsreihenfolge (**Monte-Carlo-Simulation**, Phase 0 bis 2) und behält das beste Ergebnis. Dieses eine wird dann im Ganzen verbessert (Phase 3).
+
+## Was als Wunsch zählt
+
+Ein Wunsch kann vier Zustände haben:
+
+| Zustand | Bedeutung |
+| --- | --- |
+| erfüllt | Ein Kind dieses Namens sitzt in derselben Klasse. |
+| nicht erfüllt | Es wäre möglich, ist aber nicht der Fall. |
+| nicht möglich | Keine Verteilung kann oder darf ihn erfüllen: Das Wunschkind ist im anderen Zweig, gehört in eine andere Musikklasse, oder für die beiden ist eine Trennung eingetragen. |
+| Name unbekannt | Der Name steht nicht in der Liste, meist ein Tippfehler. |
+
+Ein Wunsch auf den eigenen Namen ist kein Wunsch. Tragen mehrere Kinder denselben Namen, genügt eines von ihnen; ebenso gilt eine Trennung gegenüber allen.
+
+**Alle Quoten zählen nur erfüllbare Wünsche.** Sonst senkte jeder Wunsch über die Musikklassen hinweg eine Zahl, an der keine Verteilung etwas ändern kann. „Ohne Wunschkind" heißt ein Kind, das wenigstens einen erfüllbaren Wunsch hat und mit keinem seiner Wunschkinder zusammensitzt.
+
+## Ablauf der Verteilung
+
+### Phase 0: Fixierte Schüler (Manuelle Zuweisung)
+Schüler, die über das Schloss-Symbol (🔒) fixiert wurden, werden vor der Neuverteilung in ihre bisherige Klasse gesetzt. Sie nehmen nicht an der automatischen Zuweisung teil. Wird ein Schüler manuell per Drag & Drop verschoben, wird er automatisch fixiert.
+
+**Hinweis:** Wird die Anzahl der Klassen geändert und existiert die Klasse eines fixierten Schülers nicht mehr, wird die Fixierung automatisch aufgehoben und der Schüler nimmt an der Neuverteilung teil.
+
+### Phase 1: Zyklische Wunschketten & Gegenseitige Wünsche
+
+Das System erkennt geschlossene Wunschketten beliebiger Länge (z. B. A wünscht sich B, B wünscht sich C, C wünscht sich A) sowie gegenseitige Wünsche. 
+* **Gegenseitige Wünsche:** Auf den Schülerkarten und im Dashboard werden alle Kombinationen von gegenseitigen Wünschen (W1-W1, W1-W2, W2-W1, W2-W2) erkannt und visualisiert.
+* **Gruppenbildung:** Für die automatische Verteilung in Phase 1 (unteilbare Gruppen) werden aus Stabilitätsgründen bevorzugt die primären W1-Beziehungen genutzt. Diese Schüler werden als unteilbare Gruppe bevorzugt gemeinsam in eine Klasse zugewiesen.
+
+Bedingungen für eine gemeinsame Zuweisung:
+1. **Verfügbarkeit:** Kein Schüler der Kette darf bereits durch eine Fixierung einer anderen Klasse zugewiesen sein.
+2. **Schulform:** Alle Schüler der Gruppe müssen für dieselbe Schulform (H oder R) vorgesehen sein.
+3. **Trennungen (K.O.-Kriterium):** Es darf sich weder ein Trennungskonflikt innerhalb der Gruppe befinden, noch mit einem bereits fixierten Schüler in der Zielklasse.
+4. **Musikprofil (Jahrgang 5):** Alle Kinder der Kette müssen in dieselbe Klasse gehören. Eine Bläserklasse ist ein ganzer Klassenverband, da kann der Freund ohne Instrument nicht mit hinein.
+5. **Kapazität & BKU:** Die Zielklasse muss Platz für die ganze Gruppe haben und darf das strenge BKU-Limit (höchstens 15 je R-Klasse) nicht überschreiten.
+
+Passt eine Gruppe nirgends als Ganzes hinein, werden ihre Kinder in Phase 2 einzeln verteilt. Die Wünsche zählen dort weiter.
+
+### Phase 2: Struktureller Ausgleich (Punkte-System & Dependency Sorting)
+Alle verbliebenen, unverteilten Schüler werden einzeln zugewiesen. Die Reihenfolge der Zuweisung wird durch ein **Dependency Sorting** bestimmt: Zielschüler (Wunschempfänger) werden stets vor den Schülern einsortiert, die sie sich wünschen, damit letztere ihnen in die bereits zugewiesene Klasse "folgen" können.
+
+Für jede in Frage kommende Klasse wird ein Punktewert berechnet. Die Klasse mit der **niedrigsten Punktzahl** erhält den Zuschlag. Das System summiert folgende Faktoren:
+
+**Harte Regeln.** Jede Stufe wiegt schwerer als alles, was darunter steht:
+
+| Punkte | Regel |
+| --- | --- |
+| ab 1.000.000 | **Kapazität:** Die Klasse hätte mehr Kinder als Plätze. Jeder weitere Platz zu viel kostet noch einmal so viel; es lohnt sich also nie, eine Klasse zu überfüllen, um eine andere Regel einzuhalten. Ein IB/FSP-Kind belegt zwei Plätze. |
+| 900.000 / 600.000 | **Musikprofil (nur Gymnasium, Jahrgang 5):** Ein Bläserkind säße in der Singklasse (05G2) bzw. in einer gemischten Klasse; für Singkinder gilt dasselbe mit der Bläserklasse (05G1). Ist die Musikklasse voll, weichen überzählige Kinder in eine gemischte aus. |
+| 500.000 | **Reservierung (nur Gymnasium, Jahrgang 5):** Ein Kind ohne Musikprofil säße in 05G1 oder 05G2. Bei wenigen Musikkindern bleiben diese Klassen deshalb kleiner. |
+| 200.000 | **Trennung:** Zwei Kinder, die getrennt werden sollen, säßen zusammen. |
+| 100.000 | **IB-Kinder bündeln** (Schalter „IB-Schüler aufteilen" aus): Das Kind säße außerhalb der Sammelklasse. Ist sie voll oder steht dort eine Trennung entgegen, geht es in die nächste. In der Förderstufe ist 05F1 die Sammelklasse, sonst die erste Klasse mit einem IB-Kind. |
+| 100.000 | **Strenges BKU-Limit (nur Realschule):** je BKU-Kind über 15. Ohne den Schalter sind es 1.000. |
+
+Eine Trennung geht damit vor Bündelung: Bündeln ist eine Frage der Organisation, eine Trennung eine pädagogische Entscheidung. Zusammen bleiben zwei getrennte Kinder nur, wenn die Verteilung nicht anders kann, meist weil beide dasselbe Musikprofil haben oder von Hand in derselben Klasse fixiert sind. Das Programm meldet das mit dem Grund.
+
+**Wünsche** (Abzug, je nach eingestellter Priorität):
+
+| | Ausgewogen | Bevorzugt | Absolut |
+| --- | --- | --- | --- |
+| Erstwunsch | 400 | 3.000 | 20.000 |
+| Zweitwunsch | 150 | 1.000 | 8.000 |
+| Drittwunsch | 60 | 400 | 3.000 |
+
+Ist der Erstwunsch nicht möglich, zählt der Zweitwunsch so viel wie ein Erstwunsch.
+
+**Weiche Mischung:**
+- **IB-Kinder aufteilen** (Schalter an): +1.000 je IB-Kind, das schon in der Klasse sitzt. Mit jedem weiteren wird die Klasse also teurer.
+- **05F1 klein halten (nur Jahrgang 5, Schalter „aufteilen" aus):** +5.000 für ein Kind ohne Förderschwerpunkt in der 05F1. Beim Aufteilen ist sie eine Klasse wie jede andere.
+- **Kleine Grundschulgruppen (nur Jahrgang 5):** Kommen höchstens vier Kinder eines Zweigs von derselben Grundschule, gibt es −1.000 je Kind dieser Schule, das schon in der Klasse sitzt.
+- **Klassengröße:** +10 je belegtem Platz.
+- **Geschlecht:** 30 Punkte, wachsend mit dem Quadrat des Unterschieds zwischen Jungen und Mädchen.
+- **Spanisch (nur Realschule):** 50 Punkte, wachsend mit dem Quadrat der Abweichung vom Durchschnitt.
+
+### Phase 3: Nachoptimierung
+
+Das Zuteilen geht Kind für Kind vor und nimmt nichts zurück. Deshalb wird das beste Ergebnis anschließend im Ganzen verbessert: Für jeden Zweig werden viele tausend Male Kinder versetzt oder getauscht, die Hälfte davon gezielt in die Klasse eines Wunschkindes. Am Anfang bleiben auch Züge bestehen, die das Ergebnis etwas verschlechtern, später nur noch Verbesserungen („simulierte Abkühlung"). Eine Freundesgruppe zusammenzuführen braucht oft zwei Umzüge, von denen der erste allein ungünstig aussieht.
+
+Das geschieht in zwei Stufen:
+1. **Die schweren Regeln:** Zuerst ziehen nur die IB/FSP-Kinder um und alle, die in einer fremden Musikklasse sitzen. Weil ein IB/FSP-Kind zwei Plätze belegt, tauscht es auch gegen zwei andere Kinder. Hier entscheidet sich, wie viele Klassen eine Förderung brauchen.
+2. **Wünsche und Mischung:** Danach sind alle Kinder an der Reihe.
+
+Das Ergebnis ist nie schlechter als die Vorlage. Fixierte Kinder bleiben sitzen, und wer nur einen Zweig neu würfelt, verändert den anderen nicht.
+
+In der **Gesamtbewertung** kommen Punkte hinzu, die erst im Überblick entstehen:
+- **Kein Kind ohne Wunschkind:** Ein Kind, das mit keinem seiner erreichbaren Wunschkinder zusammensitzt, kostet so viel, wie Erst- und Zweitwunsch zusammen bringen. Ohne diesen Aufschlag stünde ein Kind mit zwei erfüllten Wünschen neben einem ganz ohne besser da als zwei Kinder mit je einem.
+- **IB-Kinder bündeln:** 100.000 je weiterer Klasse, in der IB-Kinder sitzen, dazu 1.000 je Kind außerhalb der größten Gruppe. Entscheidend ist also, wie viele Klassen eine Förderung brauchen.
+- **Gleich große Klassen:** 100 Punkte mal Summe der quadrierten Abweichungen vom Durchschnitt.
+
+## Manuelle Verschiebung
+
+Beim Verschieben von Schülern per Drag & Drop gelten folgende Regeln:
+- **Schulform-Prüfung:** R-Schüler (Realschule bzw. Gymnasium im J5-Profil) können nur in R-Klassen (bzw. G-Klassen) und H-Schüler (Hauptschule bzw. Förderklasse im J5-Profil) nur in H-Klassen (bzw. F-Klassen) verschoben werden. Bei einem Verstoß wird eine Fehlermeldung angezeigt.
+- **Automatische Fixierung:** Manuell verschobene Schüler werden automatisch fixiert (🔒), damit sie bei einem anschließenden "Neu würfeln" nicht verloren gehen.
+
+In der Übersicht lässt sich ein Kind auch anklicken. Das Programm nennt dann für jede andere Klasse des Zweigs, wie sich die Zahl der erfüllten Wünsche und der Kinder ohne Wunschkind änderte, und ordnet sie nach derselben Bewertung wie oben. Ist eine Klasse voll, schlägt es den günstigsten Tausch vor. Beim Tausch werden beide Kinder fixiert; ein Schritt „Rückgängig" nimmt ihn zurück.
+
+## Mehrere Würfe vergleichen
+
+Jedes „Neu würfeln" ergibt eine etwas andere Einteilung. Die letzten fünf je Zweig bleiben erhalten und lassen sich in der Übersicht mit ihrer Wunschquote vergleichen und zurückholen, samt allem, was daran von Hand geändert wurde. Ein neuer Import, das Laden einer Projektdatei und „Daten zurücksetzen" verwerfen sie; gespeichert wird nur die angezeigte Einteilung.
+
+## Technische Hinweise
+
+- **CSV-Import & Dynamische Header:** Das System liest die erste Zeile der CSV-Datei aus und sucht case-insensitive (unabhängig von Groß-/Kleinschreibung) nach Schlüsselbegriffen. Die Spalten können eine beliebige Reihenfolge haben.
+  * Unterstützt Wünsche (z. B. `Wunsch 1 (Nachname)`, `Wunsch 1 (Vorname)`) und Trennungen (z. B. `Darf nicht mit 1 (Nachname)`, `Trennung 1`).
+  * Unterstützt Inklusion/IB-Spalten (z. B. `IB bleiben zusammen`, `FSP`, `Inklusionsbedarf`).
+  * Falls keine Header vorhanden sind, greift ein Fallback auf Standard-Spaltenindizes.
+- **Excel-Kompatibilität:** Deutsche Excel-Wahrheitswerte (`WAHR`, `W`, `V` für Häkchen) werden beim Import automatisch erkannt und als `true` ausgewertet.
+- **CSV-Formel-Injektion (Sicherheitsschutz):** Felder, die mit den Zeichen `=`, `+`, `-` oder `@` beginnen, werden beim Export automatisch mit einem einfachen Anführungszeichen (`'`) maskiert. Dies verhindert, dass Tabellenkalkulationen wie Microsoft Excel diese beim Öffnen als ausführbare Formeln interpretieren (CSV-Injection Schutz). Beim erneuten Importieren (Re-Import) wird dieses führende einfache Anführungszeichen automatisch wieder entfernt, damit Datenkonsistenz und Namensvergleiche nahtlos funktionieren.
+- **UTF-8 Support & BOM:** Unterstützt sowohl UTF-8 als auch Windows-1252 (ANSI/Latin1) beim Import. Der CSV-Export erfolgt standardmäßig in UTF-8 inklusive BOM (Byte Order Mark), damit Microsoft Excel die Sonderzeichen und Umlaute beim Öffnen direkt korrekt darstellt.
+- **Erhalt der Originalspalten:** Die genauen Originaldaten jeder Zeile sowie alle zusätzlichen Spalten werden beim Import zwischengespeichert und beim Export unverändert beibehalten. Lediglich am Ende wird die neu zugewiesene Klasse als Spalte angehängt.
+- **Klassenanzahl:** Minimum 1, Maximum 10 Klassen pro Schulform.
+- **Geschlechts-Erkennung:** Falls die CSV-Spalte für das Geschlecht leer ist, wird anhand des letzten Buchstabens des Vornamens geschätzt (Endung auf a, e, i, y → W, sonst M). Diese Heuristik ist unzuverlässig und sollte durch korrekte Daten in der CSV ersetzt werden.

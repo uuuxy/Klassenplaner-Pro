@@ -1,0 +1,10 @@
+/* Erzeugt von scripts/subset-icons.mjs — nicht von Hand aendern.
+   Hier steht bewusst nur die Schriftbindung. Wie die Icons aussehen, regelt
+   .material-symbols-rounded in src/app.css — an genau einer Stelle. */
+@font-face {
+  font-family: 'Material Symbols Rounded';
+  font-style: normal;
+  font-weight: normal;
+  font-display: block;
+  src: url('./material-symbols-subset.woff2') format('woff2');
+}

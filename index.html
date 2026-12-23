@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Klassenplaner Pro</title>
+    <style>
+      #start-hinweis {
+        font-family: system-ui, sans-serif; max-width: 34rem; margin: 20vh auto;
+        padding: 2rem; border: 1px solid #e2e8f0; border-radius: 12px;
+        background: #fff; color: #1e293b; line-height: 1.6;
+      }
+      #start-hinweis h1 { margin: 0 0 .75rem; font-size: 1.25rem; font-weight: 700; }
+      #start-hinweis p { margin: 0 0 1rem; }
+      /* Ausdrücklich, weil Tailwind Listen in der gebauten Datei alle Punkte nimmt. */
+      #start-hinweis ul { margin: 0; padding-left: 1.25rem; list-style: disc; }
+      /*
+        Beim Bauen trägt Vite in data-fassung den Modus ein. Steht dort noch der Platzhalter
+        mit seinen Prozentzeichen, hat jemand die Vorlage selbst geöffnet.
+      */
+      #start-hinweis[data-fassung*="%"] .fertig,
+      #start-hinweis:not([data-fassung*="%"]) .vorlage { display: none; }
+      /* Erst nach fünf Sekunden: Bis dahin läuft das Programm längst und hat den Hinweis entfernt. */
+      #start-hinweis:not([data-fassung*="%"]) { animation: start-hinweis 0s 5s both; }
+      @keyframes start-hinweis { from { visibility: hidden; } }
+    </style>
+  </head>
+  <body>
+    <!--
+      Diese Datei ist die Entwicklungsvorlage. Sie verweist auf /src/main.ts und
+      funktioniert deshalb NUR über den Dev-Server (npm run dev).
+      Zum Weitergeben und Öffnen per Doppelklick: npm run build -> dist/index.html
+      Der Platzhalter unten verschwindet, sobald die App läuft (siehe main.ts). Er kommt
+      ohne Skript aus, denn zu sehen ist er genau dann, wenn das Skript nicht läuft.
+    -->
+    <div id="app">
+      <div id="start-hinweis" data-fassung="%MODE%">
+        <div class="vorlage">
+          <h1>Falsche Datei geöffnet</h1>
+          <p>
+            Das hier ist die Entwicklungsvorlage. Sie kann nicht direkt im Browser laufen,
+            weil sie das Programm erst vom Entwicklungsserver nachlädt.
+          </p>
+          <p>
+            Zum Benutzen ist <strong>dist/index.html</strong> da: Sie enthält alles und läuft per
+            Doppelklick. Fehlt sie, einmal <code>npm run build</code> ausführen.
+          </p>
+        </div>
+        <div class="fertig">
+          <h1>Der Klassenplaner konnte nicht starten</h1>
+          <p>Ein gespeicherter Plan ist dadurch nicht gelöscht. Meistens hilft eines davon:</p>
+          <ul>
+            <li>die Seite neu laden,</li>
+            <li>den Browser aktualisieren oder einen anderen nehmen (Chrome, Edge, Firefox, Safari),</li>
+            <li>die Datei erst auf dem Gerät speichern und dann öffnen, nicht aus einer Vorschau heraus.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
