@@ -5,6 +5,8 @@
  * startet, dass der Import-Assistent eine echte Datei annimmt, dass die Verteilung
  * läuft und dass alle Icons als Symbol und nicht als Klartext ankommen. Genau der
  * letzte Fall ist schon zweimal aufgetreten und in keinem Unit-Test sichtbar.
+ * Dazu zwei Dinge, die ein Paketwechsel still brechen könnte: Die App greift nie
+ * auf das Netz zu, und kein Fehler bleibt unbehandelt.
  *
  *   npm run build && node scripts/durchlauf.mjs [ausgabeordner]
  *
@@ -77,9 +79,17 @@ try {
     await new Promise(ok => (ws.onopen = ok));
     let id = 0;
     const offen = new Map();
+    const insNetz = new Set();
+    const unbehandelt = new Set();
     ws.onmessage = e => {
         const n = JSON.parse(e.data);
         if (n.id && offen.has(n.id)) { offen.get(n.id)(n); offen.delete(n.id); }
+        const ziel = { 'Network.requestWillBeSent': n.params?.request?.url, 'Network.webSocketCreated': n.params?.url }[n.method];
+        if (ziel && !/^(file|data|blob):/.test(ziel)) insNetz.add(ziel);
+        if (n.method === 'Runtime.exceptionThrown') {
+            const f = n.params.exceptionDetails;
+            unbehandelt.add((f.exception?.description ?? f.text).split('\n')[0]);
+        }
     };
     const sende = (methode, params = {}) => new Promise(ok => {
         const eigene = ++id;
@@ -113,6 +123,7 @@ try {
     await sende('Page.enable');
     await sende('Runtime.enable');
     await sende('DOM.enable');
+    await sende('Network.enable');
     // Die App übernimmt beim ersten Start das Farbschema des Rechners. Ohne Festlegung
     // hinge der Ablauf davon ab, ob es gerade Abend ist.
     await sende('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
@@ -202,6 +213,16 @@ try {
     }
     if (bericht.groesse !== '12px') {
         console.error(`Icon mit text-[12px] erscheint in ${bericht.groesse} – die Grundregel in app.css überstimmt die Größenklassen.`);
+        fehlgeschlagen = true;
+    }
+    if (insNetz.size > 0) {
+        console.error('Zugriff auf das Netz, die App hält aber Daten von Kindern: ' + [...insNetz].join(', '));
+        fehlgeschlagen = true;
+    } else {
+        console.log('Kein Zugriff auf das Netz.');
+    }
+    if (unbehandelt.size > 0) {
+        console.error('Unbehandelte Fehler: ' + [...unbehandelt].join(' | '));
         fehlgeschlagen = true;
     }
     console.log(`Screenshots in ${AUSGABE}`);

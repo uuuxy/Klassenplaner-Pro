@@ -1,0 +1,46 @@
+# Dependabot schlägt neue Fassungen als Pull Request vor. Jeder durchläuft die ganze Prüfung samt
+# Bau und Durchlauf im Browser: Grün heißt, er kann übernommen werden, rot heißt, das Update
+# bricht etwas. Übernommen wird von Hand.
+#
+# cooldown: Eine neue Fassung kommt erst nach sieben Tagen. Ein untergeschobenes Paket fällt meist
+# in dieser Zeit auf und wird zurückgezogen. Updates, die eine Sicherheitslücke schließen, warten
+# nicht.
+
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      # Große Versionssprünge kommen einzeln, damit sie auffallen.
+      npm-minor-patch:
+        update-types: [minor, patch]
+    ignore:
+      # TypeScript 7 ist ein großer Sprung und wird bewusst von Hand gezogen. Dann hier entfernen.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "chore(ci)"
+    groups:
+      actions-all:
+        patterns: ["*"]

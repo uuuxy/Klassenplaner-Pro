@@ -1,0 +1,14 @@
+#!/bin/bash
+# Läuft vor jedem Commit. Was einmal auf GitHub liegt, ist nicht mehr zurückzuholen.
+# Einrichten, einmal je Rechner: npm run hooks
+set -o pipefail
+
+# Ohne quotePath, sonst setzt Git „Übersicht.csv“ in Anführungszeichen, und kein Muster trifft.
+git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMRT |
+    sh scripts/git-hooks/keine-daten.sh || exit 1
+
+# Und kein Name eines Kindes oder der Schule, nach einer Liste außerhalb des Repositorys.
+git -c core.quotePath=false diff --cached --name-only --no-renames --diff-filter=A |
+    perl scripts/git-hooks/nie-oeffentlich.pl text "neue Dateinamen" || exit 1
+git -c core.quotePath=false diff --cached -U0 --no-color --no-ext-diff --no-textconv --no-renames |
+    perl scripts/git-hooks/nie-oeffentlich.pl diff "vorgemerkt" || exit 1

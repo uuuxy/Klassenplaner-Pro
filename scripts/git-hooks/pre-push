@@ -1,0 +1,31 @@
+#!/bin/bash
+# Läuft vor jedem Hochladen: erst die Daten-Sperre für jeden Commit, der hinausgeht, dann alle
+# Prüfungen. Git reicht je Zweig eine Zeile „lokal-ref lokal-sha fern-ref fern-sha“ auf stdin.
+set -o pipefail
+NULL_SHA=0000000000000000000000000000000000000000
+
+while read -r _ LOKAL_SHA FERN_REF FERN_SHA; do
+    [ "$LOKAL_SHA" = "$NULL_SHA" ] && continue
+    printf '%s\n' "$FERN_REF" | perl scripts/git-hooks/nie-oeffentlich.pl text "Name des Zweigs oder Tags" || exit 1
+    if [ "$(git cat-file -t "$LOKAL_SHA")" = tag ]; then
+        git cat-file tag "$LOKAL_SHA" | sed '1,/^$/d' | perl scripts/git-hooks/nie-oeffentlich.pl text "Nachricht des Tags" || exit 1
+    fi
+    if [ "$FERN_SHA" = "$NULL_SHA" ]; then
+        COMMITS=$(git rev-list "$LOKAL_SHA" --not --remotes) || exit 1
+    else
+        COMMITS=$(git rev-list "$FERN_SHA..$LOKAL_SHA") || exit 1
+    fi
+    # Jeder Commit für sich: Was einer aufnimmt und der nächste löscht, stünde trotzdem auf GitHub.
+    for COMMIT in $COMMITS; do
+        KURZ=$(git rev-parse --short "$COMMIT") || exit 1
+        git -c core.quotePath=false diff-tree --no-commit-id --name-only -r -m --root --diff-filter=ACMRT "$COMMIT" |
+            sh scripts/git-hooks/keine-daten.sh "$COMMIT" || exit 1
+        git log -1 --format=%B "$COMMIT" | perl scripts/git-hooks/nie-oeffentlich.pl text "Nachricht von $KURZ" || exit 1
+        git -c core.quotePath=false diff-tree --no-commit-id --name-only -r -m --root --no-renames --diff-filter=A "$COMMIT" |
+            perl scripts/git-hooks/nie-oeffentlich.pl text "neue Dateinamen in $KURZ" || exit 1
+        git -c core.quotePath=false diff-tree -p -U0 --no-color --no-ext-diff --no-textconv --no-commit-id -r -m --root --no-renames "$COMMIT" |
+            perl scripts/git-hooks/nie-oeffentlich.pl diff "$KURZ" || exit 1
+    done
+done
+
+npm run verify || { echo "✗ Nicht hochgeladen: npm run verify ist fehlgeschlagen." >&2; exit 1; }

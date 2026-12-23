@@ -1,0 +1,65 @@
+name: Sicherheit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  # Montags, damit eine neu bekannte Lücke auch ohne Änderung am Programm auffällt.
+  schedule:
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+
+# Warum Actions per SHA und ein fester Runner: Kopf von ci.yml.
+permissions:
+  contents: read
+
+jobs:
+  pakete:
+    name: Pakete (npm audit)
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      # Ohne --omit=dev: Svelte, Tailwind und Vite stehen unter devDependencies, schreiben aber den
+      # Code der fertigen Datei. Rot wird es ab der Stufe HIGH. Ein Ausfall der Registry ist kein
+      # Befund und endet nach drei Versuchen mit einer Warnung.
+      - name: npm audit
+        run: |
+          for versuch in 1 2 3; do
+            status=0
+            ausgabe=$(npm audit --audit-level=high 2>&1) || status=$?
+            echo "$ausgabe"
+            if [ "$status" -eq 0 ]; then exit 0; fi
+            if ! grep -qiE 'audit endpoint returned an error|Service Unavailable|ENOTFOUND|ETIMEDOUT|ECONNRESET' <<<"$ausgabe"; then
+              echo "::error::npm audit meldet eine Schwachstelle (HIGH oder CRITICAL)."
+              exit 1
+            fi
+            echo "Versuch $versuch: Registry nicht erreichbar."
+            sleep 20
+          done
+          echo "::warning::npm audit war dreimal nicht erreichbar: kein Befund, nur kein Ergebnis."
+
+  # Als eigener Job statt über GitHubs Standard-Einrichtung. Beides zugleich geht nicht: Wer die
+  # Standard-Einrichtung einschaltet, muss diesen Job entfernen.
+  quelltext:
+    name: Quelltext (CodeQL)
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        sprache: [javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.sprache }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: "/language:${{ matrix.sprache }}"

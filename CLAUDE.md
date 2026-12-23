@@ -26,6 +26,24 @@ J5-Profil. Für die Anzeige werden daraus „Gymnasium" und „Förderklasse".
 | `npm run build` | erzeugt `dist/index.html` |
 | `npm run durchlauf` | fährt die gebaute App im Browser durch und prüft die Icons |
 | `npm run testdaten` | erzeugt einen erfundenen Jahrgang als CSV |
+| `npm run hooks` | richtet die Git-Haken ein, einmal je Rechner |
+
+## Öffentliches Repository
+
+Alles hier kann jeder lesen, auch gelöschte Dateien, alte Commit-Nachrichten und Pull Requests.
+Zurückholen lässt sich nichts.
+
+- **Nie echte Daten, auch nicht als Beispiel.** Namen, Bemerkungen, Orte und Schulen aus einer
+  echten Liste gehören weder in Tests noch in Kommentare oder Commit-Nachrichten. Zeigt sich ein
+  Fehler an einer echten Liste, wird der Fall mit erfundenen Namen nachgebaut.
+- **Git-Haken** (`npm run hooks`): `keine-daten.sh` lässt nur Dateien durch, die das Programm
+  selbst führt; eine neue Dateiart muss dort bewusst eingetragen werden. `nie-oeffentlich.pl`
+  hält Dateien und Nachrichten gegen eine Wortliste in `.git/info/nie-oeffentlich`, die nie
+  hochgeladen wird. Vor dem Hochladen läuft außerdem `npm run verify`.
+- **GitHub** prüft dasselbe noch einmal (`.github/workflows/`), dazu den Durchlauf im Browser,
+  die Größe der fertigen Datei, `npm audit` und CodeQL.
+- **Dependabot** schlägt montags neue Paketfassungen vor. Ist die Prüfung grün, kann der
+  Vorschlag übernommen werden.
 
 ## Auslieferung als eine Datei
 
@@ -75,7 +93,7 @@ src/
       ziehen.ts           Ziehen und Ablegen, für alle Ansichten gleich
     components/           Oberfläche; Klassenuebersicht.svelte ist die Standardansicht
   test/                   Umgebung der Tests
-scripts/                  Werkzeuge (Icon-Zuschnitt, Testdaten, Durchlauf)
+scripts/                  Werkzeuge (Icon-Zuschnitt, Testdaten, Durchlauf, Git-Haken)
 docs/Sortierprinzipien.md ausführliche Beschreibung der Verteilungsregeln
 ```
 

@@ -1,0 +1,86 @@
+name: Prüfung
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Kein Job schreibt ins Repository, Lesen genügt.
+permissions:
+  contents: read
+
+# In beiden Abläufen:
+# - Jede Action steht mit ihrem Commit-SHA da, die Version als Kommentar dahinter. Einen Tag wie
+#   v7 kann sein Eigentümer auf anderen Code umhängen, einen SHA nicht. Dependabot hebt beides.
+# - Der Runner steht fest auf ubuntu-26.04 statt auf ubuntu-latest: Ein neues Abbild soll die
+#   Prüfung nicht ungefragt ändern.
+
+# Auf einem Zweig zählt nur der letzte Stand. Auf main wird jeder zu Ende geprüft.
+concurrency:
+  group: pruefung-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  ablaeufe:
+    name: Abläufe (actionlint)
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker://rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+        with:
+          args: -color
+
+  daten:
+    name: Keine Schülerdaten
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Dieselbe Sperre wie in den Git-Haken. Hier noch einmal, weil das Hochladen über die
+      # Webseite weder die Haken noch .gitignore kennt.
+      - run: git -c core.quotePath=false ls-files | sh scripts/git-hooks/keine-daten.sh HEAD
+
+  tests:
+    name: Typen und Tests
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      # Die zufällige Reihenfolge deckt Tests auf, die nur nach einem bestimmten anderen bestehen.
+      - run: npm test -- --sequence.shuffle
+
+  browser:
+    name: Bau und Durchlauf im Browser
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # Die Datei geht per Mail herum. Sie lag schon einmal bei 10 MB, fast nur wegen Schriften.
+      - name: Größe der fertigen Datei
+        run: |
+          groesse=$(stat -c %s dist/index.html)
+          echo "dist/index.html: $groesse Bytes"
+          if [ "$groesse" -gt 1800000 ]; then
+            echo "::error::Die fertige Datei ist mit $groesse Bytes zu groß, erlaubt sind 1800000."
+            exit 1
+          fi
+      - run: npm run durchlauf
+      - name: Bildschirmfotos nach einem Fehler
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: durchlauf
+          path: durchlauf/*.png
+          if-no-files-found: ignore
+          retention-days: 7
