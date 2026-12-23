@@ -9,26 +9,24 @@
     import { Leitung } from './leitung';
     import Marke from './Marke.svelte';
     import { Mitarbeit } from './mitarbeit.svelte';
-    import Personen from './Personen.svelte';
-    import { Absage, als, frage, gewuenschterPlan, nebeneinander, PLANNAME, sitzung, type Ich, type PlanId, type Start } from './sitzung.svelte';
+    import { Absage, frage, gewuenschterPlan, PLANNAME, sitzung, zurVerwaltung, type Ich, type PlanId, type Start } from './sitzung.svelte';
     import Verlauf from './Verlauf.svelte';
+    import Verwaltung from './Verwaltung.svelte';
 
     /** Rahmen der Serverfassung: anmelden, Jahrgang öffnen, danach das Programm wie in der Einzeldatei. */
-    let phase = $state<'laden' | 'probe' | 'anmelden' | 'warten' | 'planwahl' | 'ende' | 'plan'>('laden');
+    let phase = $state<'laden' | 'anmelden' | 'warten' | 'planwahl' | 'verwaltung' | 'ende' | 'plan'>('laden');
     let hinweis = $state('');
     let plan = $state<PlanId>('j7');
     let m = $state.raw<Mitarbeit | null>(null);
     let leitung: Leitung | undefined;
     let wecker: ReturnType<typeof setTimeout> | undefined;
-
     async function beginne() {
         try {
             sitzung.start ??= await frage<Start>('/api/start');
-            if (sitzung.start.probe && (!als || nebeneinander)) phase = 'probe';
-            else weiter(await frage<Ich>('/api/ich'));
+            weiter(await frage<Ich>('/api/ich'));
         } catch (e) {
             if (e instanceof Absage && e.code === 401) {
-                phase = sitzung.start?.probe ? 'probe' : 'anmelden';
+                phase = 'anmelden';
                 return;
             }
             hinweis = `${(e as Error).message} Der nächste Versuch läuft schon …`;
@@ -39,7 +37,8 @@
     function weiter(ich: Ich) {
         sitzung.ich = ich;
         const wahl = ich.plaene.find(x => x.id === gewuenschterPlan) ?? (ich.plaene.length === 1 ? ich.plaene[0] : undefined);
-        if (wahl) oeffne(wahl.id);
+        if (zurVerwaltung && ich.vergibtRollen) phase = 'verwaltung';
+        else if (wahl) oeffne(wahl.id);
         else if (ich.plaene.length > 0) phase = 'planwahl';
         else {
             phase = 'warten';
@@ -53,7 +52,6 @@
         const mitarbeit = new Mitarbeit(domainState, { Kopf, Marke }, n => leitung?.schicke(n));
         const wo = new URL(`/api/plan/${id}/verbindung`, location.href.replace(/^http/, 'ws'));
         wo.searchParams.set('fenster', mitarbeit.fenster);
-        if (als) wo.searchParams.set('als', als);
         leitung = new Leitung(wo.href, {
             nachricht: n => mitarbeit.empfange(n),
             getrennt: () => mitarbeit.getrennt(),
@@ -76,8 +74,7 @@
         leitung.verbinde();
     }
 
-    if (nebeneinander) void frage<Start>('/api/start').then(s => (sitzung.start = s), () => {});
-    else void beginne();
+    void beginne();
     onDestroy(() => {
         clearTimeout(wecker);
         leitung?.schliesse();
@@ -96,7 +93,6 @@
         domainState.importCSVFromBuffer(new TextEncoder().encode(erfundeneListe(plan, plan === 'j5' ? 130 : 110)).buffer as ArrayBuffer);
     }
 
-    const paar = [['k.meier', 'Klara Meier'], ['a.schulz', 'Arne Schulz']];
 </script>
 
 <svelte:head><title>{m ? `${PLANNAME[plan]} · ` : ''}Klassenplaner Pro</title></svelte:head>
@@ -107,15 +103,8 @@
 <!-- Beim Aufklappen des Rechners nicht erst den nächsten Versuch abwarten. -->
 <svelte:document onvisibilitychange={() => { if (!document.hidden) leitung?.verbinde(); }} />
 
-{#if nebeneinander}
-    <div class="fixed inset-0 flex gap-1 bg-md-outline-variant">
-        {#each paar as [konto, name] (konto)}
-            <section class="flex-1 min-w-0 flex flex-col bg-md-surface">
-                <h2 class="m-0 px-4 py-1.5 text-sm font-semibold text-md-on-surface bg-md-surface-high">Fenster von {name}</h2>
-                <iframe class="flex-1 w-full border-0" title="Fenster von {name}" src="/?plan=j7&als={konto}"></iframe>
-            </section>
-        {/each}
-    </div>
+{#if phase === 'verwaltung'}
+    <Verwaltung />
 {:else if phase !== 'plan' || !m?.geladen}
     <Eingang phase={phase === 'plan' ? 'laden' : phase} hinweis={m?.unterbrochen && phase === 'plan' ? 'Der Server ist gerade nicht zu erreichen. Der nächste Versuch läuft schon …' : hinweis} onAngemeldet={weiter} />
 {:else}
@@ -129,7 +118,6 @@
             </div>
         {/if}
         {#if sitzung.blatt === 'verlauf'}<Verlauf {m} {plan} onZu={() => sitzung.blatt = null} />{/if}
-        {#if sitzung.blatt === 'personen'}<Personen onZu={() => sitzung.blatt = null} />{/if}
         <ConfirmModal
             show={m.frage !== null}
             zwingend

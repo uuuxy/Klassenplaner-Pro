@@ -4,9 +4,8 @@ export type PlanId = 'j5' | 'j7';
 
 export interface Start {
     schule: string;
-    /** Zum Ausprobieren: erfundene Leute statt einer Anmeldung. */
+    /** Zum Ausprobieren: Die Schulkonten sind nachgestellt, siehe `server/probe.go`. */
     probe: boolean;
-    leute: { konto: string; name: string; rollen: string[] }[];
 }
 
 export interface Ich {
@@ -23,21 +22,12 @@ export const sitzung = $state({
     start: null as Start | null,
     ich: null as Ich | null,
     /** Was neben dem Plan offen ist. */
-    blatt: null as 'verlauf' | 'personen' | null
+    blatt: null as 'verlauf' | null
 });
 
 const angaben = new URLSearchParams(location.search);
-/** Im Probebetrieb sagt die Adresse, wer dieses Fenster ist: So sind zwei Fenster zwei Personen. */
-export const als = angaben.get('als') ?? '';
 export const gewuenschterPlan = angaben.get('plan');
-export const nebeneinander = angaben.has('nebeneinander');
-
-export function adresse(plan?: PlanId, person = als): string {
-    const a = new URLSearchParams();
-    if (plan) a.set('plan', plan);
-    if (person) a.set('als', person);
-    return `/?${a}`;
-}
+export const zurVerwaltung = angaben.has('verwaltung');
 
 export class Absage extends Error {
     constructor(readonly code: number, meldung: string) {
@@ -50,7 +40,7 @@ export async function frage<T>(pfad: string, inhalt?: object): Promise<T> {
     try {
         antwort = await fetch(pfad, {
             method: inhalt ? 'POST' : 'GET',
-            headers: { 'X-Klassenplaner': '1', ...(als && { 'X-Als': als }) },
+            headers: { 'X-Klassenplaner': '1' },
             body: inhalt && JSON.stringify(inhalt)
         });
     } catch {

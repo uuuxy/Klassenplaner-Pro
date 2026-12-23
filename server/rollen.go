@@ -18,7 +18,7 @@ import (
 )
 
 // Rollen: Wer welchen Plan öffnet und was er darin darf. Vergeben werden sie in der App. Eine Person
-// kann mehrere haben, denn eine Klassenlehrkraft der 6 kann zugleich Unterstufenleitung sein. Ohne
+// kann mehrere haben, denn eine Klassenleitung der 6 kann zugleich Unterstufenleitung sein. Ohne
 // Rolle sieht niemand etwas.
 const (
 	rolleKlasse6     = "klasse6"
@@ -48,13 +48,13 @@ type rolle struct {
 }
 
 var rollen = []rolle{
-	{ID: rolleKlasse6, Name: "Klassenlehrkraft der 6", Beschreibung: "Plant die 7. Klassen.",
+	{ID: rolleKlasse6, Name: "Klassenleitung der 6", Beschreibung: "Teilt die 7. Klassen ein.",
 		plaene: map[string]recht{"j7": alles}},
-	{ID: rolleUnterstufe, Name: "Unterstufenleitung", Beschreibung: "Plant die 5. Klassen.",
+	{ID: rolleUnterstufe, Name: "Unterstufenleitung", Beschreibung: "Teilt die 5. Klassen ein.",
 		plaene: map[string]recht{"j5": alles}},
-	{ID: rolleLeitung, Name: "Schulleitung", Beschreibung: "Plant beide Jahrgänge und vergibt Rollen.",
+	{ID: rolleLeitung, Name: "Schulleitung", Beschreibung: "Teilt beide Jahrgänge ein und trägt hier Leute ein.",
 		plaene: map[string]recht{"j5": alles, "j7": alles}, vergibt: true},
-	{ID: rolleSekretariat, Name: "Sekretariat", Beschreibung: "Lädt Schülerlisten hoch und ändert sie, sieht die Einteilung nur an.",
+	{ID: rolleSekretariat, Name: "Sekretariat", Beschreibung: "Pflegt die Schülerlisten und sieht die Einteilung nur an.",
 		plaene: map[string]recht{"j5": nurListe, "j7": nurListe}},
 	{ID: rolleAdmin, Name: "Admin", plaene: map[string]recht{"j5": alles, "j7": alles}, vergibt: true},
 }
@@ -75,7 +75,7 @@ func rolleMit(id string) (rolle, bool) {
 type benutzer struct {
 	Konto, Vorname, Nachname string
 	Rollen                   []string
-	// sitzung endet mit der Anmeldung. Im Probebetrieb gibt es keine.
+	// sitzung endet mit der Anmeldung.
 	sitzung context.Context
 }
 
@@ -127,7 +127,7 @@ type rollenliste struct {
 	pfad      string
 	admins    map[string]bool
 	eintraege map[string]rolleneintrag
-	// wartend hat sich angemeldet und keine Rolle, noch nicht oder nicht mehr. Nur bis zum Neustart:
+	// wartend hat sich angemeldet und noch keine Rolle. Nur bis zum Neustart:
 	// Wer nie eine bekommt, soll hier nicht gespeichert bleiben.
 	wartend map[string]string
 }
@@ -205,10 +205,6 @@ func (l *rollenliste) setze(konto, id string, an bool) error {
 		return err
 	}
 	delete(l.wartend, konto)
-	if len(neue) == 0 && vorher.Name != "" {
-		// Bleibt in der Liste stehen, damit sich ein versehentlich entfernter Haken wieder setzen lässt.
-		l.wartend[konto] = vorher.Name
-	}
 	return nil
 }
 

@@ -80,9 +80,7 @@ func (s *sitzungen) beende(token string) {
 // angemeldet sagt, wer fragt. Die Rollen kommen jedes Mal frisch aus der Liste.
 func (a *app) angemeldet(r *http.Request) (benutzer, bool) {
 	b, ok := benutzer{}, false
-	if a.konf.Probe {
-		b, ok = probeperson(r)
-	} else if c, err := r.Cookie(cookieName); err == nil {
+	if c, err := r.Cookie(cookieName); err == nil {
 		b, ok = a.sitzungen.finde(c.Value)
 	}
 	b.Rollen = a.rollen.von(b.Konto)
@@ -104,9 +102,6 @@ func (a *app) anmelden(w http.ResponseWriter, r *http.Request) {
 	}
 	kennung := strings.TrimSpace(ein.Kennung)
 	switch {
-	case a.konf.Probe:
-		fehler(w, http.StatusBadRequest, "Im Probebetrieb wählst du eine Person aus.")
-		return
 	case kennung == "" || ein.Passwort == "":
 		fehler(w, http.StatusBadRequest, "Bitte Anmeldename und Passwort eingeben.")
 		return

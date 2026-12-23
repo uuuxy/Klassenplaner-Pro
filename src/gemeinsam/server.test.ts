@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DomainState } from '../lib/state/domain.svelte';
 import { Abgleich, neueKennung } from './abgleich';
 import { alsDokument } from './dokument';
@@ -35,19 +35,28 @@ async function bis(was: string, stimmt: () => boolean | Promise<boolean>) {
     }
 }
 
+/** Die Anmeldung schickt ein Browser von selbst mit, Node nicht. */
+const cookies = new Map<string | null, string>();
+class MitCookie extends WebSocket {
+    constructor(adresse: string) {
+        super(adresse, { headers: { Cookie: cookies.get(new URL(adresse).searchParams.get('fenster')) } } as never);
+    }
+}
+
 class Fenster implements Testfenster {
+    kennung = neueKennung();
     ds = new DomainState();
     abgleich: Abgleich;
     leitung: Leitung;
     verbunden = false;
 
-    constructor(person: string) {
+    constructor(private person: string) {
         this.ds.selectProfile('j7');
         this.abgleich = new Abgleich(
             { lies: () => liesZustand(this.ds), zeige: (dok, teile) => zeigeZustand(this.ds, dok, teile) },
             o => { if (this.verbunden) this.leitung.schicke(o); }
         );
-        this.leitung = new Leitung(`ws://127.0.0.1:${port}/api/plan/j7/verbindung?fenster=${neueKennung()}&als=${person}`, {
+        this.leitung = new Leitung(`ws://127.0.0.1:${port}/api/plan/j7/verbindung?fenster=${this.kennung}`, {
             nachricht: n => {
                 switch (n.typ) {
                     case 'stand':
@@ -64,6 +73,13 @@ class Fenster implements Testfenster {
             abgewiesen: grund => { throw new Error(grund); },
             frageGrund: async () => ''
         });
+    }
+
+    async meldeAn() {
+        const antwort = await fetch(`http://127.0.0.1:${port}/api/anmelden`, {
+            method: 'POST', headers: { 'X-Klassenplaner': '1' }, body: JSON.stringify({ kennung: this.person, passwort: 'probe' })
+        });
+        cookies.set(this.kennung, antwort.headers.getSetCookie()[0].split(';')[0]);
         this.leitung.verbinde();
     }
 
@@ -107,6 +123,8 @@ describe.skipIf(!mitGo)('Mit dem echten Server', () => {
         await starte();
         // Das Sekretariat darf nicht einteilen: Seine Züge lehnt der Server ab, und auch danach stimmt alles.
         for (const wer of ['k.meier', 'a.schulz', 't.vogel', 'r.winter']) alle.push(new Fenster(wer));
+        vi.stubGlobal('WebSocket', MitCookie);
+        await Promise.all(alle.map(f => f.meldeAn()));
         await bis('Alle sind verbunden', () => alle.every(f => f.verbunden));
         const [erstes] = alle;
         erstes.ds.rawStudentsData = Array.from({ length: 12 }, (_, i) => kind(i + 1));
@@ -117,6 +135,7 @@ describe.skipIf(!mitGo)('Mit dem echten Server', () => {
 
     afterAll(async () => {
         for (const f of alle) f.leitung.schliesse();
+        vi.unstubAllGlobals();
         await halte();
         rmSync(ordner, { recursive: true, force: true });
     });
@@ -137,6 +156,7 @@ describe.skipIf(!mitGo)('Mit dem echten Server', () => {
         for (let runde = 0; runde < 40; runde++) zufallsschritt(alle[zufall(3)], zufall);
         await aus;
         await starte();
+        await Promise.all(alle.map(f => f.meldeAn()));
         await erwarteGleichstand();
     }, 30_000);
 });

@@ -55,13 +55,20 @@ func frage(a *app, r *http.Request) *httptest.ResponseRecorder {
 
 func melde(t *testing.T, a *app, kennung, passwort string) (*httptest.ResponseRecorder, *http.Cookie) {
 	t.Helper()
-	w := frage(a, anfrage("POST", "/api/anmelden", strings.NewReader(`{"kennung":"`+kennung+`","passwort":"`+passwort+`"}`)))
+	w := frage(a, anfrage("POST", "http://localhost/api/anmelden", strings.NewReader(`{"kennung":"`+kennung+`","passwort":"`+passwort+`"}`)))
 	for _, c := range w.Result().Cookies() {
 		if c.Name == cookieName {
 			return w, c
 		}
 	}
 	return w, nil
+}
+
+// alsPerson meldet jemanden an und gibt die Köpfe zurück, mit denen dessen Browser fragt.
+func alsPerson(t *testing.T, a *app, konto string) http.Header {
+	t.Helper()
+	_, c := melde(t, a, konto, "geheim")
+	return http.Header{"Cookie": {c.String()}}
 }
 
 func mitCookie(r *http.Request, c *http.Cookie) *http.Request {
@@ -90,6 +97,21 @@ func TestAnmeldung(t *testing.T) {
 	frage(a, mitCookie(anfrage("POST", "/api/abmelden", nil), c))
 	if w := frage(a, mitCookie(anfrage("GET", "/api/ich", nil), c)); w.Code != http.StatusUnauthorized {
 		t.Errorf("nach dem Abmelden: %d", w.Code)
+	}
+}
+
+// In der Probe ist nur das Schulkonto nachgestellt, angemeldet wird wie sonst.
+func TestProbeZugang(t *testing.T) {
+	for kennung, soll := range map[string]string{"K.Meier": "Klara Meier", "admin": "Admin", "m.neu": "M Neu"} {
+		if b, err := probeZugang(context.Background(), kennung, probePasswort); err != nil || b.voll() != soll || b.Konto != strings.ToLower(kennung) {
+			t.Errorf("%s: %+v %v", kennung, b, err)
+		}
+	}
+	if _, err := probeZugang(context.Background(), probeAdmin, "falsch"); !errors.Is(err, errAbgelehnt) {
+		t.Errorf("falsches Passwort: %v", err)
+	}
+	if k, err := ladeKonfiguration(true); err != nil || !k.Admins[probeAdmin] {
+		t.Errorf("niemand könnte Leute eintragen: %v %v", k.Admins, err)
 	}
 }
 
@@ -153,7 +175,7 @@ func TestOhneRolleKeinPlan(t *testing.T) {
 		t.Fatalf("%d", code)
 	}
 	if j7, j5 := hole(meier, "/api/plan/j7/verlauf"), hole(meier, "/api/plan/j5/verlauf"); j7 != 200 || j5 != 403 {
-		t.Errorf("Klassenlehrkraft der 6: J7 %d, J5 %d", j7, j5)
+		t.Errorf("Klassenleitung der 6: J7 %d, J5 %d", j7, j5)
 	}
 	for _, falsch := range []string{`{"konto":"x","rolle":"admin","an":true}`, `{"konto":"x","rolle":"chef","an":true}`,
 		`{"konto":" ","rolle":"klasse6","an":true}`, `{"konto":"tilo.vogel","rolle":"klasse6","an":true}`} {
@@ -173,10 +195,10 @@ func TestOhneRolleKeinPlan(t *testing.T) {
 		t.Errorf("%v", r)
 	}
 	setze(vogel, `{"konto":"klara.meier","rolle":"unterstufe","an":false}`)
-	// Ohne Rolle bleibt sie in der Liste, damit sich ein Versehen beheben lässt, aber nicht auf der Platte.
+	// Wer entfernt ist, steht nirgends mehr, weder in der Verwaltung noch auf der Platte.
 	setze(vogel, `{"konto":"klara.meier","rolle":"klasse6","an":false}`)
 	w = frage(a, mitCookie(anfrage("GET", "/api/rollen", nil), vogel))
-	if !strings.Contains(w.Body.String(), `"wartend":[{"konto":"klara.meier","name":"klara meier"`) {
+	if strings.Contains(w.Body.String(), "klara.meier") {
 		t.Errorf("%s", w.Body)
 	}
 	if roh, err := os.ReadFile(filepath.Join(a.konf.Daten, "rollen.json")); err != nil || strings.Contains(string(roh), "meier") {
@@ -212,18 +234,15 @@ func TestFremdeSeitenBleibenDraussen(t *testing.T) {
 		t.Errorf("schreiben ohne Kopf: %d", w.Code)
 	}
 	// Eine Webseite lässt ihren eigenen Namen auf diesen Rechner zeigen.
-	if w := frage(a, httptest.NewRequest("GET", "http://boese.example/api/plan/j7/verlauf?als=k.meier", nil)); w.Code != http.StatusForbidden {
+	_, meier := melde(t, a, "k.meier", "geheim")
+	if w := frage(a, mitCookie(httptest.NewRequest("GET", "http://boese.example/api/plan/j7/verlauf", nil), meier)); w.Code != http.StatusForbidden {
 		t.Errorf("Probebetrieb unter fremdem Namen: %d", w.Code)
 	}
-	if w := frage(a, httptest.NewRequest("GET", "http://localhost:8095/api/plan/j7/verlauf?als=k.meier", nil)); w.Code != http.StatusOK {
+	if w := frage(a, mitCookie(httptest.NewRequest("GET", "http://localhost:8095/api/plan/j7/verlauf", nil), meier)); w.Code != http.StatusOK {
 		t.Errorf("Probebetrieb unter localhost: %d", w.Code)
 	}
-	// Zwei Personen nebeneinander zeigt nur der Probebetrieb. Sonst darf keine Seite diese einrahmen.
-	for probe, soll := range map[bool]string{true: "frame-ancestors 'self'", false: "frame-ancestors 'none'"} {
-		a := neueTestApp(t, konfiguration{Probe: probe})
-		if csp := frage(a, httptest.NewRequest("GET", "http://localhost/", nil)).Header().Get("Content-Security-Policy"); !strings.Contains(csp, soll) {
-			t.Errorf("Probe %t: %s", probe, csp)
-		}
+	if csp := frage(a, httptest.NewRequest("GET", "http://localhost/", nil)).Header().Get("Content-Security-Policy"); !strings.Contains(csp, "frame-ancestors 'none'") {
+		t.Errorf("eine andere Seite könnte diese einrahmen: %s", csp)
 	}
 }
 
@@ -415,8 +434,8 @@ func TestZweiFensterArbeitenZusammen(t *testing.T) {
 	a := neueTestApp(t, konfiguration{Probe: true, Lokal: true})
 	srv := httptest.NewServer(a.routen())
 	defer srv.Close()
-	oeffne := func(als string) *draht {
-		d, _, err := waehle(t, srv, "/api/plan/j7/verbindung?als="+als+"&fenster="+neueKennung(), nil)
+	oeffne := func(konto string) *draht {
+		d, _, err := waehle(t, srv, "/api/plan/j7/verbindung?fenster="+neueKennung(), alsPerson(t, a, konto))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -453,16 +472,18 @@ func TestLeitungBrauchtPlanrechtUndEigeneSeite(t *testing.T) {
 	a := neueTestApp(t, konfiguration{Probe: true, Lokal: true})
 	srv := httptest.NewServer(a.routen())
 	defer srv.Close()
+	boese := alsPerson(t, a, "k.meier")
+	boese.Set("Origin", "https://boese.example")
 	for was, x := range map[string]struct {
 		pfad string
 		kopf http.Header
 		code int
 	}{
-		"fremder Jahrgang":        {"/api/plan/j7/verbindung?als=j.brandt&fenster=" + neueKennung(), nil, 403},
+		"fremder Jahrgang":        {"/api/plan/j7/verbindung?fenster=" + neueKennung(), alsPerson(t, a, "j.brandt"), 403},
 		"niemand":                 {"/api/plan/j7/verbindung?fenster=" + neueKennung(), nil, 401},
-		"fremde Webseite":         {"/api/plan/j7/verbindung?als=k.meier&fenster=" + neueKennung(), http.Header{"Origin": {"https://boese.example"}}, 403},
-		"ohne Fensterkennung":     {"/api/plan/j7/verbindung?als=k.meier", nil, 400},
-		"Plan, den es nicht gibt": {"/api/plan/j9/verbindung?als=t.vogel&fenster=" + neueKennung(), nil, 403},
+		"fremde Webseite":         {"/api/plan/j7/verbindung?fenster=" + neueKennung(), boese, 403},
+		"ohne Fensterkennung":     {"/api/plan/j7/verbindung", alsPerson(t, a, "k.meier"), 400},
+		"Plan, den es nicht gibt": {"/api/plan/j9/verbindung?fenster=" + neueKennung(), alsPerson(t, a, "t.vogel"), 403},
 	} {
 		_, antwort, err := waehle(t, srv, x.pfad, x.kopf)
 		if err == nil || antwort == nil || antwort.StatusCode != x.code {

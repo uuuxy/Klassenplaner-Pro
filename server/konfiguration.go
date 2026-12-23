@@ -16,7 +16,7 @@ type konfiguration struct {
 	Adresse string
 	// Daten ist der Ordner mit Plänen und Rollen.
 	Daten string
-	// Probe: erfundene Leute statt Anmeldung, siehe probe.go.
+	// Probe: nachgestellte Schulkonten, siehe probe.go.
 	Probe bool
 	// Lokal: ohne HTTPS. Nur für die Entwicklung.
 	Lokal          bool
@@ -56,11 +56,12 @@ func ladeKonfiguration(probe bool) (konfiguration, error) {
 	}
 	switch {
 	case probe && k.LDAP.istEingerichtet():
-		return k, errors.New("-probe nimmt jeden ohne Passwort herein und läuft nicht zusammen mit LDAP_URL")
+		return k, errors.New("-probe nimmt jeden Anmeldenamen an und läuft nicht zusammen mit LDAP_URL")
 	case probe:
-		// Nur dieser Rechner: Hier fragt niemand nach einem Passwort. Im Container gehört HOST=0.0.0.0
+		// Nur dieser Rechner: Das Passwort kennt jeder. Im Container gehört HOST=0.0.0.0
 		// dazu, sonst käme auch Docker nicht heran; dort hält docker-compose.local.yml andere draußen.
 		k.Adresse = net.JoinHostPort(wert("HOST", "127.0.0.1"), port)
+		k.Admins[probeAdmin] = true
 		return k, nil
 	case !k.LDAP.istEingerichtet():
 		return k, errors.New("LDAP_URL fehlt, ohne Verzeichnisdienst kann sich niemand anmelden (zum Ausprobieren: -probe)")

@@ -23,7 +23,7 @@ import (
 var gebaut embed.FS
 
 func main() {
-	probe := flag.Bool("probe", false, "zum Ausprobieren: nur dieser Rechner, erfundene Leute, kein Passwort")
+	probe := flag.Bool("probe", false, "zum Ausprobieren: nur dieser Rechner, nachgestellte Schulkonten")
 	nachfrage := flag.Bool("gesund", false, "fragt den laufenden Server, ob er antwortet (für Docker)")
 	flag.Parse()
 	if *nachfrage {
@@ -80,7 +80,7 @@ func starte(probe bool) error {
 		return err
 	}
 	if probe {
-		slog.Info("Probebetrieb: im Browser http://localhost:" + wert("PORT", "8095") + " öffnen, in zwei Fenstern als zwei Personen")
+		slog.Info("Probebetrieb: im Browser http://localhost:"+wert("PORT", "8095")+" öffnen", "anmeldename", probeAdmin, "passwort", probePasswort)
 	} else {
 		slog.Info("Klassenplaner läuft", "adresse", konf.Adresse)
 		if len(konf.Admins) == 0 {

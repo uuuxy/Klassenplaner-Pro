@@ -58,6 +58,7 @@ func neueApp(laeuft context.Context, konf konfiguration, statisch fs.FS) (*app, 
 		return nil, err
 	}
 	if konf.Probe {
+		a.pruefeZugang = probeZugang
 		err = a.rollen.besetzeProbe()
 	}
 	return a, err
@@ -123,16 +124,11 @@ func (a *app) mitPlan(tuer plantuer) http.HandlerFunc {
 func (a *app) sicherheit(weiter http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		rahmen, rahmenAlt := "'none'", "DENY"
-		if a.konf.Probe {
-			// Zum Ausprobieren zeigt eine Seite zwei Personen nebeneinander.
-			rahmen, rahmenAlt = "'self'", "SAMEORIGIN"
-		}
 		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; "+
-			"style-src 'self' 'unsafe-inline'; frame-ancestors "+rahmen+"; base-uri 'none'; form-action 'self'; object-src 'none'")
+			"style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "same-origin")
-		h.Set("X-Frame-Options", rahmenAlt)
+		h.Set("X-Frame-Options", "DENY")
 		h.Set("Cache-Control", "no-store")
 		ip := a.clientIP(r)
 		switch {
@@ -148,8 +144,8 @@ func (a *app) sicherheit(weiter http.Handler) http.Handler {
 				http.Error(w, absage, http.StatusForbidden)
 			}
 			return
-		// Im Probebetrieb fragt niemand nach einem Passwort. Ohne diese Prüfung könnte eine fremde
-		// Webseite ihren eigenen Namen auf diesen Rechner zeigen lassen und hier mitlesen.
+		// Das Passwort der Probe kennt jeder. Ohne diese Prüfung könnte eine fremde Webseite ihren
+		// eigenen Namen auf diesen Rechner zeigen lassen und sich hier anmelden.
 		case a.konf.Probe && !istDieserRechner(r.Host):
 			fehler(w, http.StatusForbidden, "Der Probebetrieb antwortet nur unter localhost.")
 			return

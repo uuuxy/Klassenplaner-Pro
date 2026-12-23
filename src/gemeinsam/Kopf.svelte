@@ -2,7 +2,7 @@
     import { domainState } from '../lib/state/index';
     import type { Mitarbeit } from './mitarbeit.svelte';
     import Person from './Person.svelte';
-    import { adresse, meldeAb, sitzung } from './sitzung.svelte';
+    import { meldeAb, sitzung } from './sitzung.svelte';
 
     /** Wer gerade mitarbeitet, und das Menü der Serverfassung. */
     let m = $derived(domainState.anschluss as Mitarbeit);
@@ -55,25 +55,19 @@
             <button type="button" class={eintrag} onclick={() => { offen = false; sitzung.blatt = 'verlauf'; }}>
                 <span class="material-symbols-rounded text-[16px] text-md-on-surface-variant">history</span>Verlauf
             </button>
-            {#if sitzung.ich?.vergibtRollen}
-                <button type="button" class={eintrag} onclick={() => { offen = false; sitzung.blatt = 'personen'; }}>
-                    <span class="material-symbols-rounded text-[16px] text-md-on-surface-variant">group</span>Personen und Rollen
-                </button>
-            {/if}
             {#if (sitzung.ich?.plaene.length ?? 0) > 1}
-                <a class="{eintrag} no-underline" href={adresse()}>
+                <a class="{eintrag} no-underline" href="/">
                     <span class="material-symbols-rounded text-[16px] text-md-on-surface-variant">swap_horiz</span>Anderer Jahrgang
                 </a>
             {/if}
-            {#if sitzung.start?.probe}
-                <a class="{eintrag} no-underline" href="/">
-                    <span class="material-symbols-rounded text-[16px] text-md-on-surface-variant">logout</span>Jemand anders sein
+            {#if sitzung.ich?.vergibtRollen}
+                <a class="{eintrag} no-underline" href="/?verwaltung">
+                    <span class="material-symbols-rounded text-[16px] text-md-on-surface-variant">group</span>Verwaltung
                 </a>
-            {:else}
-                <button type="button" class={eintrag} onclick={meldeAb}>
-                    <span class="material-symbols-rounded text-[16px] text-md-on-surface-variant">logout</span>Abmelden
-                </button>
             {/if}
+            <button type="button" class={eintrag} onclick={meldeAb}>
+                <span class="material-symbols-rounded text-[16px] text-md-on-surface-variant">logout</span>Abmelden
+            </button>
         </div>
     {/if}
 </div>

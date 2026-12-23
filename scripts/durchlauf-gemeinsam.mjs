@@ -107,9 +107,20 @@ class Buehne {
         return f;
     }
 
-    /** Dieser Jahrgang, in diesem Fenster, als diese Person. */
-    als(person) {
-        return this.oeffne(`/?als=${person}&plan=j7`);
+    /** Öffnet die Seite in einem eigenen Browser und meldet dort diese Person an. */
+    async als(person, pfad = '/?plan=j7') {
+        const f = await this.oeffne(pfad);
+        f.person = person;
+        await this.meldeAn(f);
+        return f;
+    }
+
+    async meldeAn(f) {
+        for (const [feld, text] of [['username', f.person], ['current-password', 'probe']]) {
+            await bis('Die Anmeldung ist da', () => f.werte(`(document.querySelector('[autocomplete=${feld}]')?.focus(), document.activeElement.autocomplete === '${feld}')`));
+            await f.sende('Input.insertText', { text });
+        }
+        await f.klick('^Anmelden$');
     }
 
     /** Zwei Personen vor einem Plan mit erfundenen Kindern. */
@@ -227,7 +238,12 @@ async function betrieb(buehne, melde) {
     await Promise.all(buehne.fenster.map(f => f.zeigt('Keine Verbindung zum Server')));
     await meier.schuss('keine-verbindung');
     await buehne.starte();
-    await Promise.all(buehne.fenster.map(f => bis('Es geht weiter', () => f.werte(`!document.body.innerText.includes('Keine Verbindung')`))));
+    // Anmeldungen stehen nur im Speicher des Servers.
+    await Promise.all(buehne.fenster.map(async f => {
+        await f.zeigt('Deine Anmeldung ist abgelaufen');
+        await f.klick('Neu laden');
+        await buehne.meldeAn(f);
+    }));
     pruefe('Nichts ist verloren', (await gleich('Nach dem Ausfall', meier, schulz)) === vorAusfall);
     await meier.zeigt('3 arbeiten mit');
 
@@ -237,25 +253,36 @@ async function betrieb(buehne, melde) {
     pruefe('Das Sekretariat kann nicht ziehen', !(await ziehe(buero, kind, wohin(await klasseVon(buero, kind)))));
     pruefe('Das Sekretariat würfelt nicht', !(await buero.werte(`document.body.innerText.includes('Neu würfeln')`)));
     await buero.schuss('sekretariat');
-    await leitung.werte(`document.querySelector('[aria-label*="arbeiten mit"]').click()`);
-    await leitung.klick('Personen und Rollen');
-    await leitung.zeigt('Unterstufenleitung');
-    await leitung.schuss('rollen');
-    const haken = `document.querySelector('[aria-label="Arne Schulz: Klassenlehrkraft der 6"]')`;
-    await leitung.werte(`${haken}.click()`);
-    await schulz.zeigt('Du hast für diesen Plan keine Rolle mehr');
-    await bis('Der Haken ist weg', () => leitung.werte(`!${haken}.checked`));
-    await leitung.werte(`${haken}.click()`);
-    await bis('Der Haken ist wieder da', () => leitung.werte(`${haken}.checked`));
 
-    melde('Zwei Fenster nebeneinander');
-    const paar = await buehne.oeffne('/');
-    await paar.zeigt('Wer bist du');
-    await paar.schuss('wer-bist-du');
-    await paar.klick('nebeneinander');
-    await bis('Beide Hälften zeigen den Plan', () => paar.werte(`[...document.querySelectorAll('iframe')].filter(r => r.contentDocument.querySelector('.zeile')).length === 2`));
-    await warte(300);
-    await paar.schuss('nebeneinander');
+    melde('Anmelden und Startseite');
+    const neu = await buehne.oeffne('/');
+    await neu.zeigt('Anmeldename');
+    await neu.schuss('anmelden');
+    neu.person = 'm.neu';
+    await buehne.meldeAn(neu);
+    await neu.zeigt('Dir fehlt noch eine Rolle');
+    const admin = await buehne.als('admin', '/');
+    await admin.zeigt('Jahrgang 5');
+    await admin.schuss('startseite');
+
+    melde('Verwaltung: Leute eintragen und entfernen');
+    await admin.klick('Verwaltung');
+    await admin.zeigt('Noch ohne Rolle');
+    await admin.schuss('verwaltung');
+    await admin.werte(`(w => { w.value = 'klasse6'; w.dispatchEvent(new Event('change', { bubbles: true })); })(document.querySelector('[aria-label="Rolle für M Neu"]'))`);
+    await neu.zeigt('Jahrgang 7|arbeiten mit');
+    await admin.werte(`document.querySelector('[aria-label="Arne Schulz entfernen"]').click()`);
+    await admin.zeigt('Arne Schulz entfernen\\?');
+    await admin.schuss('entfernen');
+    await admin.klick('^Entfernen$');
+    await schulz.zeigt('Du hast für diesen Plan keine Rolle mehr');
+    await bis('Er steht nicht mehr da', () => admin.werte(`!document.body.innerText.includes('Arne Schulz')`));
+    await admin.werte(`document.querySelector('[aria-label="Anmeldename für Klassenleitung der 6"]').focus()`);
+    await admin.sende('Input.insertText', { text: 'a.schulz' });
+    await admin.klick('^Eintragen$');
+    await admin.zeigt('a\\.schulz');
+    await schulz.klick('Neu laden');
+    await gleich('Wieder dabei', meier, schulz);
 }
 
 // Beide Abläufe hängen nicht voneinander ab und laufen gleichzeitig, jeder mit seinem Server.

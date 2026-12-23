@@ -25,7 +25,7 @@ J5-Profil. Für die Anzeige werden daraus „Gymnasium" und „Förderklasse".
 | `npm test` | nur die Tests der Oberfläche |
 | `npm run build` | erzeugt `dist/Klassenplaner-Pro.html` |
 | `npm run durchlauf` | fährt die gebaute App im Browser durch und prüft die Icons |
-| `npm run probe` | startet die Serverfassung zum Ausprobieren auf <http://localhost:8095> |
+| `npm run probe` | startet die Serverfassung zum Ausprobieren auf <http://localhost:8095>, Anmeldename `admin`, Passwort `probe` |
 | `docker compose -f docker-compose.local.yml up -d --build` | dasselbe im Container, ohne Node und Go auf dem Rechner |
 | `npm run test:server` | nur `go vet` und die Tests des Servers |
 | `npm run build:server` | baut die Oberfläche der Serverfassung nach `server/oberflaeche/bau` |

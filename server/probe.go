@@ -1,14 +1,23 @@
 package main
 
 import (
+	"context"
 	"net/http"
 	"slices"
+	"strings"
 )
 
-// Probebetrieb (-probe): zum Ausprobieren auf dem eigenen Rechner, mit erfundenen Leuten statt einer
-// Anmeldung. Jedes Fenster sagt selbst, wer es ist. So arbeiten zwei Fenster nebeneinander wie zwei
-// Personen, was mit einem gemeinsamen Cookie nicht ginge. Der Server hört dabei nur auf den eigenen
-// Rechner (konfiguration.go), und mit einem Verzeichnisdienst startet er so gar nicht erst.
+// Probebetrieb (-probe): zum Ausprobieren auf dem eigenen Rechner. Alles läuft wie im Ernstfall, nur das
+// Schulkonto ist nachgestellt: Jeder Anmeldename gilt, und das Passwort ist immer dasselbe. Der Server
+// hört dabei nur auf den eigenen Rechner (konfiguration.go), und mit einem Verzeichnisdienst startet er
+// so gar nicht erst.
+const (
+	probeAdmin    = "admin"
+	probePasswort = "probe"
+)
+
+// probeleute sind erfunden. Sie haben beim ersten Start schon eine Rolle, damit die Verwaltung nicht leer
+// ist.
 var probeleute = []benutzer{
 	{Konto: "k.meier", Vorname: "Klara", Nachname: "Meier", Rollen: []string{rolleKlasse6}},
 	{Konto: "a.schulz", Vorname: "Arne", Nachname: "Schulz", Rollen: []string{rolleKlasse6}},
@@ -18,18 +27,19 @@ var probeleute = []benutzer{
 	{Konto: "r.winter", Vorname: "Rosa", Nachname: "Winter", Rollen: []string{rolleSekretariat}},
 }
 
-// probeperson liest, als wer sich das Fenster ausgibt: im Kopf X-Als, bei der Leitung in der Adresse,
-// weil ein Browser ihr keine eigenen Köpfe mitgeben kann.
-func probeperson(r *http.Request) (benutzer, bool) {
-	als := r.Header.Get("X-Als")
-	if als == "" {
-		als = r.URL.Query().Get("als")
+func probeZugang(_ context.Context, kennung, passwort string) (benutzer, error) {
+	if passwort != probePasswort {
+		return benutzer{}, errAbgelehnt
 	}
-	i := slices.IndexFunc(probeleute, func(b benutzer) bool { return b.Konto == als })
-	if i < 0 {
-		return benutzer{}, false
+	konto := strings.ToLower(kennung)
+	if i := slices.IndexFunc(probeleute, func(b benutzer) bool { return b.Konto == konto }); i >= 0 {
+		return probeleute[i], nil
 	}
-	return probeleute[i], true
+	vor, nach, beides := strings.Cut(konto, ".")
+	if !beides {
+		vor, nach = "", konto
+	}
+	return benutzer{Konto: konto, Vorname: erster(vor), Nachname: erster(nach) + strings.TrimPrefix(nach, strings.ToLower(erster(nach)))}, nil
 }
 
 // besetzeProbe vergibt die Rollen beim ersten Start. Danach gelten die Änderungen aus der App.
@@ -52,21 +62,5 @@ func (l *rollenliste) besetzeProbe() error {
 
 // start sagt der Anmeldeseite, was sie zeigen soll. Diese Tür steht jedem offen.
 func (a *app) start(w http.ResponseWriter, _ *http.Request) {
-	type wahl struct {
-		Konto  string   `json:"konto"`
-		Name   string   `json:"name"`
-		Rollen []string `json:"rollen"`
-	}
-	leute := []wahl{}
-	if a.konf.Probe {
-		for _, b := range probeleute {
-			x := wahl{Konto: b.Konto, Name: b.voll(), Rollen: []string{}}
-			for _, id := range a.rollen.von(b.Konto) {
-				r, _ := rolleMit(id)
-				x.Rollen = append(x.Rollen, r.Name)
-			}
-			leute = append(leute, x)
-		}
-	}
-	schreibeJSON(w, http.StatusOK, map[string]any{"schule": a.konf.Schulname, "probe": a.konf.Probe, "leute": leute})
+	schreibeJSON(w, http.StatusOK, map[string]any{"schule": a.konf.Schulname, "probe": a.konf.Probe})
 }

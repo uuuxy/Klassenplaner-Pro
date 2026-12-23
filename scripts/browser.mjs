@@ -53,7 +53,9 @@ export async function starteBrowser(ausgabe, port) {
     return {
         /** Ein eigenes Fenster, nicht nur ein Reiter: Was verdeckt ist, bremst der Browser aus. */
         async neueSeite(reihe = '') {
-            const { targetId } = await leitung.sende('Target.createTarget', { url: 'about:blank', newWindow: true });
+            // Mit eigenen Cookies: So kann in jedem Fenster jemand anders angemeldet sein.
+            const { browserContextId } = await leitung.sende('Target.createBrowserContext');
+            const { targetId } = await leitung.sende('Target.createTarget', { url: 'about:blank', newWindow: true, browserContextId });
             const kanal = await verbinde(`ws://127.0.0.1:${port}/devtools/page/${targetId}`);
             await kanal.sende('Emulation.setDeviceMetricsOverride', { width: 1600, height: 1013, deviceScaleFactor: 1, mobile: false });
             return seite(kanal, async (bild, name) => {

@@ -46,9 +46,9 @@ type fenster struct {
 
 func (x *probeplan) fenster(konto string) *fenster {
 	x.t.Helper()
-	p, ok := probeperson(anfrage("GET", "/?als="+konto, nil))
-	if !ok {
-		x.t.Fatalf("%s gibt es nicht", konto)
+	p, err := probeZugang(context.Background(), konto, probePasswort)
+	if err != nil {
+		x.t.Fatal(err)
 	}
 	_, ende := context.WithCancelCause(context.Background())
 	f := &fenster{x: x, leitung: &leitung{wer: p, fenster: neueKennung(), post: make(chan []byte, maxStau), ende: ende,

@@ -24,9 +24,12 @@ Programms:
 docker compose -f docker-compose.local.yml up -d --build
 ```
 
-Dann öffnest du <http://localhost:8095>. Im Probebetrieb gibt es kein Passwort, du wählst eine
-erfundene Person aus. Zwei Fenster sind zwei Personen, oder du nimmst gleich „Klara Meier und Arne
-Schulz nebeneinander“. Der Knopf „Mit erfundenen Kindern füllen“ legt einen Plan an.
+Dann öffnest du <http://localhost:8095> und meldest dich mit dem Anmeldenamen `admin` und dem Passwort
+`probe` an. In einem leeren Plan legt „Mit erfundenen Kindern füllen“ einen Jahrgang an.
+
+Alles ist wie im Ernstfall, nur das Schulkonto ist nachgestellt: Jeder Anmeldename gilt, das Passwort
+ist immer `probe`. Wer zu zweit ausprobieren will, meldet sich in einem anderen Browser oder einem
+privaten Fenster als `k.meier` an.
 
 Mit `docker compose -f docker-compose.local.yml down` hört er wieder auf, mit `down -v` sind auch die
 erfundenen Daten weg.
@@ -41,14 +44,17 @@ eingerichtet ist.
 
 | Rolle | Plan 5 | Plan 7 | |
 | --- | --- | --- | --- |
-| Klassenlehrkraft der 6 | – | alles | |
+| Klassenleitung der 6 | – | alles | |
 | Unterstufenleitung | alles | – | |
-| Schulleitung | alles | alles | vergibt Rollen |
+| Schulleitung | alles | alles | trägt Leute ein |
 | Sekretariat | Schülerliste | Schülerliste | sieht die Einteilung nur an |
 
-Eine Person kann mehrere Rollen haben. Wer sich zum ersten Mal anmeldet, sieht noch nichts und
-erscheint bei der Schulleitung unter „Personen und Rollen“. Ein Haken dort gilt sofort, auch in
-Fenstern, die schon offen sind.
+Wer mitarbeiten darf, trägt die Schulleitung unter „Verwaltung“ ein, mit dem Anmeldenamen des
+Schulkontos. Wechseln die Klassenleitungen, entfernt sie dort die alten und trägt die neuen ein. Das
+gilt sofort, auch in Fenstern, die schon offen sind. Eine Person kann mehrere Rollen haben.
+
+Wer sich anmeldet, ohne eingetragen zu sein, sieht noch nichts und erscheint in der Verwaltung ganz
+oben.
 
 ## Einrichten
 
@@ -104,7 +110,7 @@ Fehlt etwas Nötiges, startet der Server nicht und sagt, was. Mit Docker stehen 
 | `LDAP_BIND_DN`, `LDAP_BIND_PASSWORT` | Dienstkonto, das nach dem Anmeldenamen sucht. Leserecht genügt. |
 | `LDAP_BASIS_DN` | wo gesucht wird; mehrere Ordner mit `;` trennen |
 | `LDAP_FILTER` | wie gesucht wird, `%s` ist der Anmeldename. Am besten gleich auf das Kollegium begrenzen: `(&(sAMAccountName=%s)(memberOf=CN=Kollegium,DC=schule,DC=example))` |
-| `ADMINS` | Anmeldenamen, die immer Rollen vergeben dürfen, mit Komma getrennt. Mindestens einer, sonst kann niemand anfangen. |
+| `ADMINS` | Anmeldenamen, die immer in die Verwaltung dürfen, mit Komma getrennt. Mindestens einer, sonst kann niemand anfangen. |
 | `ERLAUBTE_NETZE` | Netze und einzelne Rechner, die hineindürfen, etwa `10.1.2.0/24, 10.1.5.17`. Ein einzelner Rechner braucht dafür eine feste Adresse. Alle anderen sehen nur eine Absage, in der ihre Adresse steht. Ohne Angabe startet der Server nicht; wirklich alle wären `0.0.0.0/0, ::/0`. |
 | `HOST`, `PORT` | worauf der Server hört; ohne Angabe Port 8095 auf allen Adressen. Mit Docker ist `PORT` der Anschluss für den Proxy. |
 | `PROXY_VERTRAUEN` | `1`, wenn ein Proxy davorsteht und `X-Real-IP` setzt |

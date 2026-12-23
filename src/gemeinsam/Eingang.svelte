@@ -1,11 +1,11 @@
 <script lang="ts">
     import Herkunft from '../lib/components/Herkunft.svelte';
     import ThemeSchalter from '../lib/components/ThemeSchalter.svelte';
-    import { Absage, adresse, frage, meldeAb, PLANNAME, sitzung, type Ich } from './sitzung.svelte';
+    import { Absage, frage, meldeAb, PLANNAME, sitzung, type Ich } from './sitzung.svelte';
 
     /** Alles, was vor dem Plan kommt: anmelden, warten, Jahrgang wählen. */
     let { phase, hinweis = '', onAngemeldet }: {
-        phase: 'laden' | 'probe' | 'anmelden' | 'warten' | 'planwahl' | 'ende';
+        phase: 'laden' | 'anmelden' | 'warten' | 'planwahl' | 'ende';
         hinweis?: string;
         onAngemeldet: (ich: Ich) => void;
     } = $props();
@@ -36,7 +36,7 @@
 </script>
 
 <main class="min-h-screen bg-md-surface flex items-center justify-center p-6">
-    <div class="w-full {phase === 'probe' ? 'max-w-xl' : 'max-w-md'} bg-md-surface-lowest border border-md-outline-variant/30 rounded-md-large shadow-lg p-8">
+    <div class="w-full max-w-md bg-md-surface-lowest border border-md-outline-variant/30 rounded-md-large shadow-lg p-8">
         <div class="flex items-start justify-between mb-6">
             <div>
                 <h1 class="m-0 text-2xl font-bold text-md-primary tracking-tight font-google">Klassenplaner <span class="text-md-secondary font-medium">Pro</span></h1>
@@ -47,29 +47,12 @@
 
         {#if phase === 'laden'}
             <p class="m-0 text-sm text-md-on-surface-variant" role="status">{hinweis || 'Einen Augenblick …'}</p>
-        {:else if phase === 'probe'}
-            <h2 class="m-0 text-lg font-bold text-md-on-surface font-google">Zum Ausprobieren: Wer bist du?</h2>
-            <p class="mt-1 mb-4 text-sm text-md-on-surface-variant leading-relaxed">
-                Alle Personen sind erfunden. Öffne diese Seite in zwei Fenstern und sei in jedem jemand anders, oder nimm gleich beide nebeneinander.
-            </p>
-            <a class="{knopf} w-full mb-4" href="/?nebeneinander">
-                <span class="material-symbols-rounded text-[20px]">splitscreen_right</span>Klara Meier und Arne Schulz nebeneinander
-            </a>
-            <ul class="m-0 p-0 list-none grid sm:grid-cols-2 gap-2">
-                {#each sitzung.start?.leute ?? [] as x (x.konto)}
-                    <li>
-                        <a class={wahl} href={adresse(undefined, x.konto)}>
-                            <span class="min-w-0">
-                                <span class="block text-sm font-semibold">{x.name}</span>
-                                <span class="block text-xs text-md-on-surface-variant">{x.rollen.join(', ') || 'noch keine Rolle'}</span>
-                            </span>
-                        </a>
-                    </li>
-                {/each}
-            </ul>
         {:else if phase === 'anmelden'}
             <form onsubmit={anmelden}>
-                <p class="m-0 mb-4 text-sm text-md-on-surface-variant">Melde dich mit deinem Schulkonto an.</p>
+                <p class="m-0 mb-4 text-sm text-md-on-surface-variant">
+                    {#if sitzung.start?.probe}Zum Ausprobieren: Anmeldename <b class="text-md-on-surface">admin</b>, Passwort <b class="text-md-on-surface">probe</b>.
+                    {:else}Melde dich mit deinem Schulkonto an.{/if}
+                </p>
                 <label class="block text-xs font-semibold text-md-on-surface-variant mb-3">Anmeldename
                     <!-- svelte-ignore a11y_autofocus -->
                     <input class={feld} type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus bind:value={kennung}>
@@ -83,7 +66,7 @@
         {:else if phase === 'warten'}
             <h2 class="m-0 text-lg font-bold text-md-on-surface font-google">Fast geschafft, {sitzung.ich?.name}</h2>
             <p class="mt-2 mb-6 text-sm text-md-on-surface-variant leading-relaxed" role="status">
-                Dir fehlt noch eine Rolle. Die Schulleitung sieht dich jetzt unter „Personen und Rollen“ und kann dir eine geben. Diese Seite geht dann von selbst weiter.
+                Dir fehlt noch eine Rolle. Die Schulleitung sieht dich jetzt in der Verwaltung und kann dir eine geben. Diese Seite geht dann von selbst weiter.
             </p>
             {@render hinaus()}
         {:else if phase === 'planwahl'}
@@ -91,7 +74,7 @@
             <ul class="m-0 mb-6 p-0 list-none flex flex-col gap-2">
                 {#each sitzung.ich?.plaene ?? [] as x (x.id)}
                     <li>
-                        <a class={wahl} href={adresse(x.id)}>
+                        <a class={wahl} href="/?plan={x.id}">
                             <span class="material-symbols-rounded text-[24px] text-md-primary">school</span>
                             <span>
                                 <span class="block text-sm font-semibold">{PLANNAME[x.id]}</span>
@@ -100,6 +83,17 @@
                         </a>
                     </li>
                 {/each}
+                {#if sitzung.ich?.vergibtRollen}
+                    <li class="mt-2 pt-4 border-t border-md-outline-variant/30">
+                        <a class={wahl} href="/?verwaltung">
+                            <span class="material-symbols-rounded text-[24px] text-md-primary">group</span>
+                            <span>
+                                <span class="block text-sm font-semibold">Verwaltung</span>
+                                <span class="block text-xs text-md-on-surface-variant">Leute eintragen und entfernen</span>
+                            </span>
+                        </a>
+                    </li>
+                {/if}
             </ul>
             {@render hinaus()}
         {:else}
@@ -112,9 +106,5 @@
 </main>
 
 {#snippet hinaus()}
-    {#if sitzung.start?.probe}
-        <a class="text-sm font-semibold text-md-primary" href="/">Jemand anders sein</a>
-    {:else}
-        <button type="button" class="p-0 bg-transparent border-0 text-sm font-semibold text-md-primary cursor-pointer" onclick={meldeAb}>Abmelden</button>
-    {/if}
+    <button type="button" class="p-0 bg-transparent border-0 text-sm font-semibold text-md-primary cursor-pointer" onclick={meldeAb}>Abmelden</button>
 {/snippet}
