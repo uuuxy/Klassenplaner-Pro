@@ -9,12 +9,12 @@
         onClose,
         onSave,
         activeTab = 'R'
-    } = $props<{
+    }: {
         student?: Partial<Student> | null;
         onClose: () => void;
         onSave: (data: Partial<Student>) => void;
         activeTab?: 'R' | 'H';
-    }>();
+    } = $props();
 
     let isEdit = $derived(!!student && !!student.id);
 

@@ -21,6 +21,9 @@ updates:
     commit-message:
       prefix: "chore(deps)"
     groups:
+      # Beide verlangen voneinander dieselbe Fassung und lassen sich nur zusammen heben.
+      vitest:
+        patterns: ["vitest", "@vitest/*"]
       # Große Versionssprünge kommen einzeln, damit sie auffallen.
       npm-minor-patch:
         update-types: [minor, patch]
@@ -28,6 +31,10 @@ updates:
       # TypeScript 7 ist ein großer Sprung und wird bewusst von Hand gezogen. Dann hier entfernen.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+      # Ab 2.9 lädt subset-font ein harfbuzzjs, das sich per require nicht einbinden lässt; der
+      # Zuschnitt der Icons bricht dann ab. Entfernen, sobald eine Fassung wieder läuft.
+      - dependency-name: subset-font
+        versions: [">=2.9.0"]
 
   - package-ecosystem: github-actions
     directory: "/"

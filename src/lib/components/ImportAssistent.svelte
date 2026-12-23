@@ -20,7 +20,7 @@
         profileTags = [] as string[],
         onConfirm,
         onCancel
-    } = $props<{
+    }: {
         show: boolean;
         headers: string[];
         vorschau: string[][];
@@ -29,7 +29,7 @@
         profileTags?: string[];
         onConfirm: (z: SpaltenZuordnung) => void;
         onCancel: () => void;
-    }>();
+    } = $props();
 
     // Arbeitskopie, damit ein Abbruch nichts verändert.
     let entwurf = $state<SpaltenZuordnung | null>(null);

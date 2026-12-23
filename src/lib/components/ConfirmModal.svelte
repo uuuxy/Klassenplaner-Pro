@@ -10,7 +10,7 @@
         zwingend = false,
         onConfirm,
         onCancel
-    } = $props<{
+    }: {
         show: boolean;
         title?: string;
         message?: string;
@@ -21,7 +21,7 @@
         zwingend?: boolean;
         onConfirm: () => void;
         onCancel: () => void;
-    }>();
+    } = $props();
 </script>
 
 {#if show}

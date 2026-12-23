@@ -2,7 +2,7 @@
     import { domainState } from '../state/index';
     import { sanitizeCSVField } from '../utils/stringUtils';
 
-    let { title = 'Export konfigurieren', onClose, onConfirm } = $props<{ title?: string, onClose: () => void, onConfirm: (keys: string[]) => void }>();
+    let { title = 'Export konfigurieren', onClose, onConfirm }: { title?: string, onClose: () => void, onConfirm: (keys: string[]) => void } = $props();
 
     // Alle verfügbaren Raw-Data-Schlüssel aus den Schülerdaten ermitteln.
     // Die Reihenfolge entspricht der Spaltenreihenfolge der importierten Tabelle
