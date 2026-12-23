@@ -23,7 +23,7 @@ J5-Profil. Für die Anzeige werden daraus „Gymnasium" und „Förderklasse".
 | `npm run dev` | Entwicklungsserver |
 | `npm run verify` | Typprüfung, Tests und Build – **vor jedem Commit** |
 | `npm test` | nur die Tests |
-| `npm run build` | erzeugt `dist/index.html` |
+| `npm run build` | erzeugt `dist/Klassenplaner-Pro.html` |
 | `npm run durchlauf` | fährt die gebaute App im Browser durch und prüft die Icons |
 | `npm run testdaten` | erzeugt einen erfundenen Jahrgang als CSV |
 | `npm run hooks` | richtet die Git-Haken ein, einmal je Rechner |
@@ -47,8 +47,8 @@ Zurückholen lässt sich nichts.
 
 ## Auslieferung als eine Datei
 
-`vite-plugin-singlefile` packt alles in ein einziges `dist/index.html`, das per
-Mail weitergegeben und lokal geöffnet wird. Es gibt keinen Server und keine
+`vite-plugin-singlefile` packt alles in eine einzige Datei, `dist/Klassenplaner-Pro.html`,
+die per Mail weitergegeben und lokal geöffnet wird. Es gibt keinen Server und keine
 Netzverbindung zur Laufzeit; gespeichert wird im `localStorage` des Browsers.
 
 Daraus folgt: **Jedes Kilobyte zählt.** Die Datei lag einmal bei 10 MB, fast
@@ -63,6 +63,11 @@ und wer an ihnen dreht, sollte die Größe nachmessen:
 - Ein kleines Zusatzstück in `vite.config.ts` wirft die `woff`-Rückfallebene raus.
 - `projectValidation.ts` nutzt `zod/mini`. Das ganze `zod` bringt 100 KB mit, die
   schlanke Fassung 26.
+
+An die fertige Datei hängt `vite.config.ts` den Urhebervermerk und alle Lizenztexte an, rund 55 KB.
+Sie müssen jede Kopie begleiten und dürfen nicht wegfallen; fehlt einem Paket der Text, bricht der
+Bau ab. Der Urheber will immer genannt sein: Sein Name steht unter `author` in `package.json` und
+erscheint von dort auf den Startseiten, im Menü und im Vermerk, dazu fest in der README.
 
 ## Aufbau
 

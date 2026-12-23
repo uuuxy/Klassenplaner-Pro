@@ -2,7 +2,7 @@ import type { Student, Klasse, UndoState, ProjectData, Profile, SchoolFormSettin
 import { toastState } from '../toast.svelte';
 import { decodeCSVBuffer, parseCSV, type SpaltenZuordnung } from '../parser/csvParser';
 import { resolveStudentName, buildNameIndex } from '../algorithm/nameResolver';
-import { cleanName, tryFixUTF8Garbage, generateStudentKey } from '../utils/stringUtils';
+import { cleanName, tryFixUTF8Garbage, generateStudentKey, zaehleAuf } from '../utils/stringUtils';
 import { secureRandom } from '../utils/mathUtils';
 import { assignUnassignedWithScoring, shuffleAndDistribute } from '../algorithm/distributor';
 import { addToMap } from '../algorithm/namensIndex';
@@ -12,7 +12,7 @@ import { erstelleRahmen } from '../algorithm/bewertung';
 import { schlageVor, type Vorschlag } from '../algorithm/vorschlaege';
 import { sortByWishDependenciesInSubset } from '../algorithm/wunschgraph';
 import { baueKlassenGeruest } from '../algorithm/klassenGeruest';
-import { verschmelzeSchueler } from './schuelerSync';
+import { vergleicheListen, verschmelzeSchueler } from './schuelerSync';
 import {
     saveStateToLocalStorage, loadStateFromLocalStorage, loescheGespeichertenStand, pruefeAnderesFenster,
     importProjectData, exportProjectData
@@ -835,6 +835,13 @@ export class DomainState {
         this.shuffleAndDistribute(true);
     }
 
+    /** Kinder des Plans, die auf der neuen Liste fehlen und beim Aktualisieren herausfielen. */
+    fehlenAufListe(buffer: ArrayBuffer, zuordnung?: SpaltenZuordnung): Student[] {
+        const { students, error } = parseCSV(decodeCSVBuffer(buffer), this.selectedProfile?.tags || [], zuordnung);
+        // Eine unlesbare Liste meldet das Aktualisieren selbst und ändert dabei nichts.
+        return error ? [] : vergleicheListen(this.rawStudentsData, students).fehlen;
+    }
+
     smartSyncCSVFromBuffer(buffer: ArrayBuffer, zuordnung?: SpaltenZuordnung) {
         const text = decodeCSVBuffer(buffer);
         const result = parseCSV(text, this.selectedProfile?.tags || [], zuordnung);
@@ -848,6 +855,7 @@ export class DomainState {
 
         this.saveUndoState();
 
+        const { neu, fehlen } = vergleicheListen(this.rawStudentsData, result.students);
         // Die Verschmelzungsregeln stehen in schuelerSync.ts.
         this.rawStudentsData = verschmelzeSchueler(this.rawStudentsData, result.students);
         this.csvHeaders = result.csvHeaders;
@@ -906,12 +914,16 @@ export class DomainState {
 
         if (orphanedStudents.length > 0) {
             toastState.add(
-                `Smart Sync: ${orphanedStudents.length} Schüler wurden aus nicht mehr existierenden Klassen entfernt und neu zugewiesen:\n${orphanedStudents.join(', ')}`,
+                `${orphanedStudents.length} Schüler wurden aus nicht mehr existierenden Klassen entfernt und neu zugewiesen:\n${orphanedStudents.join(', ')}`,
                 'warning',
                 10000
             );
         }
-        toastState.add('Daten erfolgreich per Smart Sync synchronisiert!', 'success');
+        toastState.add([
+            'Liste übernommen.',
+            neu.length > 0 ? `${neu.length} neu: ${zaehleAuf(neu)}` : 'Kein Kind ist neu.',
+            fehlen.length > 0 ? `${fehlen.length} entfernt: ${zaehleAuf(fehlen)}` : 'Keines wurde entfernt.'
+        ].join('\n'), 'success', 10000);
     }
 
     recalculateRelations() {

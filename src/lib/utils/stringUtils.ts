@@ -90,3 +90,8 @@ export function generateStudentKey(nachname: string, vorname: string): string {
     return clean(nachname) + '|' + clean(vorname);
 }
 
+/** Zählt Kinder für eine Meldung auf und kürzt lange Listen: „A, B, C, D, E und 7 weitere“. */
+export function zaehleAuf(kinder: { fullname: string }[], hoechstens = 5): string {
+    const namen = kinder.slice(0, hoechstens).map(k => k.fullname).join(', ');
+    return kinder.length > hoechstens ? `${namen} und ${kinder.length - hoechstens} weitere` : namen;
+}

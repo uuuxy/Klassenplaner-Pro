@@ -88,7 +88,7 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="fixed inset-0 bg-black/40 backdrop-blur-[2px] flex items-center justify-center z-3000 p-4"
          transition:fade={{ duration: 150 }} onclick={onCancel}>
-        <div class="bg-md-surface-lowest rounded-md-large shadow-lg border border-md-outline-variant/30 w-full max-w-4xl max-h-[90vh] flex flex-col"
+        <div class="bg-md-surface-lowest rounded-md-large shadow-lg border border-md-outline-variant/30 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden"
              transition:fly={{ y: 20, duration: 200 }} onclick={(e) => e.stopPropagation()}>
 
             <div class="px-6 pt-5 pb-4 border-b border-md-outline-variant/20">

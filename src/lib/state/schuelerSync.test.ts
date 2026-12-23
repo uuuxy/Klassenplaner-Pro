@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { verschmelzeSchueler } from './schuelerSync';
+import { vergleicheListen, verschmelzeSchueler } from './schuelerSync';
 import type { Student } from '../types';
 
 function mk(id: number, nachname: string, vorname: string, opts: Partial<Student> = {}): Student {
@@ -80,5 +80,26 @@ describe('verschmelzeSchueler', () => {
         expect(verschmelzeSchueler([], [])).toEqual([]);
         expect(verschmelzeSchueler([mk(1, 'Müller', 'Leon')], [])).toEqual([]);
         expect(verschmelzeSchueler([], [mk(1, 'Müller', 'Leon')])).toHaveLength(1);
+    });
+});
+
+describe('vergleicheListen', () => {
+    it('nennt Neuzugänge und fehlende Kinder', () => {
+        const plan = [mk(1, 'Müller', 'Leon'), mk(2, 'Weber', 'Mia')];
+        const { neu, fehlen } = vergleicheListen(plan, [mk(1, 'Müller', 'Leon'), mk(2, 'Yılmaz', 'Elif')]);
+
+        expect(neu.map(s => s.fullname)).toEqual(['Yılmaz Elif']);
+        expect(fehlen.map(s => s.fullname)).toEqual(['Weber Mia']);
+    });
+
+    it('sagt dasselbe voraus, was das Verschmelzen tut', () => {
+        // Liefen die Schlüssel beider auseinander, fragte das Programm nach den falschen Kindern.
+        const plan = [mk(1, 'Müller', 'Leon'), mk(2, 'Weber', 'Mia'), mk(3, 'Kaya', 'Can')];
+        const datei = [mk(1, ' müller', 'LEON '), mk(2, 'Klein', 'Ida')];
+        const { neu, fehlen } = vergleicheListen(plan, datei);
+        const danach = verschmelzeSchueler(plan, datei).map(s => s.id);
+
+        expect(plan.filter(s => !danach.includes(s.id))).toEqual(fehlen);
+        expect(danach).toHaveLength(plan.length - fehlen.length + neu.length);
     });
 });

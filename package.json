@@ -1,7 +1,9 @@
 {
   "name": "klassenplaner",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
+  "author": "uuuxy",
+  "homepage": "https://github.com/uuuxy/Klassenplaner-Pro",
   "license": "EUPL-1.2",
   "type": "module",
   "scripts": {
@@ -13,7 +15,7 @@
     "dev": "vite",
     "prebuild": "npm run icons",
     "build": "vite build",
-    "preview": "vite preview",
+    "preview": "vite preview --open /Klassenplaner-Pro.html",
     "check": "svelte-check --tsconfig ./tsconfig.app.json --fail-on-warnings && tsc -p tsconfig.node.json",
     "test": "vitest run",
     "bench": "vitest bench --run",

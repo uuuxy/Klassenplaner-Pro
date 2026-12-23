@@ -130,14 +130,14 @@
     </div>
 
     <div class="space-y-2">
-        <div class="text-xs font-bold text-md-on-surface-variant uppercase tracking-wider mb-2 font-google">Klassen-Vergleich ({variante})</div>
+        <div class="text-xs font-bold text-md-on-surface-variant uppercase tracking-wider mb-2 font-google">Klassen-Vergleich</div>
         <div class="bg-md-surface-lowest rounded-md-medium border border-md-outline-variant/20 overflow-hidden divide-y divide-md-outline-variant/15">
             {#each stats.classes as c}
                 <div class="py-3 pr-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs transition-all {klasseHatSuchtreffer(c.name) ? 'bg-md-primary-container/20 border-l-4 border-l-md-primary pl-2 font-semibold' : 'pl-3'}">
                     <div class="flex items-center justify-between sm:justify-start gap-4">
                         <span class="font-bold text-md-on-surface text-sm min-w-12 font-google">{domainState.anzeigeName(c.name)}</span>
                         <span class="text-md-on-surface-variant bg-md-surface-low border border-md-outline-variant/15 px-2 py-0.5 rounded font-semibold text-[11px]">
-                            {c.size} Schüler{#if c.effSize !== c.size} (eff. {c.effSize}){/if}
+                            {c.size} Schüler{#if c.effSize !== c.size}&nbsp;(eff. {c.effSize}){/if}
                         </span>
                     </div>
                     <div class="flex items-center gap-3 text-md-on-surface-variant shrink-0">

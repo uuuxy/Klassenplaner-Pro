@@ -69,8 +69,8 @@ jobs:
       # Die Datei geht per Mail herum. Sie lag schon einmal bei 10 MB, fast nur wegen Schriften.
       - name: Größe der fertigen Datei
         run: |
-          groesse=$(stat -c %s dist/index.html)
-          echo "dist/index.html: $groesse Bytes"
+          groesse=$(stat -c %s dist/Klassenplaner-Pro.html)
+          echo "dist/Klassenplaner-Pro.html: $groesse Bytes"
           if [ "$groesse" -gt 1800000 ]; then
             echo "::error::Die fertige Datei ist mit $groesse Bytes zu groß, erlaubt sind 1800000."
             exit 1

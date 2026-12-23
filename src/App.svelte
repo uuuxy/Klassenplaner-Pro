@@ -9,6 +9,7 @@
   import ThemeSchalter from './lib/components/ThemeSchalter.svelte';
   import ImportAssistent from './lib/components/ImportAssistent.svelte';
   import ConfirmModal from './lib/components/ConfirmModal.svelte';
+  import Herkunft from './lib/components/Herkunft.svelte';
   import { analysiereDatei, decodeCSVBuffer, type SpaltenZuordnung } from './lib/parser/csvParser';
   import Toast from './lib/components/Toast.svelte';
   import StudentEditorModal from './lib/components/StudentEditorModal.svelte';
@@ -131,6 +132,7 @@
           </div>
         </button>
       </div>
+      <div class="mt-8"><Herkunft /></div>
     </div>
   </div>
 {:else}
@@ -177,7 +179,7 @@
           <span class="material-symbols-rounded text-[64px] text-md-primary mb-4">school</span>
           <h2 class="text-2xl font-bold text-md-on-surface mb-2 font-google">Willkommen im Klassenplaner Pro</h2>
           <p class="text-md-on-surface-variant mb-8 max-w-md text-sm leading-relaxed">
-              Bitte importiere eine CSV-Datei mit den Schülerdaten oder lade eine zuvor gespeicherte Projektdatei (.json) hoch, um zu beginnen.
+              Öffne eine Schülerliste (Excel oder CSV) oder eine gespeicherte Projektdatei. Alle Daten bleiben auf diesem Rechner.
           </p>
           <div class="flex gap-4">
               <input type="file" accept=".csv,.xlsx,.xls" class="hidden" bind:this={emptyFileInput} onchange={handleFile}>
@@ -186,7 +188,7 @@
                   onclick={() => emptyFileInput?.click()}
               >
                   <span class="material-symbols-rounded text-[20px]">upload_file</span>
-                  CSV / Excel Importieren
+                  CSV / Excel importieren
               </button>
               
               <input type="file" accept=".json" class="hidden" bind:this={emptyProjectInput} onchange={handleProjectImport}>
@@ -206,6 +208,7 @@
                   <span class="material-symbols-rounded text-[18px]">arrow_back</span>
                   Falsches Profil? Zurück zur Auswahl
               </button>
+              <div class="mt-6"><Herkunft /></div>
           </div>
       </div>
     {/if}

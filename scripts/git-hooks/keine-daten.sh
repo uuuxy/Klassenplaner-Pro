@@ -16,7 +16,7 @@ bekannte_datei() {
 	# Bei diesen Formaten zählt jeder Name einzeln: Eine gesicherte Planung ist JSON, ein Ausdruck
 	# ist HTML oder PDF, und ein Bildschirmfoto zeigt Namen.
 	package.json | package-lock.json | tsconfig.json | tsconfig.app.json | tsconfig.node.json) return 0 ;;
-	.vscode/extensions.json | index.html | public/favicon.svg) return 0 ;;
+	.vscode/extensions.json | index.html) return 0 ;;
 	src/assets/material-symbols-subset.woff2) return 0 ;;
 	docs/bedienungsanleitung_icons.pdf | 'docs/prinzipien der klasseneinteilung.pdf') return 0 ;;
 	scripts/git-hooks/pre-commit | scripts/git-hooks/pre-push | scripts/git-hooks/commit-msg) return 0 ;;

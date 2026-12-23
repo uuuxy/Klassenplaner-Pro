@@ -1,12 +1,13 @@
 <script lang="ts">
     import { uiState, domainState } from '../state/index';
+    import Herkunft from './Herkunft.svelte';
     import ThemeSchalter from './ThemeSchalter.svelte';
     import { toastState } from '../toast.svelte';
     import type { Student } from '../types';
     import { fade, fly } from 'svelte/transition';
     import { liesProjektdatei, liesSchuelerliste } from '../dateien';
     import { downloadMultiSheetXLSX } from '../utils/excelUtils';
-    import { sanitizeCSVField } from '../utils/stringUtils';
+    import { sanitizeCSVField, zaehleAuf } from '../utils/stringUtils';
     import type { ProjectData } from '../types';
     import ExportModal from './ExportModal.svelte';
     import ConfirmModal from './ConfirmModal.svelte';
@@ -43,6 +44,10 @@
     /** 'neu' = frischer Import (alles ersetzen), 'sync' = Smart Sync. */
     let importModus = $state<'neu' | 'sync'>('neu');
 
+    /** Kinder, die beim Aktualisieren aus dem Plan fielen; solange die Zuordnung wartet, fragt das Programm nach. */
+    let fehlende = $state.raw<Student[]>([]);
+    let wartendeZuordnung = $state.raw<SpaltenZuordnung | null>(null);
+
     function oeffneAssistent(modus: 'neu' | 'sync') {
         if (!pendingBuffer) return;
         importModus = modus;
@@ -52,6 +57,19 @@
 
     function fuehreImportAus(zuordnung: SpaltenZuordnung) {
         showAssistent = false;
+        if (!pendingBuffer) return;
+        if (importModus === 'sync') {
+            fehlende = domainState.fehlenAufListe(pendingBuffer, zuordnung);
+            if (fehlende.length > 0) {
+                wartendeZuordnung = zuordnung;
+                return;
+            }
+        }
+        schliesseImportAb(zuordnung);
+    }
+
+    function schliesseImportAb(zuordnung: SpaltenZuordnung) {
+        wartendeZuordnung = null;
         if (!pendingBuffer) return;
         if (importModus === 'sync') domainState.smartSyncCSVFromBuffer(pendingBuffer, zuordnung);
         else domainState.importCSVFromBuffer(pendingBuffer, zuordnung);
@@ -527,7 +545,7 @@
                         onclick={() => { isMenuOpen = false; fileInput.click(); }}
                     >
                         <span class="material-symbols-rounded text-[16px] text-md-on-surface-variant">upload_file</span>
-                        CSV / Excel Importieren
+                        CSV / Excel importieren
                     </button>
                     <button 
                         class="w-full text-left px-4 py-2 text-xs text-md-on-surface hover:bg-md-surface-low flex items-center gap-2 cursor-pointer transition-colors font-medium"
@@ -593,6 +611,8 @@
                         <span class="material-symbols-rounded text-[16px] text-md-error">delete</span>
                         Daten zurücksetzen
                     </button>
+                    <div class="border-t border-md-outline-variant/20 my-1.5"></div>
+                    <div class="px-4 py-1.5"><Herkunft /></div>
                 </div>
             {/if}
             </div>
@@ -634,9 +654,9 @@
                         >
                             <span class="material-symbols-rounded text-md-primary mt-0.5 select-none">sync</span>
                             <div class="flex-1">
-                                <span class="block text-xs font-bold text-md-primary">Daten aktualisieren (Smart Sync)</span>
+                                <span class="block text-xs font-bold text-md-primary">Daten aktualisieren</span>
                                 <span class="block text-[10px] text-md-on-surface-variant/80 mt-0.5 leading-relaxed">
-                                    Übernimmt neue Stammdaten (Wünsche, Noten, FSP) aus der CSV, behält aber deine aktuellen Zuweisungen und gesperrten Schüler (🔒) bei. Neue Schüler werden hinzugefügt, gelöschte Schüler werden entfernt.
+                                    Übernimmt geänderte Angaben und neue Kinder. Klassen und Fixierungen bleiben, wie sie sind. Fehlen Kinder auf der neuen Liste, wirst du vor dem Entfernen gefragt.
                                 </span>
                             </div>
                         </button>
@@ -689,6 +709,15 @@
     confirmText="Zurücksetzen"
     onConfirm={() => { confirmReset = false; domainState.resetData(); }}
     onCancel={() => confirmReset = false}
+/>
+
+<ConfirmModal
+    show={wartendeZuordnung !== null}
+    title={fehlende.length === 1 ? 'Ein Kind fehlt auf der neuen Liste' : `${fehlende.length} Kinder fehlen auf der neuen Liste`}
+    message={`Das Aktualisieren nimmt aus dem Plan: ${zaehleAuf(fehlende)}. Enthält die Liste nur Nachzügler, brich ab und nimm die vollständige Liste.`}
+    confirmText="Entfernen"
+    onConfirm={() => schliesseImportAb(wartendeZuordnung!)}
+    onCancel={() => { wartendeZuordnung = null; pendingBuffer = null; analyse = null; }}
 />
 
 <ConfirmModal

@@ -43,7 +43,7 @@ npm ci
 npm run build
 ```
 
-Danach öffnest du `dist/index.html` im Browser. Diese eine Datei kannst du so weitergeben, zum
+Danach öffnest du `dist/Klassenplaner-Pro.html` im Browser. Diese eine Datei kannst du so weitergeben, zum
 Beispiel per Mail.
 
 Zum Ausprobieren ohne echte Daten erzeugt `npm run testdaten` einen erfundenen Jahrgang als CSV.
@@ -69,5 +69,13 @@ oder nimm eine Liste aus `npm run testdaten`.
 
 ## Lizenz
 
-[EUPL-1.2](LICENSE). Eingebaut sind die Schriften Outfit und Roboto (OFL-1.1), Material Symbols und
+Copyright © 2026 uuuxy\
+Licensed under the EUPL
+
+Es gilt die [EUPL-1.2](LICENSE): Du darfst das Programm benutzen, ändern und weitergeben. Dabei
+bleiben der Urhebervermerk und die Lizenztexte stehen, und eine geänderte Fassung ist als solche
+gekennzeichnet.
+
+Eingebaut sind die Schriften Outfit und Roboto (OFL-1.1), Material Symbols und
 xlsx-js-style (Apache-2.0) sowie Svelte, Tailwind CSS, zod und mobile-drag-drop (MIT).
+Alle Lizenztexte stehen am Ende der fertigen Datei.

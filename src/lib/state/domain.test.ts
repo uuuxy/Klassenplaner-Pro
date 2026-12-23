@@ -109,6 +109,22 @@ describe('DomainState Smart Sync tests', () => {
         expect(allMembers.some(m => m.fullname === 'Neubauer Nicole')).toBe(true);
     });
 
+    it('nennt vor dem Aktualisieren die fehlenden Kinder und danach, was geschah', () => {
+        const state = new DomainState();
+        state.selectedProfile = { id: 'j5', tags: [] };
+        const liste = (...zeilen: string[]) => new TextEncoder().encode(
+            ['Nachname;Vorname;Geschlecht;Alte Klasse;Gym', ...zeilen].join('\n') + '\n').buffer;
+        state.importCSVFromBuffer(liste('Müller;Max;M;4a;x', 'Weber;Mia;W;4b;x'));
+        const nurNachzuegler = liste('Klein;Ida;W;4c;x');
+
+        expect(state.fehlenAufListe(nurNachzuegler).map(s => s.fullname)).toEqual(['Müller Max', 'Weber Mia']);
+        expect(state.rawStudentsData).toHaveLength(2); // Die Frage allein ändert nichts.
+
+        toastState.toasts = [];
+        state.smartSyncCSVFromBuffer(nurNachzuegler);
+        expect(toastState.toasts.at(-1)!.message).toBe('Liste übernommen.\n1 neu: Klein Ida\n2 entfernt: Müller Max, Weber Mia');
+    });
+
     it('propagates student rename to other students wishes and retains raw wish input', () => {
         const state = new DomainState();
         state.selectedProfile = { id: 'j7', tags: ['BKU', 'Spanisch'] };

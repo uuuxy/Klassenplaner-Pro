@@ -66,3 +66,19 @@ export function verschmelzeSchueler(vorhandene: Student[], ausDatei: Student[]):
     // Regel 3 ergibt sich von selbst: Wer nicht in der Datei stand, ist nicht im Ergebnis.
     return ergebnis;
 }
+
+/**
+ * Stellt gegenüber, wer auf der neuen Liste dazukommt und wer dort fehlt.
+ *
+ * Wer fehlt, fällt nach Regel 3 heraus. Schickt das Sekretariat nur die Nachzügler, leert das
+ * den ganzen Plan; früher meldete das Programm dazu Erfolg. Deshalb fragt es jetzt vorher nach.
+ */
+export function vergleicheListen(vorhandene: Student[], ausDatei: Student[]) {
+    const schluessel = (s: Student) => generateStudentKey(s.nachname, s.vorname);
+    const imPlan = new Set(vorhandene.map(schluessel));
+    const inDatei = new Set(ausDatei.map(schluessel));
+    return {
+        neu: ausDatei.filter(s => !imPlan.has(schluessel(s))),
+        fehlen: vorhandene.filter(s => !inDatei.has(schluessel(s)))
+    };
+}

@@ -6,7 +6,8 @@
  * läuft und dass alle Icons als Symbol und nicht als Klartext ankommen. Genau der
  * letzte Fall ist schon zweimal aufgetreten und in keinem Unit-Test sichtbar.
  * Dazu zwei Dinge, die ein Paketwechsel still brechen könnte: Die App greift nie
- * auf das Netz zu, und kein Fehler bleibt unbehandelt.
+ * auf das Netz zu, und kein Fehler bleibt unbehandelt. Und ohne Urhebervermerk und
+ * Lizenztexte darf die Datei nicht weitergegeben werden.
  *
  *   npm run build && node scripts/durchlauf.mjs [ausgabeordner]
  *
@@ -21,7 +22,7 @@ import { sichereIconVerwendungen } from './icon-namen.mjs';
 
 const WURZEL = path.resolve(import.meta.dirname, '..');
 const AUSGABE = path.resolve(process.argv[2] ?? path.join(WURZEL, 'durchlauf'));
-const DATEI = path.join(WURZEL, 'dist', 'index.html');
+const DATEI = path.join(WURZEL, 'dist', 'Klassenplaner-Pro.html');
 const CSV = path.join(AUSGABE, 'testdaten.csv');
 const PORT = 9333;
 
@@ -35,7 +36,7 @@ const CHROME_KANDIDATEN = [
 ].filter(Boolean);
 
 if (!fs.existsSync(DATEI)) {
-    console.error('dist/index.html fehlt — bitte zuerst "npm run build" ausführen.');
+    console.error('dist/Klassenplaner-Pro.html fehlt — bitte zuerst "npm run build" ausführen.');
     process.exit(1);
 }
 const chrome = CHROME_KANDIDATEN.find(p => fs.existsSync(p));
@@ -224,6 +225,15 @@ try {
     if (unbehandelt.size > 0) {
         console.error('Unbehandelte Fehler: ' + [...unbehandelt].join(' | '));
         fehlgeschlagen = true;
+    }
+    const fertig = fs.readFileSync(DATEI, 'utf8');
+    const ohneLizenz = ['Licensed under the EUPL', 'SIL OPEN FONT LICENSE', 'Apache License', 'Svelte Contributors']
+        .filter(t => !fertig.includes(t));
+    if (ohneLizenz.length > 0) {
+        console.error('In der fertigen Datei fehlt: ' + ohneLizenz.join(', '));
+        fehlgeschlagen = true;
+    } else {
+        console.log('Urhebervermerk und Lizenztexte sind enthalten.');
     }
     console.log(`Screenshots in ${AUSGABE}`);
     ws.close();
