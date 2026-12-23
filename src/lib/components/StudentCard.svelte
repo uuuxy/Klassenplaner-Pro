@@ -183,7 +183,7 @@
     id={detail ? undefined : `student-card-${student.id}`}
     class="group/karte bg-md-surface-lowest border border-md-outline-variant/30 rounded-md-small text-[12px] transition-all duration-200 relative cursor-grab active:cursor-grabbing hover:shadow-md hover:border-md-outline-variant/50 {kompakt ? 'px-2 py-1.5 pointer-coarse:py-3.5' : detail ? 'p-3 flex flex-col' : 'p-3 pb-11 pointer-coarse:pb-14 hover:-translate-y-0.5'} {borderBgClass} {isSearchActive && !isMatch ? 'opacity-20 scale-[0.97]' : ''} {hoverHighlightClass} {isHighlighted ? 'ring-2 ring-md-primary ring-offset-2 scale-[1.03] shadow-lg z-20 bg-md-primary-container/20! border-md-primary! font-medium' : ''} print:break-inside-avoid print:bg-white print:border-black print:shadow-none"
     role="article"
-    draggable={!isSearchActive || isMatch}
+    draggable={domainState.darfEinteilen && (!isSearchActive || isMatch)}
     ondragstart={(e) => beginneZiehen(e, student)}
     onmouseenter={() => { if (!isSearchActive) uiState.hoveredStudent = student }}
     onmouseleave={() => { uiState.hoveredStudent = null }}
@@ -320,6 +320,7 @@
             : `absolute rounded-md-full bg-md-surface-lowest/95 backdrop-blur-[2px] shadow-sm border border-md-outline-variant/25 px-1 py-0.5 opacity-0 group-hover/karte:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 transition-opacity duration-200 ${kompakt ? 'right-1 top-1/2 -translate-y-1/2' : 'right-2 bottom-1.5'}`}"
         ondragstart={e => e.stopPropagation()}
     >
+        {#if domainState.darfEinteilen}
         <button 
             onclick={() => domainState.toggleLock(student.id)} 
             class="{kompakt ? 'h-7 w-7 pointer-coarse:h-12 pointer-coarse:w-12' : 'h-9 w-9 pointer-coarse:h-10 pointer-coarse:w-10'} flex items-center justify-center text-xs font-semibold rounded-full transition-colors cursor-pointer {student.isLocked ? 'bg-amber-50 text-amber-600 shadow-inner ring-1 ring-amber-100' : 'bg-slate-100 text-slate-400 hover:bg-slate-200 hover:text-slate-600'}"
@@ -327,6 +328,7 @@
         >
             <span class="material-symbols-rounded {kompakt ? 'text-[14px] pointer-coarse:text-[18px]' : 'text-[16px]'}">{student.isLocked ? 'lock' : 'lock_open'}</span>
         </button>
+        {/if}
         {#if !kompakt}
         <button 
             onclick={() => domainState.toggleFSP(student.id)} 
@@ -376,6 +378,7 @@
             {/if}
         </div>
     {/if}
+    {#if domainState.anschluss}<domainState.anschluss.Marke kind={student.id} />{/if}
 </div>
 
 <ConfirmModal

@@ -141,6 +141,7 @@
             {/each}
         </div>
 
+        {#if domainState.darfEinteilen}
         <button
             class="relative border font-semibold py-2 px-4 rounded-md-full transition-all active:scale-95 cursor-pointer print:hidden flex items-center gap-1.5 text-xs {uiState.showDistributionSettings ? 'bg-md-primary-container text-md-on-primary-container border-md-primary-container shadow-inner' : 'border-md-outline text-md-primary hover:bg-md-primary/5'}"
             onclick={() => uiState.showDistributionSettings = !uiState.showDistributionSettings}
@@ -158,11 +159,14 @@
 
         <button
             class="bg-md-primary hover:bg-md-primary/95 text-md-on-primary font-semibold py-2.5 px-6 rounded-md-full shadow-sm hover:shadow transition-all active:scale-95 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed print:hidden flex items-center gap-1.5 text-xs"
-            onclick={() => domainState.shuffleAndDistribute(true, uiState.activeTab)}
+            onclick={() => domainState.nachRueckfrage('Neu würfeln', () => domainState.shuffleAndDistribute(true, uiState.activeTab))}
             disabled={!domainState.isDataLoaded}
         >
             <span class="material-symbols-rounded text-[16px]">casino</span>
             Neu würfeln
         </button>
+        {:else}
+            <span class="text-xs font-medium text-md-on-surface-variant px-2" title="Die Einteilung ändern die Lehrkräfte, die diesen Jahrgang planen.">Einteilung nur zum Ansehen</span>
+        {/if}
     </div>
 </div>

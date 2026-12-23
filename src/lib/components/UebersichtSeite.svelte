@@ -97,6 +97,7 @@
         </div>
         <StudentCard student={kind} detail />
 
+        {#if domainState.darfEinteilen}
         <div class="mt-4">
             {@render ueberschrift('Wohin verschieben?')}
             {#each vorschlaege as v (v.klasse)}
@@ -121,9 +122,10 @@
                 </p>
             {/each}
         </div>
+        {/if}
     {:else}
         <p class="m-0 mb-4 text-md-on-surface-variant leading-relaxed">
-            Kind anklicken für Einzelheiten und Vorschläge, oder in eine andere Klasse ziehen.
+            {domainState.darfEinteilen ? 'Kind anklicken für Einzelheiten und Vorschläge, oder in eine andere Klasse ziehen.' : 'Kind anklicken für Einzelheiten.'}
         </p>
 
         {#if konflikte.length > 0}
@@ -166,7 +168,8 @@
                         class="w-full grid grid-cols-[2rem_3rem_1fr_auto] items-center py-1 pointer-coarse:py-2.5 px-1.5 rounded-sm text-left cursor-pointer {aktiv ? 'bg-md-primary-container text-md-on-primary-container' : 'hover:bg-md-surface-high'}"
                         aria-pressed={aktiv}
                         title={aktiv ? 'Dieser Wurf ist gerade zu sehen' : 'Diesen Wurf zurückholen'}
-                        onclick={() => domainState.zeigeWurf(uiState.activeTab, wurf.nr)}
+                        disabled={!domainState.darfEinteilen}
+                        onclick={() => { if (!aktiv) domainState.nachRueckfrage(`Wurf ${wurf.nr} zurückholen`, () => domainState.zeigeWurf(uiState.activeTab, wurf.nr)); }}
                     >
                         <strong>{wurf.nr}</strong>
                         <span>{z.quote} %</span>

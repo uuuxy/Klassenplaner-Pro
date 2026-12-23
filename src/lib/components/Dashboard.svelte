@@ -31,6 +31,9 @@
     let boardIcon = $derived(uiState.currentView === 'board' ? 'check' : 'dashboard');
     let analyseIcon = $derived(uiState.currentView === 'dashboard' ? 'check' : 'analytics');
 
+    /** Wer es gleich mit abbekommt, wenn sich der ganze Plan ändert. */
+    let mitarbeitende = $derived(domainState.anschluss?.werNochDa ?? '');
+
     let showWarningModal = $state(false);
     let showExportModal = $state(false);
     let confirmReset = $state(false);
@@ -512,6 +515,7 @@
         </div>
 
         <div class="ml-auto flex items-center gap-1">
+            {#if domainState.anschluss}<domainState.anschluss.Kopf />{/if}
             <ThemeSchalter />
             {#if uiState.currentView === 'board'}
                 <button
@@ -547,6 +551,7 @@
                         <span class="material-symbols-rounded text-[16px] text-md-on-surface-variant">upload_file</span>
                         CSV / Excel importieren
                     </button>
+                    {#if domainState.darfEinteilen}
                     <button 
                         class="w-full text-left px-4 py-2 text-xs text-md-on-surface hover:bg-md-surface-low flex items-center gap-2 cursor-pointer transition-colors font-medium"
                         onclick={() => { isMenuOpen = false; projectInput.click(); }}
@@ -562,11 +567,12 @@
                         class="w-full text-left px-4 py-2 text-xs text-md-on-surface hover:bg-md-surface-low flex items-center gap-2 cursor-pointer transition-colors font-medium disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
                         disabled={!hatFixierteImZweig}
                         title="Hebt alle Fixierungen im gerade gewählten Zweig auf"
-                        onclick={() => { isMenuOpen = false; domainState.unlockAllStudents(uiState.activeTab); }}
+                        onclick={() => { isMenuOpen = false; domainState.nachRueckfrage('Alle Fixierungen aufheben und neu verteilen', () => domainState.unlockAllStudents(uiState.activeTab)); }}
                     >
                         <span class="material-symbols-rounded text-[16px] text-md-on-surface-variant">lock_open</span>
                         Alle Fixierungen aufheben
                     </button>
+                    {/if}
                     <div class="border-t border-md-outline-variant/20 my-1.5"></div>
                     <button
                         class="w-full text-left px-4 py-2 text-xs text-md-on-surface hover:bg-md-surface-low flex items-center gap-2 cursor-pointer transition-colors font-medium disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
@@ -574,7 +580,7 @@
                         onclick={() => { isMenuOpen = false; domainState.exportProject(); }}
                     >
                         <span class="material-symbols-rounded text-[16px] text-md-on-surface-variant">save</span>
-                        Projekt speichern
+                        {domainState.anschluss ? 'Kopie als Datei sichern' : 'Projekt speichern'}
                     </button>
 
                     <button 
@@ -602,6 +608,7 @@
                         <span class="material-symbols-rounded text-[16px] text-md-on-surface-variant">print</span>
                         Drucken
                     </button>
+                    {#if domainState.darfEinteilen}
                     <div class="border-t border-md-outline-variant/20 my-1.5"></div>
                     <button 
                         class="w-full text-left px-4 py-2 text-xs text-md-error hover:bg-md-error-container/20 flex items-center gap-2 cursor-pointer transition-colors font-bold disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
@@ -609,8 +616,9 @@
                         onclick={() => { isMenuOpen = false; confirmReset = true; }}
                     >
                         <span class="material-symbols-rounded text-[16px] text-md-error">delete</span>
-                        Daten zurücksetzen
+                        {domainState.anschluss ? 'Plan für alle löschen' : 'Daten zurücksetzen'}
                     </button>
+                    {/if}
                     <div class="border-t border-md-outline-variant/20 my-1.5"></div>
                     <div class="px-4 py-1.5"><Herkunft /></div>
                 </div>
@@ -644,6 +652,7 @@
                     <h3 class="text-xl font-bold text-md-on-surface font-google">Bestehende Planung gefunden</h3>
                     <p class="text-xs text-md-on-surface-variant leading-relaxed">
                         Es befinden sich bereits Schüler im System. Wie möchtest du mit der neuen CSV- oder Excel-Datei verfahren?
+                        {mitarbeitende}
                     </p>
                     
                     <div class="flex flex-col gap-3 mt-4">
@@ -662,6 +671,7 @@
                         </button>
 
                         <!-- Option B: Fresh Import -->
+                        {#if domainState.darfEinteilen}
                         <button 
                             onclick={handleFreshImport}
                             class="flex items-start gap-3 p-3 rounded-md-medium hover:bg-md-error/5 border border-md-outline-variant/20 hover:border-md-error transition-all text-left cursor-pointer group w-full"
@@ -674,6 +684,7 @@
                                 </span>
                             </div>
                         </button>
+                        {/if}
                     </div>
                 </div>
             </div>
@@ -704,9 +715,11 @@
 
 <ConfirmModal
     show={confirmReset}
-    title="Alle Daten zurücksetzen?"
-    message="Schülerliste, Klassen und Einstellungen dieser Planung werden gelöscht. (Mit Rückgängig wiederherstellbar)"
-    confirmText="Zurücksetzen"
+    title={domainState.anschluss ? 'Plan für alle löschen?' : 'Alle Daten zurücksetzen?'}
+    message={domainState.anschluss
+        ? `Schülerliste, Klassen, Einstellungen und Verlauf dieses Jahrgangs werden auf dem Server gelöscht. Das lässt sich nicht zurücknehmen. ${mitarbeitende}`
+        : 'Schülerliste, Klassen und Einstellungen dieser Planung werden gelöscht. (Mit Rückgängig wiederherstellbar)'}
+    confirmText={domainState.anschluss ? 'Endgültig löschen' : 'Zurücksetzen'}
     onConfirm={() => { confirmReset = false; domainState.resetData(); }}
     onCancel={() => confirmReset = false}
 />
@@ -723,7 +736,7 @@
 <ConfirmModal
     show={wartendesProjekt !== null}
     title="Offenen Plan ersetzen?"
-    message="Die Projektdatei ersetzt Schülerliste, Klassen und Einstellungen, die gerade geöffnet sind. (Mit Rückgängig wiederherstellbar)"
+    message={`Die Projektdatei ersetzt Schülerliste, Klassen und Einstellungen, die gerade geöffnet sind. (Mit Rückgängig wiederherstellbar) ${mitarbeitende}`}
     confirmText="Ersetzen"
     onConfirm={() => { domainState.importProject(wartendesProjekt!); wartendesProjekt = null; }}
     onCancel={() => wartendesProjekt = null}

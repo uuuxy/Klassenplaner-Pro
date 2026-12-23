@@ -50,3 +50,11 @@ test_perf.*
 *.xlsm
 *.ods
 Klassenplanung_*.json
+
+# Serverfassung: die gebaute Oberfläche, das fertige Programm und vor allem die Pläne. In ihnen
+# stehen Namen, auch der Probebetrieb legt welche an.
+/server/oberflaeche/bau/
+/server/server
+/server/klassenplaner-server*
+daten/
+probedaten/

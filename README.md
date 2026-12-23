@@ -27,7 +27,8 @@ Andere Schulformen lassen sich bisher nur im Quelltext ergänzen.
 
 ## Datenschutz
 
-Das fertige Programm ist eine einzige HTML-Datei. Sie läuft im Browser, auch ohne Internet, und
+Das fertige Programm ist eine einzige HTML-Datei (die Serverfassung ist ein
+[eigener Fall](#gemeinsam-bearbeiten)). Sie läuft im Browser, auch ohne Internet, und
 schickt nichts ins Netz. Eine automatische Prüfung achtet bei jeder Änderung darauf.
 
 Die Schülerdaten liegen nur im Speicher deines Browsers und in den Dateien, die du selbst
@@ -48,14 +49,29 @@ Beispiel per Mail.
 
 Zum Ausprobieren ohne echte Daten erzeugt `npm run testdaten` einen erfundenen Jahrgang als CSV.
 
+## Gemeinsam bearbeiten
+
+Neben der Einzeldatei gibt es eine Serverfassung: Mehrere Lehrkräfte arbeiten gleichzeitig am selben
+Plan und sehen jede Änderung sofort. Sie läuft auf einem Rechner der Schule, mit Anmeldung über deren
+Verzeichnisdienst. Zum Ausprobieren mit erfundenen Personen und Kindern brauchst du außerdem
+[Go](https://go.dev/dl/):
+
+```sh
+npm run probe
+```
+
+Danach öffnest du <http://localhost:8095>. Alles Weitere steht in der
+[Anleitung zum Server](server/README.md), auch was vor dem Einsatz mit echten Daten zu klären ist.
+
 ## Mitarbeiten
 
 | Befehl | Wirkung |
 | --- | --- |
 | `npm run hooks` | richtet einmal je Rechner die Sperren gegen echte Schülerdaten ein |
 | `npm run dev` | Entwicklungsserver |
-| `npm run verify` | Typprüfung, Tests und Bau |
+| `npm run verify` | Typprüfung, Tests und Bau beider Fassungen (braucht Go) |
 | `npm run durchlauf` | fährt das gebaute Programm im Browser durch (braucht Chrome) |
+| `npm run durchlauf:gemeinsam` | dasselbe für die Serverfassung, mit mehreren Personen zugleich |
 
 - [Sortierprinzipien](docs/Sortierprinzipien.md): die Regeln der Verteilung im Einzelnen
 - [Bedienungsanleitung](docs/bedienungsanleitung_icons.md): Symbole und Farben der Oberfläche
@@ -78,4 +94,6 @@ gekennzeichnet.
 
 Eingebaut sind die Schriften Outfit und Roboto (OFL-1.1), Material Symbols und
 xlsx-js-style (Apache-2.0) sowie Svelte, Tailwind CSS, zod und mobile-drag-drop (MIT).
-Alle Lizenztexte stehen am Ende der fertigen Datei.
+Die Serverfassung enthält außerdem Go und die Pakete aus [server/go.mod](server/go.mod).
+Alle Lizenztexte stehen am Ende der fertigen Datei, bei der Serverfassung am Ende der Seite, die der
+Server ausliefert.

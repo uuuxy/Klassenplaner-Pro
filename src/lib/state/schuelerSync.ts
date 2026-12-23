@@ -19,8 +19,10 @@ import { generateStudentKey } from '../utils/stringUtils';
  * Die Rohfelder (rawW1 usw.) werden bewusst mitgeführt: Die Namensauflösung läuft
  * nach dem Verschmelzen erneut und braucht die Eingabewerte aus der Datei, nicht
  * die bereits aufgelösten Namen des alten Stands.
+ *
+ * `neueId` vergibt in der Serverfassung die Nummern der Neuzugänge, sonst wird weitergezählt.
  */
-export function verschmelzeSchueler(vorhandene: Student[], ausDatei: Student[]): Student[] {
+export function verschmelzeSchueler(vorhandene: Student[], ausDatei: Student[], neueId?: () => number): Student[] {
     const bekannt = new Map<string, Student>();
     for (const s of vorhandene) {
         bekannt.set(generateStudentKey(s.nachname, s.vorname), s);
@@ -58,8 +60,7 @@ export function verschmelzeSchueler(vorhandene: Student[], ausDatei: Student[]):
             ergebnis.push(treffer);
         } else {
             // Regel 2: Neuzugang, noch keiner Klasse zugewiesen.
-            hoechsteId++;
-            ergebnis.push({ ...ausCsv, id: hoechsteId, zugewiesenZu: null, isLocked: false });
+            ergebnis.push({ ...ausCsv, id: neueId?.() ?? ++hoechsteId, zugewiesenZu: null, isLocked: false });
         }
     }
 

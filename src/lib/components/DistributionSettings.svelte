@@ -6,10 +6,16 @@
     let spanischActive = $derived(domainState.settingsR.spanischAusgleichen);
     let isJ5 = $derived(domainState.selectedProfile?.id === 'j5');
 
-    function handleSettingChange() {
-        if (domainState.isDataLoaded) {
-            domainState.shuffleAndDistribute(false, uiState.activeTab);
-        }
+    /** Jede Einstellung verteilt die Kinder gleich neu. */
+    function stelleUm(aendere: () => void, zweig = uiState.activeTab) {
+        domainState.nachRueckfrage('Einstellung ändern und neu verteilen', () => {
+            aendere();
+            if (domainState.isDataLoaded) domainState.shuffleAndDistribute(false, zweig);
+        });
+    }
+
+    function aendereKlassenzahl(um: number) {
+        domainState.nachRueckfrage('Klassenzahl ändern und neu verteilen', () => domainState.changeClassCount(uiState.activeTab, um));
     }
 </script>
 
@@ -18,11 +24,10 @@
     <button
         title={title}
         class="text-center py-1.5 px-3 rounded-md-full text-xs font-semibold transition-all duration-200 cursor-pointer flex items-center gap-1 {currentMode === mode ? 'bg-md-primary-container text-md-on-primary-container shadow-sm' : 'text-md-on-surface-variant hover:bg-md-surface-high/30'}"
-        onclick={() => {
+        onclick={() => stelleUm(() => {
             if (uiState.activeTab === 'R') domainState.settingsR.prioritaetWuensche = mode;
             else domainState.settingsH.prioritaetWuensche = mode;
-            handleSettingChange();
-        }}
+        })}
     >
         <span class="material-symbols-rounded text-[14px]">{icon}</span>
         {label}
@@ -35,7 +40,8 @@
             {label}
         </span>
         <div class="relative shrink-0">
-            <input type="checkbox" class="sr-only" checked={active} onchange={onToggle}>
+            <!-- Der Haken folgt der Einstellung, nicht dem Klick: Wer die Rückfrage abbricht, hat nichts geändert. -->
+            <input type="checkbox" class="sr-only" checked={active} onchange={(e) => { e.currentTarget.checked = active; onToggle(); }}>
             <div class="block w-9 h-5 rounded-md-full transition-colors duration-200 {active ? 'bg-md-primary' : 'bg-md-outline-variant group-hover:bg-md-outline'}"></div>
             <div class="dot absolute left-0.5 top-0.5 bg-white w-4 h-4 rounded-md-full transition-all duration-200 shadow-sm {active ? 'translate-x-4' : 'translate-x-0'}"></div>
         </div>
@@ -52,7 +58,7 @@
 
 <!-- Einklappbares Panel mit allen Verteilungs-Einstellungen. Öffnet über den
      "Einstellungen"-Knopf in der Werkzeugleiste (aria-controls verweist hierher). -->
-{#if uiState.showDistributionSettings}
+{#if uiState.showDistributionSettings && domainState.darfEinteilen}
     <div id="verteilungs-einstellungen" class="bg-md-surface-low border border-md-outline-variant/30 rounded-md-medium p-4 mt-2 grid gap-x-8 gap-y-6 sm:grid-cols-2 xl:grid-cols-4">
 
         <!-- Klassen & Grösse -->
@@ -65,8 +71,8 @@
                     <span class="text-xs font-semibold text-md-on-surface-variant">Anzahl Klassen</span>
                     {@render stepper(
                         uiState.activeTab === 'R' ? domainState.numR : domainState.numH,
-                        () => domainState.changeClassCount(uiState.activeTab, -1),
-                        () => domainState.changeClassCount(uiState.activeTab, 1)
+                        () => aendereKlassenzahl(-1),
+                        () => aendereKlassenzahl(1)
                     )}
                 </div>
                 {#if isJ5}
@@ -101,25 +107,24 @@
                         'Strenges BKU-Limit',
                         'Sichert gleiche Bedingungen; zerreißt aber BKU-Freundschaftswünsche, falls voll.',
                         bkuActive,
-                        () => { domainState.settingsR.strengesBkuLimit = !domainState.settingsR.strengesBkuLimit; handleSettingChange(); }
+                        () => stelleUm(() => { domainState.settingsR.strengesBkuLimit = !domainState.settingsR.strengesBkuLimit; })
                     )}
                 {/if}
                 {@render mixToggle(
                     'Geschlechter-Mix',
                     'Versucht Jungen und Mädchen gleichmäßig auf alle Klassen aufzuteilen.',
                     geschlechtActive,
-                    () => {
+                    () => stelleUm(() => {
                         if (uiState.activeTab === 'R') domainState.settingsR.geschlechtAusgleichen = !domainState.settingsR.geschlechtAusgleichen;
                         else domainState.settingsH.geschlechtAusgleichen = !domainState.settingsH.geschlechtAusgleichen;
-                        handleSettingChange();
-                    }
+                    })
                 )}
                 {#if uiState.activeTab === 'R' && !isJ5}
                     {@render mixToggle(
                         'Spanisch-Mix',
                         'Verteilt Schüler mit Französisch/Spanisch-Wunsch gleichmäßig auf die Realschulen.',
                         spanischActive,
-                        () => { domainState.settingsR.spanischAusgleichen = !domainState.settingsR.spanischAusgleichen; handleSettingChange(); }
+                        () => stelleUm(() => { domainState.settingsR.spanischAusgleichen = !domainState.settingsR.spanischAusgleichen; })
                     )}
                 {/if}
             </div>
@@ -133,19 +138,13 @@
                     `${isJ5 ? 'Gymnasium' : 'Realschule'} aufteilen`,
                     'Aktiv: IB-Schüler werden auf mehrere Klassen verteilt. Inaktiv: alle in einer Sammelklasse gebündelt.',
                     domainState.fspSplitModeR,
-                    () => {
-                        domainState.fspSplitModeR = !domainState.fspSplitModeR;
-                        if (domainState.isDataLoaded) domainState.shuffleAndDistribute(false, 'R');
-                    }
+                    () => stelleUm(() => { domainState.fspSplitModeR = !domainState.fspSplitModeR; }, 'R')
                 )}
                 {@render mixToggle(
                     `${isJ5 ? 'Förderstufe' : 'Hauptschule'} aufteilen`,
                     'Aktiv: IB-Schüler werden auf mehrere Klassen verteilt. Inaktiv: alle in einer Sammelklasse gebündelt.',
                     domainState.fspSplitModeH,
-                    () => {
-                        domainState.fspSplitModeH = !domainState.fspSplitModeH;
-                        if (domainState.isDataLoaded) domainState.shuffleAndDistribute(false, 'H');
-                    }
+                    () => stelleUm(() => { domainState.fspSplitModeH = !domainState.fspSplitModeH; }, 'H')
                 )}
             </div>
         </section>
