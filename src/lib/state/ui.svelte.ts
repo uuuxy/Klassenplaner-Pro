@@ -100,7 +100,9 @@ export class UIState {
 
     openEditor(student?: Student) {
         if (student) {
-            this.editingStudent = { ...student };
+            // Auch die Merkmale kopieren: Sonst änderte schon das Ankreuzen im Dialog das Kind selbst,
+            // auch wenn danach jemand auf „Abbrechen" klickt.
+            this.editingStudent = { ...student, customTags: { ...student.customTags } };
         } else {
             this.editingStudent = null;
         }

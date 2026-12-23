@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { DomainState } from './domain.svelte';
+import { uiState } from './ui.svelte';
 import { toastState } from '../toast.svelte';
 import type { Student, Klasse } from '../types';
 
@@ -91,5 +92,16 @@ describe('Klassenzuweisung im Schüler-Dialog', () => {
         expect(bea.zugewiesenZu).toBe('07R2');
         expect(bea.isLocked).toBe(true);
         expect(r2.mitglieder.map(m => m.id)).toEqual([bea.id]);
+    });
+});
+
+describe('Merkmale im Schüler-Dialog', () => {
+    it('ändert das Kind erst beim Speichern, nicht schon beim Ankreuzen', () => {
+        const { anna } = aufbau();
+        anna.customTags = { VM: false };
+        uiState.openEditor(anna);
+        uiState.editingStudent!.customTags!.VM = true;
+        uiState.closeEditor();
+        expect(anna.customTags).toEqual({ VM: false });
     });
 });
