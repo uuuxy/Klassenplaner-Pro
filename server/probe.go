@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 // Probebetrieb (-probe): zum Ausprobieren auf dem eigenen Rechner. Alles läuft wie im Ernstfall, nur das
@@ -40,7 +41,12 @@ func probeZugang(_ context.Context, kennung, passwort string) (benutzer, error) 
 	if !beides {
 		vor, nach = "", konto
 	}
-	return benutzer{Konto: konto, Vorname: erster(vor), Nachname: erster(nach) + strings.TrimPrefix(nach, strings.ToLower(erster(nach)))}, nil
+	return benutzer{Konto: konto, Vorname: gross(vor), Nachname: gross(nach)}, nil
+}
+
+func gross(s string) string {
+	_, n := utf8.DecodeRuneInString(s)
+	return strings.ToUpper(s[:n]) + s[n:]
 }
 
 // besetzeProbe vergibt die Rollen beim ersten Start. Danach gelten die Änderungen aus der App.

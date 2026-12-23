@@ -182,6 +182,17 @@ func TestOhneRolleKeinPlan(t *testing.T) {
 			t.Errorf("%s: %d", falsch, code)
 		}
 	}
+	// Den Namen kennt die Liste von der Anmeldung, auch wenn die Rolle erst danach kam.
+	w = frage(a, mitCookie(anfrage("GET", "/api/rollen", nil), vogel))
+	if !strings.Contains(w.Body.String(), `{"konto":"klara.meier","name":"klara meier","rolle":"klasse6"}`) {
+		t.Errorf("%s", w.Body)
+	}
+	// Die Schulleitung nimmt sich nicht aus Versehen selbst die Rechte.
+	setze(vogel, `{"konto":"jule.brandt","rolle":"leitung"}`)
+	_, brandt := melde(t, a, "jule.brandt", "geheim")
+	if code := setze(brandt, `{"konto":"jule.brandt","rolle":""}`); code != http.StatusBadRequest || !(benutzer{Rolle: a.rollen.von("jule.brandt")}).darfRollenVergeben() {
+		t.Errorf("eigene Rolle geändert: %d", code)
+	}
 	// Die Rolle übersteht einen Neustart.
 	neu, err := ladeRollen(a.konf.Daten, nil)
 	if err != nil || neu.von("klara.meier") != rolleKlasse6 {
@@ -485,6 +496,32 @@ func TestLeitungBrauchtPlanrechtUndEigeneSeite(t *testing.T) {
 		if err == nil || antwort == nil || antwort.StatusCode != x.code {
 			t.Errorf("%s: %v %v", was, antwort, err)
 		}
+	}
+}
+
+func TestNeueRolleGiltInOffenenFenstern(t *testing.T) {
+	a := neueTestApp(t, konfiguration{Probe: true, Lokal: true})
+	srv := httptest.NewServer(a.routen())
+	defer srv.Close()
+	d, _, err := waehle(t, srv, "/api/plan/j7/verbindung?fenster="+neueKennung(), alsPerson(t, a, "k.meier"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.warteAuf("stand")
+	_, vogel := melde(t, a, "t.vogel", "geheim")
+	gib := func(rolle string) {
+		rumpf := strings.NewReader(`{"konto":"k.meier","rolle":"` + rolle + `"}`)
+		if w := frage(a, mitCookie(anfrage("POST", "http://localhost/api/rollen", rumpf), vogel)); w.Code != http.StatusOK {
+			t.Fatalf("%d %s", w.Code, w.Body)
+		}
+	}
+	gib(rolleSekretariat)
+	if n := d.warteAuf("rechte"); n["einteilen"] != false {
+		t.Errorf("%v", n)
+	}
+	gib("")
+	if grund := d.grundDesEndes(); !strings.Contains(grund, "keine Rolle mehr") {
+		t.Errorf("%q", grund)
 	}
 }
 

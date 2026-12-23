@@ -260,7 +260,7 @@ async function betrieb(buehne, melde) {
     await neu.schuss('anmelden');
     neu.person = 'm.neu';
     await buehne.meldeAn(neu);
-    await neu.zeigt('Du bist noch nicht eingetragen');
+    await neu.zeigt('Dir fehlt noch eine Rolle');
     const admin = await buehne.als('admin', '/');
     await admin.zeigt('Jahrgang 5');
     await admin.schuss('startseite');
@@ -287,6 +287,10 @@ async function betrieb(buehne, melde) {
     await admin.schuss('rollen-dunkel');
     await schulz.klick('Neu laden');
     await gleich('Wieder dabei', meier, schulz);
+    // Endet die Anmeldung, geht es von hier zur Anmeldung und danach wieder hierher.
+    await admin.werte(`fetch('/api/abmelden', { method: 'POST', headers: { 'X-Klassenplaner': '1' } }).then(() => { dispatchEvent(new Event('focus')); })`);
+    await buehne.meldeAn(admin);
+    await admin.zeigt('Person hinzufügen');
 }
 
 // Beide Abläufe hängen nicht voneinander ab und laufen gleichzeitig, jeder mit seinem Server.

@@ -15,16 +15,17 @@
     let { children }: { children: Snippet } = $props();
 </script>
 
-<main class="max-w-450 mx-auto min-h-screen px-4 pb-8 flex flex-col">
+<!-- Die Seite selbst hat oben und unten 20 Pixel Rand. Ohne den Abzug stünde immer ein Rollbalken da. -->
+<main class="max-w-450 mx-auto min-h-[calc(100vh-40px)] px-4 flex flex-col">
     <header class="flex flex-wrap justify-between items-center gap-x-4 gap-y-2 mb-10 border-b border-md-outline-variant/30 pb-4 pt-4">
-        <h1 class="m-0 text-2xl font-bold tracking-tight font-google">
+        <h1 class="m-0 text-2xl max-sm:text-xl font-bold tracking-tight font-google">
             <a class="no-underline text-md-primary" href="/">Klassenplaner <span class="text-md-secondary font-medium">Pro</span></a>
             {#if sitzung.start?.schule}<span class="ml-3 text-sm font-normal tracking-normal text-md-on-surface-variant">{sitzung.start.schule}</span>{/if}
         </h1>
-        <div class="flex items-center gap-2 text-sm text-md-on-surface-variant">
+        <div class="flex items-center sm:gap-2 text-sm text-md-on-surface-variant">
             {#if sitzung.ich}
                 <span class="max-sm:hidden">{sitzung.ich.name}</span>
-                <button type="button" class={leiserKnopf} onclick={meldeAb}>Abmelden</button>
+                <button type="button" class="{leiserKnopf} max-sm:px-2" onclick={meldeAb}>Abmelden</button>
             {/if}
             <ThemeSchalter />
         </div>

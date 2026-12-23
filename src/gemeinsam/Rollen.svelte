@@ -24,6 +24,8 @@
             fehler = '';
             return true;
         } catch (e) {
+            // Abgelaufen oder selbst nicht mehr berechtigt: Von vorn, dort steht, wie es weitergeht.
+            if ([401, 403].includes((e as Absage).code)) location.reload();
             fehler = (e as Absage).message;
             return false;
         }
@@ -38,7 +40,7 @@
     const name = (x: Person) => (x.konto === sitzung.ich?.konto ? sitzung.ich.name : x.name) || x.konto;
     const kuerzel = (x: Person) => name(x).split(/[ .]/).filter((w, i, alle) => w && (i === 0 || i === alle.length - 1)).map(w => w[0]).join('').toUpperCase();
     const rechte = (rolle: string) => liste.rollen.find(r => r.id === rolle)?.rechte;
-    const zelle = 'px-5 py-3 text-left';
+    const zelle = 'px-5 max-sm:px-2 py-3 text-left';
 </script>
 
 <!-- Wer sich inzwischen angemeldet hat, steht da, sobald man wieder hersieht. -->
@@ -67,7 +69,7 @@
                         <th class="{zelle} font-semibold w-[34%]">Person</th>
                         <th class="{zelle} font-semibold w-[27%]">Rolle</th>
                         <th class="{zelle} font-semibold max-sm:hidden">Rechte</th>
-                        <th class="w-16"><span class="sr-only">Entfernen</span></th>
+                        <th class="w-16 max-sm:w-10"><span class="sr-only">Entfernen</span></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -76,7 +78,7 @@
                         <tr class="border-t border-md-outline-variant/30">
                             <td class={zelle}>
                                 <span class="flex items-center gap-3">
-                                    <span class="w-9 h-9 shrink-0 inline-flex items-center justify-center rounded-md-full bg-md-primary-container text-md-on-primary-container text-xs font-bold" aria-hidden="true">{kuerzel(x)}</span>
+                                    <span class="max-sm:hidden w-9 h-9 shrink-0 inline-flex items-center justify-center rounded-md-full bg-md-primary-container text-md-on-primary-container text-xs font-bold" aria-hidden="true">{kuerzel(x)}</span>
                                     <span class="min-w-0">
                                         <span class="block font-semibold">{name(x)}{#if ich}<span class="ml-1 font-normal text-md-on-surface-variant">(du)</span>{/if}</span>
                                         <span class="block text-xs text-md-on-surface-variant">{x.name || ich || x.rolle === ADMIN ? x.konto : 'noch nicht angemeldet'}</span>
@@ -88,7 +90,7 @@
                                     {liste.rollen.find(r => r.id === x.rolle)?.name}
                                 {:else}
                                     <select
-                                        class="w-full px-3 py-2 rounded-md-small border border-md-outline-variant hover:border-md-primary bg-md-surface-lowest text-md-on-surface text-sm cursor-pointer outline-none focus:border-md-primary"
+                                        class="w-full min-w-42 px-3 max-sm:px-1.5 py-2 rounded-md-small border border-md-outline-variant hover:border-md-primary bg-md-surface-lowest text-md-on-surface text-sm cursor-pointer outline-none focus:border-md-primary"
                                         aria-label="Rolle von {name(x)}"
                                         value={x.rolle}
                                         onchange={async (e) => { const wahl = e.currentTarget; if (!await hole({ konto: x.konto, rolle: wahl.value })) wahl.value = x.rolle; }}
@@ -101,7 +103,7 @@
                             <td class="{zelle} text-md-on-surface-variant max-sm:hidden">
                                 {#if x.rolle}{rechte(x.rolle)}{:else}<span class="inline-block bg-amber-50 text-amber-800 border border-amber-200 rounded-md-full px-3 py-1 text-xs font-semibold">wartet auf eine Rolle</span>{/if}
                             </td>
-                            <td class="pr-4 text-right">
+                            <td class="pr-4 max-sm:pr-1 text-right">
                                 {#if x.rolle !== ADMIN && !ich}
                                     <button
                                         type="button" class="inline-flex p-2 rounded-md-full bg-transparent border-0 text-md-on-surface-variant hover:bg-md-error-container hover:text-md-on-error-container transition-colors cursor-pointer"
@@ -120,7 +122,7 @@
 
 <dialog
     bind:this={dialog} aria-labelledby="neue-person" onclose={() => { fehler = ''; neu.konto = ''; }}
-    class="m-auto w-full max-w-md p-7 border-0 rounded-md-large shadow-lg bg-md-surface-lowest text-md-on-surface backdrop:bg-black/40"
+    class="m-auto w-[calc(100%-2rem)] max-w-md p-7 border-0 rounded-md-large shadow-lg bg-md-surface-lowest text-md-on-surface backdrop:bg-black/40"
 >
     <form onsubmit={fuegeHinzu}>
         <h2 id="neue-person" class="m-0 mb-5 text-xl font-bold font-google">Person hinzufügen</h2>

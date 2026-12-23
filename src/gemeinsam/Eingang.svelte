@@ -53,7 +53,7 @@
             </nav>
         </section>
     {:else}
-        <section class="{karte} max-w-md mx-auto mt-[6vh] p-8 text-center">
+        <section class="{karte} max-w-md mx-auto mt-[6vh] p-8 text-center" class:spaet={phase === 'laden' && !hinweis}>
             <span class="material-symbols-rounded text-[56px] text-md-primary mb-3">school</span>
             {#if phase === 'laden'}
                 <p class="m-0 text-sm text-md-on-surface-variant" role="status">{hinweis || 'Einen Augenblick …'}</p>
@@ -75,9 +75,9 @@
                     <button type="submit" class="{knopf} w-full" disabled={laeuft}>{laeuft ? 'Wird geprüft …' : 'Anmelden'}</button>
                 </form>
             {:else if phase === 'warten'}
-                <h2 class={titel}>Fast geschafft</h2>
+                <h2 class={titel}>Dir fehlt noch eine Rolle</h2>
                 <p class="{text} mb-0" role="status">
-                    Du bist noch nicht eingetragen. Die Schulleitung kann dir jetzt unter „Rollen und Rechte“ eine Rolle geben, dann geht es hier von selbst weiter.
+                    Die Schulleitung kann sie dir unter „Rollen und Rechte“ geben. Dann geht es hier von selbst weiter.
                 </p>
             {:else}
                 <p class="mt-0 mb-6 text-sm text-md-on-surface leading-relaxed" role="alert">{hinweis}</p>
@@ -86,3 +86,9 @@
         </section>
     {/if}
 </Rahmen>
+
+<style>
+    /* Meist ist die nächste Seite sofort da. Eine Karte, die nur aufblitzt, sähe nach einem Fehler aus. */
+    .spaet { animation: zeigen 0.2s 0.5s both; }
+    @keyframes zeigen { from { opacity: 0; } }
+</style>
