@@ -85,8 +85,11 @@ jobs:
         with:
           languages: ${{ matrix.sprache }}
           build-mode: ${{ matrix.bau }}
+      # Nicht „go -C server build“: CodeQL erkennt den Bau nur, wenn „build“ gleich hinter „go“ steht, und
+      # fände sonst keine Zeile Go.
       - if: matrix.sprache == 'go'
-        run: go -C server build ./...
+        run: go build ./...
+        working-directory: server
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: "/language:${{ matrix.sprache }}"
