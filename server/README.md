@@ -46,14 +46,15 @@ eingerichtet ist.
 | --- | --- | --- | --- |
 | Klassenleitung der 6 | – | alles | |
 | Unterstufenleitung | alles | – | |
-| Schulleitung | alles | alles | trägt Leute ein |
+| Schulleitung | alles | alles | vergibt Rollen |
 | Sekretariat | Schülerliste | Schülerliste | sieht die Einteilung nur an |
 
-Wer mitarbeiten darf, trägt die Schulleitung unter „Verwaltung“ ein, mit dem Anmeldenamen des
-Schulkontos. Wechseln die Klassenleitungen, entfernt sie dort die alten und trägt die neuen ein. Das
-gilt sofort, auch in Fenstern, die schon offen sind. Eine Person kann mehrere Rollen haben.
+Wer mitarbeiten darf, legt die Schulleitung auf der Seite „Rollen und Rechte“ fest. Jede Person steht
+dort mit dem Anmeldenamen ihres Schulkontos und genau einer Rolle. Wechseln die Klassenleitungen,
+entfernt man die alten und fügt die neuen hinzu. Das gilt sofort, auch in Fenstern, die schon offen
+sind.
 
-Wer sich anmeldet, ohne eingetragen zu sein, sieht noch nichts und erscheint in der Verwaltung ganz
+Wer sich anmeldet, ohne eingetragen zu sein, sieht noch nichts und erscheint auf dieser Seite ganz
 oben.
 
 ## Einrichten
@@ -110,7 +111,7 @@ Fehlt etwas Nötiges, startet der Server nicht und sagt, was. Mit Docker stehen 
 | `LDAP_BIND_DN`, `LDAP_BIND_PASSWORT` | Dienstkonto, das nach dem Anmeldenamen sucht. Leserecht genügt. |
 | `LDAP_BASIS_DN` | wo gesucht wird; mehrere Ordner mit `;` trennen |
 | `LDAP_FILTER` | wie gesucht wird, `%s` ist der Anmeldename. Am besten gleich auf das Kollegium begrenzen: `(&(sAMAccountName=%s)(memberOf=CN=Kollegium,DC=schule,DC=example))` |
-| `ADMINS` | Anmeldenamen, die immer in die Verwaltung dürfen, mit Komma getrennt. Mindestens einer, sonst kann niemand anfangen. |
+| `ADMINS` | Anmeldenamen der Admins, mit Komma getrennt. Sie dürfen alles, auch Rollen vergeben. Mindestens einer, sonst kann niemand anfangen. |
 | `ERLAUBTE_NETZE` | Netze und einzelne Rechner, die hineindürfen, etwa `10.1.2.0/24, 10.1.5.17`. Ein einzelner Rechner braucht dafür eine feste Adresse. Alle anderen sehen nur eine Absage, in der ihre Adresse steht. Ohne Angabe startet der Server nicht; wirklich alle wären `0.0.0.0/0, ::/0`. |
 | `HOST`, `PORT` | worauf der Server hört; ohne Angabe Port 8095 auf allen Adressen. Mit Docker ist `PORT` der Anschluss für den Proxy. |
 | `PROXY_VERTRAUEN` | `1`, wenn ein Proxy davorsteht und `X-Real-IP` setzt |

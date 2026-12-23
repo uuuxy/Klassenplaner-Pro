@@ -9,7 +9,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -148,7 +147,7 @@ func TestPasswoerterDurchprobieren(t *testing.T) {
 }
 
 func TestOhneRolleKeinPlan(t *testing.T) {
-	a := neueTestApp(t, konfiguration{Admins: map[string]bool{"tilo.vogel": true}})
+	a := neueTestApp(t, konfiguration{Admins: map[string]bool{"tilo.vogel": true, "rosa.winter": true}})
 	_, meier := melde(t, a, "klara.meier", "geheim")
 	_, vogel := melde(t, a, "tilo.vogel", "geheim")
 	hole := func(c *http.Cookie, pfad string) int {
@@ -162,47 +161,49 @@ func TestOhneRolleKeinPlan(t *testing.T) {
 	}
 	// Wer sich angemeldet hat, steht zum Freischalten bereit.
 	w := frage(a, mitCookie(anfrage("GET", "/api/rollen", nil), vogel))
-	if !strings.Contains(w.Body.String(), `"wartend":[{"konto":"klara.meier","name":"klara meier"`) {
+	if !strings.Contains(w.Body.String(), `"personen":[{"konto":"klara.meier","name":"klara meier","rolle":""}`) {
 		t.Errorf("%s", w.Body)
 	}
 	setze := func(c *http.Cookie, rumpf string) int {
 		return frage(a, mitCookie(anfrage("POST", "/api/rollen", strings.NewReader(rumpf)), c)).Code
 	}
-	if code := setze(meier, `{"konto":"klara.meier","rolle":"leitung","an":true}`); code != http.StatusForbidden {
+	if code := setze(meier, `{"konto":"klara.meier","rolle":"leitung"}`); code != http.StatusForbidden {
 		t.Errorf("sich selbst eine Rolle gegeben: %d", code)
 	}
-	if code := setze(vogel, `{"konto":"Klara.Meier","rolle":"klasse6","an":true}`); code != http.StatusOK {
+	if code := setze(vogel, `{"konto":"Klara.Meier","rolle":"klasse6"}`); code != http.StatusOK {
 		t.Fatalf("%d", code)
 	}
 	if j7, j5 := hole(meier, "/api/plan/j7/verlauf"), hole(meier, "/api/plan/j5/verlauf"); j7 != 200 || j5 != 403 {
 		t.Errorf("Klassenleitung der 6: J7 %d, J5 %d", j7, j5)
 	}
-	for _, falsch := range []string{`{"konto":"x","rolle":"admin","an":true}`, `{"konto":"x","rolle":"chef","an":true}`,
-		`{"konto":" ","rolle":"klasse6","an":true}`, `{"konto":"tilo.vogel","rolle":"klasse6","an":true}`} {
+	for _, falsch := range []string{`{"konto":"x","rolle":"admin"}`, `{"konto":"x","rolle":"chef"}`,
+		`{"konto":" ","rolle":"klasse6"}`, `{"konto":"tilo.vogel","rolle":"klasse6"}`, `{"konto":"rosa.winter","rolle":"klasse6"}`} {
 		if code := setze(vogel, falsch); code != http.StatusBadRequest {
 			t.Errorf("%s: %d", falsch, code)
 		}
 	}
 	// Die Rolle übersteht einen Neustart.
 	neu, err := ladeRollen(a.konf.Daten, nil)
-	if err != nil || len(neu.von("klara.meier")) != 1 {
+	if err != nil || neu.von("klara.meier") != rolleKlasse6 {
 		t.Errorf("%v %v", neu.von("klara.meier"), err)
 	}
-	// Eine zweite Rolle lässt die erste stehen, auch wenn der Haken zweimal ankommt.
-	setze(vogel, `{"konto":"klara.meier","rolle":"unterstufe","an":true}`)
-	setze(vogel, `{"konto":"klara.meier","rolle":"unterstufe","an":true}`)
-	if r := a.rollen.von("klara.meier"); !slices.Equal(r, []string{rolleKlasse6, rolleUnterstufe}) {
+	// Jede Person hat genau eine Rolle: Die neue ersetzt die alte.
+	setze(vogel, `{"konto":"klara.meier","rolle":"unterstufe"}`)
+	if r := a.rollen.von("klara.meier"); r != rolleUnterstufe {
 		t.Errorf("%v", r)
 	}
-	setze(vogel, `{"konto":"klara.meier","rolle":"unterstufe","an":false}`)
-	// Wer entfernt ist, steht nirgends mehr, weder in der Verwaltung noch auf der Platte.
-	setze(vogel, `{"konto":"klara.meier","rolle":"klasse6","an":false}`)
-	w = frage(a, mitCookie(anfrage("GET", "/api/rollen", nil), vogel))
-	if strings.Contains(w.Body.String(), "klara.meier") {
-		t.Errorf("%s", w.Body)
-	}
-	if roh, err := os.ReadFile(filepath.Join(a.konf.Daten, "rollen.json")); err != nil || strings.Contains(string(roh), "meier") {
-		t.Errorf("%s %v", roh, err)
+	// Wer entfernt ist, steht nirgends mehr, weder in der App noch auf der Platte. Beim zweiten Mal
+	// hat sie sich danach wieder angemeldet und wartet.
+	for range 2 {
+		setze(vogel, `{"konto":"klara.meier","rolle":""}`)
+		w = frage(a, mitCookie(anfrage("GET", "/api/rollen", nil), vogel))
+		if strings.Contains(w.Body.String(), "klara.meier") {
+			t.Errorf("%s", w.Body)
+		}
+		if roh, err := os.ReadFile(filepath.Join(a.konf.Daten, "rollen.json")); err != nil || strings.Contains(string(roh), "meier") {
+			t.Errorf("%s %v", roh, err)
+		}
+		melde(t, a, "klara.meier", "geheim")
 	}
 }
 
@@ -211,7 +212,7 @@ func TestRechteDerRollen(t *testing.T) {
 		rolleKlasse6: "j5:0 j7:2", rolleUnterstufe: "j5:2 j7:0", rolleLeitung: "j5:2 j7:2",
 		rolleSekretariat: "j5:1 j7:1", rolleAdmin: "j5:2 j7:2", "": "j5:0 j7:0",
 	} {
-		b := benutzer{Rollen: []string{rolle}}
+		b := benutzer{Rolle: rolle}
 		ist := ""
 		for _, id := range planIDs {
 			ist += " " + id + ":" + string('0'+rune(b.recht(id)))
@@ -219,11 +220,6 @@ func TestRechteDerRollen(t *testing.T) {
 		if strings.TrimSpace(ist) != soll {
 			t.Errorf("%s: %s, erwartet %s", rolle, ist, soll)
 		}
-	}
-	// Mehrere Rollen: Es gilt das meiste.
-	beides := benutzer{Rollen: []string{rolleSekretariat, rolleKlasse6}}
-	if !beides.darfEinteilen("j7") || beides.darfEinteilen("j5") || !beides.darfOeffnen("j5") {
-		t.Error("Rollen ergänzen sich nicht")
 	}
 }
 
@@ -494,7 +490,7 @@ func TestLeitungBrauchtPlanrechtUndEigeneSeite(t *testing.T) {
 
 func TestAbmeldenSchliesstAlleFenster(t *testing.T) {
 	a := neueTestApp(t, konfiguration{Lokal: true})
-	if err := a.rollen.setze("klara.meier", rolleKlasse6, true); err != nil {
+	if err := a.rollen.setze("klara.meier", rolleKlasse6); err != nil {
 		t.Fatal(err)
 	}
 	srv := httptest.NewServer(a.routen())

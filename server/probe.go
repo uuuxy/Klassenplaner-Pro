@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -16,15 +17,15 @@ const (
 	probePasswort = "probe"
 )
 
-// probeleute sind erfunden. Sie haben beim ersten Start schon eine Rolle, damit die Verwaltung nicht leer
-// ist.
+// probeleute sind erfunden. Sie haben beim ersten Start schon eine Rolle, damit „Rollen und Rechte“
+// nicht leer ist.
 var probeleute = []benutzer{
-	{Konto: "k.meier", Vorname: "Klara", Nachname: "Meier", Rollen: []string{rolleKlasse6}},
-	{Konto: "a.schulz", Vorname: "Arne", Nachname: "Schulz", Rollen: []string{rolleKlasse6}},
-	{Konto: "d.aydin", Vorname: "Derya", Nachname: "Aydın", Rollen: []string{rolleKlasse6}},
-	{Konto: "j.brandt", Vorname: "Jule", Nachname: "Brandt", Rollen: []string{rolleUnterstufe}},
-	{Konto: "t.vogel", Vorname: "Tilo", Nachname: "Vogel", Rollen: []string{rolleLeitung}},
-	{Konto: "r.winter", Vorname: "Rosa", Nachname: "Winter", Rollen: []string{rolleSekretariat}},
+	{Konto: "k.meier", Vorname: "Klara", Nachname: "Meier", Rolle: rolleKlasse6},
+	{Konto: "a.schulz", Vorname: "Arne", Nachname: "Schulz", Rolle: rolleKlasse6},
+	{Konto: "d.aydin", Vorname: "Derya", Nachname: "Aydın", Rolle: rolleKlasse6},
+	{Konto: "j.brandt", Vorname: "Jule", Nachname: "Brandt", Rolle: rolleUnterstufe},
+	{Konto: "t.vogel", Vorname: "Tilo", Nachname: "Vogel", Rolle: rolleLeitung},
+	{Konto: "r.winter", Vorname: "Rosa", Nachname: "Winter", Rolle: rolleSekretariat},
 }
 
 func probeZugang(_ context.Context, kennung, passwort string) (benutzer, error) {
@@ -48,13 +49,8 @@ func (l *rollenliste) besetzeProbe() error {
 		return nil
 	}
 	for _, b := range probeleute {
-		if err := l.kennt(b); err != nil {
+		if err := errors.Join(l.kennt(b), l.setze(b.Konto, b.Rolle)); err != nil {
 			return err
-		}
-		for _, rolle := range b.Rollen {
-			if err := l.setze(b.Konto, rolle, true); err != nil {
-				return err
-			}
 		}
 	}
 	return nil

@@ -9,12 +9,12 @@
     import { Leitung } from './leitung';
     import Marke from './Marke.svelte';
     import { Mitarbeit } from './mitarbeit.svelte';
-    import { Absage, frage, gewuenschterPlan, PLANNAME, sitzung, zurVerwaltung, type Ich, type PlanId, type Start } from './sitzung.svelte';
+    import Rollen from './Rollen.svelte';
+    import { Absage, frage, gewuenschterPlan, PLANNAME, sitzung, zuDenRollen, type Ich, type PlanId, type Start } from './sitzung.svelte';
     import Verlauf from './Verlauf.svelte';
-    import Verwaltung from './Verwaltung.svelte';
 
     /** Rahmen der Serverfassung: anmelden, Jahrgang öffnen, danach das Programm wie in der Einzeldatei. */
-    let phase = $state<'laden' | 'anmelden' | 'warten' | 'planwahl' | 'verwaltung' | 'ende' | 'plan'>('laden');
+    let phase = $state<'laden' | 'anmelden' | 'warten' | 'planwahl' | 'rollen' | 'ende' | 'plan'>('laden');
     let hinweis = $state('');
     let plan = $state<PlanId>('j7');
     let m = $state.raw<Mitarbeit | null>(null);
@@ -37,7 +37,7 @@
     function weiter(ich: Ich) {
         sitzung.ich = ich;
         const wahl = ich.plaene.find(x => x.id === gewuenschterPlan) ?? (ich.plaene.length === 1 ? ich.plaene[0] : undefined);
-        if (zurVerwaltung && ich.vergibtRollen) phase = 'verwaltung';
+        if (zuDenRollen && ich.vergibtRollen) phase = 'rollen';
         else if (wahl) oeffne(wahl.id);
         else if (ich.plaene.length > 0) phase = 'planwahl';
         else {
@@ -103,8 +103,8 @@
 <!-- Beim Aufklappen des Rechners nicht erst den nächsten Versuch abwarten. -->
 <svelte:document onvisibilitychange={() => { if (!document.hidden) leitung?.verbinde(); }} />
 
-{#if phase === 'verwaltung'}
-    <Verwaltung />
+{#if phase === 'rollen'}
+    <Rollen />
 {:else if phase !== 'plan' || !m?.geladen}
     <Eingang phase={phase === 'plan' ? 'laden' : phase} hinweis={m?.unterbrochen && phase === 'plan' ? 'Der Server ist gerade nicht zu erreichen. Der nächste Versuch läuft schon …' : hinweis} onAngemeldet={weiter} />
 {:else}

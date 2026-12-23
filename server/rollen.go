@@ -17,9 +17,8 @@ import (
 	"unicode/utf8"
 )
 
-// Rollen: Wer welchen Plan öffnet und was er darin darf. Vergeben werden sie in der App. Eine Person
-// kann mehrere haben, denn eine Klassenleitung der 6 kann zugleich Unterstufenleitung sein. Ohne
-// Rolle sieht niemand etwas.
+// Rollen: Wer welchen Plan öffnet und was er darin darf. Jede Person hat genau eine, vergeben wird sie
+// in der App. Ohne Rolle sieht niemand etwas.
 const (
 	rolleKlasse6     = "klasse6"
 	rolleUnterstufe  = "unterstufe"
@@ -39,24 +38,25 @@ const (
 )
 
 type rolle struct {
-	ID           string `json:"id"`
-	Name         string `json:"name"`
-	Beschreibung string `json:"beschreibung"`
-	plaene       map[string]recht
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Rechte string `json:"rechte"`
+	plaene map[string]recht
 	// vergibt Rollen an andere.
 	vergibt bool
 }
 
 var rollen = []rolle{
-	{ID: rolleKlasse6, Name: "Klassenleitung der 6", Beschreibung: "Teilt die 7. Klassen ein.",
+	{ID: rolleKlasse6, Name: "Klassenleitung der 6", Rechte: "Jahrgang 7 einteilen",
 		plaene: map[string]recht{"j7": alles}},
-	{ID: rolleUnterstufe, Name: "Unterstufenleitung", Beschreibung: "Teilt die 5. Klassen ein.",
+	{ID: rolleUnterstufe, Name: "Unterstufenleitung", Rechte: "Jahrgang 5 einteilen",
 		plaene: map[string]recht{"j5": alles}},
-	{ID: rolleLeitung, Name: "Schulleitung", Beschreibung: "Teilt beide Jahrgänge ein und trägt hier Leute ein.",
+	{ID: rolleLeitung, Name: "Schulleitung", Rechte: "Beide Jahrgänge einteilen, Rollen vergeben",
 		plaene: map[string]recht{"j5": alles, "j7": alles}, vergibt: true},
-	{ID: rolleSekretariat, Name: "Sekretariat", Beschreibung: "Pflegt die Schülerlisten und sieht die Einteilung nur an.",
+	{ID: rolleSekretariat, Name: "Sekretariat", Rechte: "Schülerlisten pflegen, Einteilung ansehen",
 		plaene: map[string]recht{"j5": nurListe, "j7": nurListe}},
-	{ID: rolleAdmin, Name: "Admin", plaene: map[string]recht{"j5": alles, "j7": alles}, vergibt: true},
+	{ID: rolleAdmin, Name: "Admin", Rechte: "Beide Jahrgänge einteilen, Rollen vergeben",
+		plaene: map[string]recht{"j5": alles, "j7": alles}, vergibt: true},
 }
 
 // planIDs sind die Jahrgänge, die es gibt, in der Reihenfolge der Auswahl.
@@ -74,26 +74,22 @@ func rolleMit(id string) (rolle, bool) {
 
 type benutzer struct {
 	Konto, Vorname, Nachname string
-	Rollen                   []string
+	Rolle                    string
 	// sitzung endet mit der Anmeldung.
 	sitzung context.Context
 }
 
 func (b benutzer) recht(plan string) recht {
-	hoechstes := keins
-	for _, id := range b.Rollen {
-		if r, ok := rolleMit(id); ok {
-			hoechstes = max(hoechstes, r.plaene[plan])
-		}
-	}
-	return hoechstes
+	r, _ := rolleMit(b.Rolle)
+	return r.plaene[plan]
 }
 
 func (b benutzer) darfOeffnen(plan string) bool   { return b.recht(plan) > keins }
 func (b benutzer) darfEinteilen(plan string) bool { return b.recht(plan) == alles }
 
 func (b benutzer) darfRollenVergeben() bool {
-	return slices.ContainsFunc(b.Rollen, func(id string) bool { r, _ := rolleMit(id); return r.vergibt })
+	r, _ := rolleMit(b.Rolle)
+	return r.vergibt
 }
 
 func (b benutzer) voll() string {
@@ -133,8 +129,8 @@ type rollenliste struct {
 }
 
 type rolleneintrag struct {
-	Name   string   `json:"name"`
-	Rollen []string `json:"rollen"`
+	Name  string `json:"name"`
+	Rolle string `json:"rolle"`
 }
 
 func ladeRollen(daten string, admins map[string]bool) (*rollenliste, error) {
@@ -153,14 +149,13 @@ func ladeRollen(daten string, admins map[string]bool) (*rollenliste, error) {
 	return l, json.Unmarshal(roh, &l.eintraege)
 }
 
-func (l *rollenliste) von(konto string) []string {
+func (l *rollenliste) von(konto string) string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	r := slices.Clone(l.eintraege[konto].Rollen)
 	if l.admins[konto] {
-		r = append(r, rolleAdmin)
+		return rolleAdmin
 	}
-	return r
+	return l.eintraege[konto].Rolle
 }
 
 // kennt trägt den Namen nach, sobald sich jemand anmeldet: Vergeben wird eine Rolle an den
@@ -181,21 +176,15 @@ func (l *rollenliste) kennt(b benutzer) error {
 	return schreibeJSONDatei(l.pfad, l.eintraege)
 }
 
-// setze gibt oder nimmt eine einzelne Rolle. Die ganze Liste zu schicken, überschriebe, was jemand
-// anders aus der Schulleitung gerade an derselben Person ändert.
-func (l *rollenliste) setze(konto, id string, an bool) error {
+// setze gibt jemandem eine Rolle. Mit einer leeren verschwindet die Person ganz.
+func (l *rollenliste) setze(konto, id string) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	vorher, da := l.eintraege[konto]
-	neue := slices.DeleteFunc(slices.Clone(vorher.Rollen), func(r string) bool { return r == id })
-	if an {
-		neue = append(neue, id)
-		slices.Sort(neue)
-	}
-	if len(neue) == 0 {
+	if id == "" {
 		delete(l.eintraege, konto)
 	} else {
-		l.eintraege[konto] = rolleneintrag{Name: cmp.Or(vorher.Name, l.wartend[konto]), Rollen: neue}
+		l.eintraege[konto] = rolleneintrag{Name: cmp.Or(vorher.Name, l.wartend[konto]), Rolle: id}
 	}
 	if err := schreibeJSONDatei(l.pfad, l.eintraege); err != nil {
 		delete(l.eintraege, konto)
@@ -209,45 +198,41 @@ func (l *rollenliste) setze(konto, id string, an bool) error {
 }
 
 type rollenzeile struct {
-	Konto  string   `json:"konto"`
-	Name   string   `json:"name"`
-	Rollen []string `json:"rollen"`
-	// Fest: aus ADMINS, in der App nicht änderbar.
-	Fest bool `json:"fest"`
+	Konto string `json:"konto"`
+	Name  string `json:"name"`
+	// Rolle fehlt denen, die sich angemeldet haben und noch keine bekommen haben.
+	Rolle string `json:"rolle"`
 }
 
-func (l *rollenliste) zeilen() (vergeben, wartend []rollenzeile) {
+// zeilen: Wer wartet, steht oben, und wer hier nicht zu ändern ist, unten.
+func (l *rollenliste) zeilen() []rollenzeile {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	vergeben, wartend = []rollenzeile{}, []rollenzeile{}
-	for _, konto := range slices.Sorted(maps.Keys(l.eintraege)) {
-		e := l.eintraege[konto]
-		vergeben = append(vergeben, rollenzeile{Konto: konto, Name: e.Name, Rollen: e.Rollen, Fest: l.admins[konto]})
+	zeilen := []rollenzeile{}
+	for _, konto := range slices.Sorted(maps.Keys(l.wartend)) {
+		zeilen = append(zeilen, rollenzeile{Konto: konto, Name: l.wartend[konto]})
 	}
-	for _, konto := range slices.Sorted(maps.Keys(l.admins)) {
-		if _, da := l.eintraege[konto]; !da {
-			vergeben = append(vergeben, rollenzeile{Konto: konto, Rollen: []string{rolleAdmin}, Fest: true})
+	for _, konto := range slices.Sorted(maps.Keys(l.eintraege)) {
+		if e := l.eintraege[konto]; !l.admins[konto] {
+			zeilen = append(zeilen, rollenzeile{Konto: konto, Name: e.Name, Rolle: e.Rolle})
 		}
 	}
-	for _, konto := range slices.Sorted(maps.Keys(l.wartend)) {
-		wartend = append(wartend, rollenzeile{Konto: konto, Name: l.wartend[konto], Rollen: []string{}})
+	for _, konto := range slices.Sorted(maps.Keys(l.admins)) {
+		zeilen = append(zeilen, rollenzeile{Konto: konto, Rolle: rolleAdmin})
 	}
-	return vergeben, wartend
+	return zeilen
 }
 
 // ── Türen ────────────────────────────────────────────────────────────────────
 
 func (a *app) rollenLesen(w http.ResponseWriter, _ *http.Request, _ benutzer) {
-	vergeben, wartend := a.rollen.zeilen()
-	waehlbar := slices.DeleteFunc(slices.Clone(rollen), func(r rolle) bool { return r.ID == rolleAdmin })
-	schreibeJSON(w, http.StatusOK, map[string]any{"rollen": waehlbar, "personen": vergeben, "wartend": wartend})
+	schreibeJSON(w, http.StatusOK, map[string]any{"rollen": rollen, "personen": a.rollen.zeilen()})
 }
 
 func (a *app) rollenSetzen(w http.ResponseWriter, r *http.Request, b benutzer) {
 	var ein struct {
 		Konto string `json:"konto"`
 		Rolle string `json:"rolle"`
-		An    bool   `json:"an"`
 	}
 	if !leseJSON(w, r, &ein) {
 		return
@@ -258,19 +243,22 @@ func (a *app) rollenSetzen(w http.ResponseWriter, r *http.Request, b benutzer) {
 	case konto == "" || len(konto) > 254 || strings.ContainsFunc(konto, unicode.IsControl):
 		fehler(w, http.StatusBadRequest, "Bitte einen Anmeldenamen eingeben.")
 		return
-	case !bekannt || ein.Rolle == rolleAdmin:
+	case ein.Rolle != "" && !bekannt, ein.Rolle == rolleAdmin:
 		fehler(w, http.StatusBadRequest, "Diese Rolle gibt es nicht.")
 		return
 	case konto == b.Konto:
 		// Sonst nimmt sich jemand aus Versehen die eigenen Rechte.
-		fehler(w, http.StatusBadRequest, "Die eigenen Rollen ändert jemand anders aus der Schulleitung.")
+		fehler(w, http.StatusBadRequest, "Die eigene Rolle ändert jemand anders aus der Schulleitung.")
+		return
+	case a.konf.Admins[konto]:
+		fehler(w, http.StatusBadRequest, "Dieses Konto ist schon Admin und darf alles.")
 		return
 	}
-	if err := a.rollen.setze(konto, ein.Rolle, ein.An); err != nil {
+	if err := a.rollen.setze(konto, ein.Rolle); err != nil {
 		intern(w, err)
 		return
 	}
-	betroffen := benutzer{Konto: konto, Rollen: a.rollen.von(konto)}
+	betroffen := benutzer{Konto: konto, Rolle: a.rollen.von(konto)}
 	for id, p := range a.plaene {
 		p.aendereRechte(konto, betroffen.darfOeffnen(id), betroffen.darfEinteilen(id))
 	}

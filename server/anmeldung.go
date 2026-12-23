@@ -83,7 +83,7 @@ func (a *app) angemeldet(r *http.Request) (benutzer, bool) {
 	if c, err := r.Cookie(cookieName); err == nil {
 		b, ok = a.sitzungen.finde(c.Value)
 	}
-	b.Rollen = a.rollen.von(b.Konto)
+	b.Rolle = a.rollen.von(b.Konto)
 	return b, ok
 }
 
@@ -134,7 +134,7 @@ func (a *app) anmelden(w http.ResponseWriter, r *http.Request) {
 		slog.Warn("Name nicht nachgetragen", "fehler", err)
 	}
 	http.SetCookie(w, a.cookie(a.sitzungen.beginne(a.laeuft, b), 0))
-	b.Rollen = a.rollen.von(b.Konto)
+	b.Rolle = a.rollen.von(b.Konto)
 	a.ich(w, r, b)
 }
 
@@ -152,18 +152,13 @@ func (a *app) ich(w http.ResponseWriter, _ *http.Request, b benutzer) {
 		ID        string `json:"id"`
 		Einteilen bool   `json:"einteilen"`
 	}
-	plaene, namen := []planrecht{}, []string{}
+	plaene := []planrecht{}
 	for _, id := range planIDs {
 		if b.darfOeffnen(id) {
 			plaene = append(plaene, planrecht{ID: id, Einteilen: b.darfEinteilen(id)})
 		}
 	}
-	for _, id := range b.Rollen {
-		if r, ok := rolleMit(id); ok {
-			namen = append(namen, r.Name)
-		}
-	}
-	schreibeJSON(w, http.StatusOK, map[string]any{"konto": b.Konto, "name": b.voll(), "rollen": namen,
+	schreibeJSON(w, http.StatusOK, map[string]any{"konto": b.Konto, "name": b.voll(),
 		"plaene": plaene, "vergibtRollen": b.darfRollenVergeben()})
 }
 

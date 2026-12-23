@@ -11,7 +11,6 @@ export interface Start {
 export interface Ich {
     konto: string;
     name: string;
-    rollen: string[];
     plaene: { id: PlanId; einteilen: boolean }[];
     vergibtRollen: boolean;
 }
@@ -27,7 +26,7 @@ export const sitzung = $state({
 
 const angaben = new URLSearchParams(location.search);
 export const gewuenschterPlan = angaben.get('plan');
-export const zurVerwaltung = angaben.has('verwaltung');
+export const zuDenRollen = angaben.has('rollen');
 
 export class Absage extends Error {
     constructor(readonly code: number, meldung: string) {

@@ -61,8 +61,8 @@
                 </a>
             {/if}
             {#if sitzung.ich?.vergibtRollen}
-                <a class="{eintrag} no-underline" href="/?verwaltung">
-                    <span class="material-symbols-rounded text-[16px] text-md-on-surface-variant">group</span>Verwaltung
+                <a class="{eintrag} no-underline" href="/?rollen">
+                    <span class="material-symbols-rounded text-[16px] text-md-on-surface-variant">manage_accounts</span>Rollen und Rechte
                 </a>
             {/if}
             <button type="button" class={eintrag} onclick={meldeAb}>
