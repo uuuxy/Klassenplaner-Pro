@@ -429,4 +429,26 @@ describe('DomainState Klassenkapazitäten', () => {
         expect(state.klassen[2].max).toBe(25); // manuell gesetzt, bleibt
         expect(state.klassen[3].max).toBe(22); // Standard, wird angepasst
     });
+
+    it('nimmt geänderte Plätze einzeln zurück', () => {
+        const state = new DomainState();
+        state.defaultMaxGym = 30;
+        state.klassen = ['05G1', '05G2'].map(name => ({ name, typ: 'R', max: 30, targetSpan: 0, mitglieder: [] }));
+        const plaetze = () => state.klassen.map(k => k.max);
+
+        state.updateClassCapacity('05G1', 34);
+        state.updateDefaultClassCapacity('R', 31);
+        expect(plaetze()).toEqual([34, 31]);
+
+        state.undo();
+        expect(plaetze()).toEqual([34, 30]);
+        expect(state.defaultMaxGym).toBe(30);
+        state.undo();
+        expect(plaetze()).toEqual([30, 30]);
+        // Von Hand gesetzt gilt nicht mehr, sonst bliebe die Klasse beim nächsten Standardwert stehen.
+        expect(state.customCapacities).toEqual({});
+
+        state.redo();
+        expect(plaetze()).toEqual([34, 30]);
+    });
 });

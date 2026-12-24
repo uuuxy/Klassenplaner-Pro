@@ -219,6 +219,7 @@ export class DomainState {
     }
 
     updateClassCapacity(className: string, max: number) {
+        this.saveUndoState();
         this.customCapacities[className] = max;
         const k = this.klassen.find(kl => kl.name === className);
         if (k) {
@@ -250,6 +251,7 @@ export class DomainState {
 
     updateDefaultClassCapacity(typ: 'R' | 'H', newMax: number) {
         if (newMax < 1) return;
+        this.saveUndoState();
         if (typ === 'R') {
             this.defaultMaxGym = newMax;
             this.klassen.forEach(k => {

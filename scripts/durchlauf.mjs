@@ -72,6 +72,15 @@ try {
     await klick('Ausführlich');
     await schuss('karten');
     await klick('Übersicht');
+    // Rückgängig brachte einmal nur die alte Einteilung zurück und ließ die neue Einstellung stehen.
+    await klick('Einstellungen');
+    const gewicht = () => werte(`document.querySelector('[aria-label="Gewicht der Wünsche"] [aria-pressed=true]').textContent`);
+    const gewichtVorher = await gewicht();
+    await klick('^Absolut$');
+    if (gewichtVorher === 'Absolut' || await gewicht() !== 'Absolut') throw new Error('Die Einstellung lässt sich nicht ändern');
+    await klick('^undo$');
+    if (await gewicht() !== gewichtVorher) throw new Error('Rückgängig lässt die geänderte Einstellung stehen');
+    await klick('Einstellungen');
 
     console.log('5/8 Ein Kind ändern: Jede Angabe ist sofort gespeichert');
     const gespeichert = (text) => werte(`Object.values(localStorage).some(w => w.includes(${JSON.stringify(text)}))`);

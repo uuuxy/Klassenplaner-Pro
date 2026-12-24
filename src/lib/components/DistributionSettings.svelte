@@ -9,8 +9,11 @@
     /** Jede Einstellung verteilt die Kinder gleich neu. */
     function stelleUm(aendere: () => void, zweig = uiState.activeTab) {
         domainState.nachRueckfrage('Einstellung ändern und neu verteilen', () => {
+            // Vor der Änderung sichern: Das Verteilen selbst kommt zu spät, Rückgängig brächte dann
+            // zwar die alte Einteilung zurück, ließe aber die neue Einstellung stehen.
+            domainState.saveUndoState();
             aendere();
-            if (domainState.isDataLoaded) domainState.shuffleAndDistribute(false, zweig);
+            if (domainState.isDataLoaded) domainState.shuffleAndDistribute(false, zweig, true);
         });
     }
 
