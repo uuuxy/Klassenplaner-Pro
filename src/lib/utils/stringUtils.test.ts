@@ -1,7 +1,16 @@
 import { describe, it, expect, vi } from 'vitest';
-import { cleanName, tryFixUTF8Garbage, sanitizeCSVField } from './stringUtils';
+import { cleanName, mehrzahl, tryFixUTF8Garbage, sanitizeCSVField, zaehleAuf } from './stringUtils';
 
 describe('stringUtils', () => {
+    it('mehrzahl spricht bei genau einem von einem', () => {
+        expect([0, 1, 2].map(n => mehrzahl(n, 'Kind sitzt', 'Kinder sitzen'))).toEqual(['0 Kinder sitzen', '1 Kind sitzt', '2 Kinder sitzen']);
+    });
+
+    it('zaehleAuf kürzt erst, wenn wenigstens zwei ungenannt bleiben', () => {
+        const kinder = 'ABCDEFG'.split('').map(fullname => ({ fullname }));
+        expect([1, 5, 6, 7].map(n => zaehleAuf(kinder.slice(0, n)))).toEqual(['A', 'A, B, C, D, E', 'A, B, C, D, E, F', 'A, B, C, D, E und 2 weitere']);
+    });
+
     describe('cleanName', () => {
         it('returns empty string for empty input', () => {
             expect(cleanName('')).toBe('');

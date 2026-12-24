@@ -2,6 +2,7 @@ import type { Student } from '../types';
 import { MAX_BKU_PER_CLASS } from '../types';
 import { domainState } from './domain.svelte';
 import { sammleWarnungen } from './warnungen.svelte';
+import { mehrzahl } from '../utils/stringUtils';
 
 /** Eine Zeile unter einem Hinweis. Mit `kind` führt ein Klick zu diesem Kind. */
 interface Eintrag {
@@ -38,7 +39,7 @@ export function sammleHinweise(): Hinweis[] {
             kind: s1, titel: `${s1.fullname} und ${s2.fullname}`, text: [klasse(k), grund].filter(Boolean).join('. ')
         })));
     melde(true, 'Überfüllte Klassen', 'Hier sitzen mehr Kinder, als es Plätze gibt. Ein Kind mit Förderschwerpunkt braucht zwei.',
-        w.overloadWarnings.map(x => ({ titel: klasse(x.name), text: `${x.effSize} von ${x.max} Plätzen belegt, ${x.size} Kinder` })));
+        w.overloadWarnings.map(x => ({ titel: klasse(x.name), text: `${x.effSize} von ${x.max} Plätzen belegt, ${mehrzahl(x.size, 'Kind', 'Kinder')}` })));
     melde(true, 'Zu viele BKU-Kinder', `In einer Klasse sollen höchstens ${MAX_BKU_PER_CLASS} Kinder am Bekenntnisunterricht teilnehmen.`,
         w.bkuUeberlast.map(x => ({ titel: klasse(x.name), text: `${x.anzahl} Kinder` })));
     melde(true, 'Wunsch und Trennung zugleich', 'Bei diesen Kindern widersprechen sich die Angaben.',
@@ -52,7 +53,7 @@ export function sammleHinweise(): Hinweis[] {
     // der Verteilung, sondern unvermeidlich.
     for (const b of w.kapazitaetsbedarf) {
         melde(false, `Zu wenige Plätze im Zweig ${b.zweig}`,
-            `Die ${b.klassenAnzahl} Klassen haben zusammen ${b.summeKapazitaet} Plätze, gebraucht werden ${b.effektiveLast}. ` +
+            `${b.klassenAnzahl === 1 ? 'Die Klasse hat' : `Die ${b.klassenAnzahl} Klassen haben zusammen`} ${mehrzahl(b.summeKapazitaet, 'Platz', 'Plätze')}, gebraucht werden ${b.effektiveLast}. ` +
             `Abhilfe: ${b.noetigProKlasse} Plätze je Klasse oder eine ${b.klassenAnzahl + 1}. Klasse.`, [], 1);
     }
     melde(false, 'Zweig steht nicht fest', 'Verteilt werden diese Kinder erst, wenn ihr Schulzweig eingetragen ist.',

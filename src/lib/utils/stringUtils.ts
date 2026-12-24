@@ -90,8 +90,14 @@ export function generateStudentKey(nachname: string, vorname: string): string {
     return clean(nachname) + '|' + clean(vorname);
 }
 
+/** „1 Kind“, aber „3 Kinder“. Steht die Mehrzahl fest im Satz, wird er bei genau einem Kind falsch. */
+export function mehrzahl(anzahl: number, eins: string, viele: string): string {
+    return `${anzahl} ${anzahl === 1 ? eins : viele}`;
+}
+
 /** Zählt Kinder für eine Meldung auf und kürzt lange Listen: „A, B, C, D, E und 7 weitere“. */
 export function zaehleAuf(kinder: { fullname: string }[], hoechstens = 5): string {
-    const namen = kinder.slice(0, hoechstens).map(k => k.fullname).join(', ');
-    return kinder.length > hoechstens ? `${namen} und ${kinder.length - hoechstens} weitere` : namen;
+    // Ein einzelnes übriges wird genannt, „und 1 weitere“ wäre genauso lang.
+    if (kinder.length <= hoechstens + 1) return kinder.map(k => k.fullname).join(', ');
+    return `${kinder.slice(0, hoechstens).map(k => k.fullname).join(', ')} und ${kinder.length - hoechstens} weitere`;
 }

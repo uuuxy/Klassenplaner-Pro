@@ -900,14 +900,14 @@ export class DomainState {
         this.klassen.forEach(k => {
             k.mitglieder = [];
         });
-        const orphanedStudents: string[] = [];
+        const ohneKlasse: Student[] = [];
         this.rawStudentsData.forEach(s => {
             if (s.zugewiesenZu) {
                 const k = this.klassen.find(kl => kl.name === s.zugewiesenZu);
                 if (k) {
                     k.mitglieder.push(s);
                 } else {
-                    orphanedStudents.push(s.fullname);
+                    ohneKlasse.push(s);
                     s.zugewiesenZu = null;
                     s.isLocked = false;
                 }
@@ -940,9 +940,9 @@ export class DomainState {
         this.updateStatus();
         this.saveToLocalStorage();
 
-        if (orphanedStudents.length > 0) {
+        if (ohneKlasse.length > 0) {
             toastState.add(
-                `${orphanedStudents.length} Schüler wurden aus nicht mehr existierenden Klassen entfernt und neu zugewiesen:\n${orphanedStudents.join(', ')}`,
+                `Die bisherige Klasse gibt es nicht mehr, deshalb neu verteilt: ${zaehleAuf(ohneKlasse)}.`,
                 'warning',
                 10000
             );

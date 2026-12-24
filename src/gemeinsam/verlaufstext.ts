@@ -1,4 +1,5 @@
 import type { Teil } from './dokument';
+import { mehrzahl } from '../lib/utils/stringUtils';
 
 export interface Person {
     p: number;
@@ -63,8 +64,6 @@ function wert(x: unknown): string {
     return x == null || x === '' || x === false ? 'nein' : String(x);
 }
 
-const mehrzahl = (n: number, eins: string, viele: string) => `${n} ${n === 1 ? eins : viele}`;
-
 function kindzeile(name: string, teile: Teil[], b: Benennung): string {
     const ganz = teile.find(t => !t.f);
     if (ganz) return ganz.alt == null ? `${name} kam dazu` : `${name} wurde entfernt`;
@@ -96,7 +95,7 @@ function planzeile({ f = '', neu }: Teil, b: Benennung): string {
         case 'fspSplitModeR': case 'fspSplitModeH': return `IB-Kinder in ${zweig} aufteilen: ${wert(neu)}`;
         case 'settingsR': case 'settingsH': return EINSTELLUNG[name] ? `${EINSTELLUNG[name]} in ${zweig}: ${wert(neu)}` : '';
         case 'name': return neu ? `${name} heißt jetzt ${neu}` : `${name} heißt wieder ${name}`;
-        case 'platz': return neu ? `${b.klasse(name)}: ${neu} Plätze` : `${b.klasse(name)}: übliche Größe`;
+        case 'platz': return neu ? `${b.klasse(name)}: ${mehrzahl(Number(neu), 'Platz', 'Plätze')}` : `${b.klasse(name)}: übliche Größe`;
         default: return '';
     }
 }

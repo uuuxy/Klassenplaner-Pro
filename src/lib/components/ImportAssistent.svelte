@@ -1,5 +1,6 @@
 <script lang="ts">
     import { FELD_BESCHRIFTUNGEN, type SpaltenZuordnung } from '../parser/csvParser';
+    import { mehrzahl } from '../utils/stringUtils';
     import Dialog from './Dialog.svelte';
 
     /**
@@ -118,7 +119,7 @@
 {#if show && entwurf}
     <Dialog titel="Stimmen diese Spalten?" breite="max-w-4xl" onZu={onCancel}>
         <p>
-            Die Liste hat {zeilen} Zeilen.
+            Die Liste hat {mehrzahl(zeilen, 'Zeile', 'Zeilen')}.
             {#if fehlendePflicht.length > 0}
                 <span class="text-md-error">Es fehlt noch: {fehlendePflicht.join(', ')}. Bitte wähl aus, in welcher Spalte das steht.</span>
             {:else if anzahlGeraten > 0}

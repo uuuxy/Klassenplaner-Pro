@@ -1,6 +1,7 @@
 <script lang="ts">
     import { uiState, domainState } from '../state/index';
     import { sammleHinweise } from '../state/hinweise';
+    import { mehrzahl } from '../utils/stringUtils';
 
     /** Wie es um die Einteilung steht, in zwei, drei Worten. Ein Klick führt in die Auswertung. */
     let hinweise = $derived(sammleHinweise());
@@ -13,9 +14,9 @@
     // sonst sähe ein gutes Ergebnis schlecht aus, ohne dass jemand etwas daran ändern kann.
     let wunschHinweis = $derived.by(() => {
         const z = zahlen;
-        const zeilen = [`${z.erfuellt} von ${z.erfuellbar} erfüllbaren Wünschen sind erfüllt (W1, W2 und W3 gleich gewichtet).`];
-        if (z.unerfuellbar > 0) zeilen.push(`${z.unerfuellbar} weitere kann keine Verteilung erfüllen: Das Wunschkind ist im anderen Zweig, gehört in eine andere Musikklasse oder steht nicht in der Liste.`);
-        zeilen.push(z.ohneWunsch > 0 ? `${z.ohneWunsch} Kinder sitzen mit keinem ihrer Wunschkinder zusammen.` : 'Kein Kind sitzt ohne Wunschkind da.');
+        const zeilen = [`${z.erfuellt} von ${z.erfuellbar} erfüllbaren Wünschen erfüllt (W1, W2 und W3 gleich gewichtet).`];
+        if (z.unerfuellbar > 0) zeilen.push(`${mehrzahl(z.unerfuellbar, 'weiteren', 'weitere')} kann keine Verteilung erfüllen: Das Wunschkind ist im anderen Zweig, gehört in eine andere Musikklasse oder steht nicht in der Liste.`);
+        zeilen.push(z.ohneWunsch > 0 ? `${mehrzahl(z.ohneWunsch, 'Kind sitzt mit keinem seiner', 'Kinder sitzen mit keinem ihrer')} Wunschkinder zusammen.` : 'Kein Kind sitzt ohne Wunschkind da.');
         return zeilen.join('\n');
     });
     const auflistung = (liste: typeof hinweise) => liste.map(h => `${h.titel}: ${h.anzahl}`).join('\n');
@@ -29,7 +30,7 @@
 {/each}
 {#if anzahl > 0}
     <button type="button" class="knopf klein ton warnung" title={auflistung(leichte)} onclick={() => uiState.zeigeHinweise()}>
-        <span class="material-symbols-rounded">warning</span>{anzahl} {anzahl === 1 ? 'Hinweis' : 'Hinweise'}
+        <span class="material-symbols-rounded">warning</span>{mehrzahl(anzahl, 'Hinweis', 'Hinweise')}
     </button>
 {:else if schwere.length === 0}
     <button type="button" class="knopf klein ton erfolg" title="Keine Konflikte, keine überfüllte Klasse, keine unbekannten Namen." onclick={() => uiState.currentView = 'dashboard'}>

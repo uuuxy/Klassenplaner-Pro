@@ -3,6 +3,7 @@ import type { Anschluss, Vorgang } from '../lib/state/anschluss';
 import type { Student } from '../lib/types';
 import { uiState } from '../lib/state/ui.svelte';
 import { toastState, type ToastType } from '../lib/toast.svelte';
+import { mehrzahl } from '../lib/utils/stringUtils';
 import { Abgleich, neueKennung, type Ruecknahme } from './abgleich';
 import type { Teil } from './dokument';
 import type { Marke, Markenart, Nachricht } from './leitung';
@@ -324,7 +325,7 @@ export class Mitarbeit implements Anschluss {
         const kinder = [...new Set(n.teile.filter(t => t.b === 'kind').map(t => Number(t.id)))];
         const einSchritt = n.art === '' || n.art === 'zurueck' || n.art === 'vor';
         if (!einSchritt || kinder.length > EINZELN) {
-            this.melde(`${name} hat ${getan(n.art, n.zweig, this.benennung) || `${kinder.length} Kinder geändert`}.`);
+            this.melde(`${name} hat ${getan(n.art, n.zweig, this.benennung) || `${mehrzahl(kinder.length, 'Kind', 'Kinder')} geändert`}.`);
         } else if (kinder.length > 0) {
             this.lassLeuchten(kinder, n.p);
             this.ansage = this.beschreibe(name, kinder[0], n.teile);

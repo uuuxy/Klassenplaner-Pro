@@ -46,11 +46,11 @@ describe('Verlaufstexte', () => {
     it('beschreibt Einstellungen des Plans und lässt weg, was niemandem etwas sagt', () => {
         expect(text(
             plan('numR', 4), plan('defaultMaxFoe', 20), plan('settingsR:strengesBkuLimit', true), plan('platz:07R2', 31),
-            plan('platz:07R2', null), plan('name:07R1', '7a'), plan('name:07R1', null), plan('csvHeaders', 'Nachname'),
+            plan('platz:07R2', 1), plan('platz:07R2', null), plan('name:07R1', '7a'), plan('name:07R1', null), plan('csvHeaders', 'Nachname'),
             plan('settingsR:unbekannt', 1)
         )).toEqual([
             'Klassen in Realschule: 4', 'Plätze je Klasse in Hauptschule: 20', 'Strenges BKU-Limit in Realschule: ja',
-            '7b: 31 Plätze', '7b: übliche Größe', '07R1 heißt jetzt 7a', '07R1 heißt wieder 07R1'
+            '7b: 31 Plätze', '7b: 1 Platz', '7b: übliche Größe', '07R1 heißt jetzt 7a', '07R1 heißt wieder 07R1'
         ]);
     });
 

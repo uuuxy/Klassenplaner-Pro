@@ -174,8 +174,11 @@ func (a *app) bremseLaesstDurch(w http.ResponseWriter, konto, ip string, jetzt t
 	}
 	if rest > 0 {
 		slog.Info("Anmeldung abgelehnt", "grund", "zu viele Fehlversuche")
-		fehler(w, http.StatusTooManyRequests,
-			fmt.Sprintf("Zu viele Fehlversuche. Bitte in %d Minuten erneut versuchen.", int(rest.Minutes())+1))
+		dauer := "einer Minute"
+		if minuten := int(rest.Minutes()) + 1; minuten > 1 {
+			dauer = fmt.Sprintf("%d Minuten", minuten)
+		}
+		fehler(w, http.StatusTooManyRequests, "Zu viele Fehlversuche. Bitte in "+dauer+" erneut versuchen.")
 	}
 	return rest == 0
 }

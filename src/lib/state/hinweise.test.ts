@@ -66,6 +66,16 @@ describe('sammleHinweise', () => {
         expect(zu('Überfüllte Klassen')).toEqual([undefined]);
     });
 
+    it('spricht auch bei einer einzigen Klasse und einem einzigen Kind richtig', () => {
+        const zweiPlaetze = mk(1, 'Abel Anna', '07R1', { hasFSP: true });
+        const texte = () => sammleHinweise().flatMap(h => [h.text, ...h.eintraege.map(e => e.text)]).join(' ');
+        setze([zweiPlaetze], [['07R1', 1]]);
+        expect(texte()).toContain('2 von 1 Plätzen belegt, 1 Kind ');
+        expect(texte()).toContain('Die Klasse hat 1 Platz, gebraucht werden 2. Abhilfe: 2 Plätze je Klasse oder eine 2. Klasse.');
+        setze([zweiPlaetze, mk(2, 'Berg Bea', '07R2')], [['07R1', 1], ['07R2', 1]]);
+        expect(texte()).toContain('Die 2 Klassen haben zusammen 2 Plätze, gebraucht werden 3.');
+    });
+
     it('nimmt den Hinweis zurück, sobald der Zweig eingetragen ist', () => {
         setze([mk(1, 'Offen Olga', null, { schulform: 'schwebend', statusUngeklaert: true })], [['07R1', 10]]);
         expect(sammleHinweise().map(h => h.titel)).toContain('Zweig steht nicht fest');

@@ -3,6 +3,7 @@
     import { getEffectiveSize } from '../algorithm/klassen';
     import { calculateClassStats, calculateWishStats } from '../state/stats.svelte';
     import { uiState, domainState } from '../state/index';
+    import { mehrzahl } from '../utils/stringUtils';
     import Zufriedenheit from './Zufriedenheit.svelte';
 
     /**
@@ -53,7 +54,7 @@
                 <span class="material-symbols-rounded">close</span>
             </button>
         {:else}
-            <span class="text-md-on-surface-variant">{kinder.length} Kinder, {klassen.length} {klassen.length === 1 ? 'Klasse' : 'Klassen'}</span>
+            <span class="text-md-on-surface-variant">{mehrzahl(kinder.length, 'Kind', 'Kinder')}, {mehrzahl(klassen.length, 'Klasse', 'Klassen')}</span>
         {/if}
     </div>
 

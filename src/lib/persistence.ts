@@ -1,7 +1,7 @@
 import type { DomainState } from './state/domain.svelte';
 import { BOARD_ANSICHTEN, type UIState } from './state/ui.svelte';
 import type { Student } from './types';
-import { cleanName, tryFixUTF8Garbage } from './utils/stringUtils';
+import { cleanName, mehrzahl, tryFixUTF8Garbage } from './utils/stringUtils';
 import { toastState } from './toast.svelte';
 import type { ProjectData } from './types';
 import { jahrgangsKonflikt } from './projectValidation';
@@ -283,7 +283,7 @@ function uebernehmeKlassen(domainState: DomainState, gespeichert: unknown): bool
     });
     if (ohneKlasse > 0) {
         toastState.add(
-            `Für ${ohneKlasse} ${ohneKlasse === 1 ? 'Kind' : 'Kinder'} gibt es die gespeicherte Klasse nicht mehr. ` +
+            `Für ${mehrzahl(ohneKlasse, 'Kind', 'Kinder')} gibt es die gespeicherte Klasse nicht mehr. ` +
             'Zu finden in der Spalte „Unverteilt“.',
             'warning',
             0

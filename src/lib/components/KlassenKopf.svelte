@@ -3,6 +3,7 @@
     import { domainState } from '../state/index';
     import { getEffectiveSize, istUeberfuellt, profilKlassenRolle } from '../algorithm/klassen';
     import { MAX_BKU_PER_CLASS, type Student } from '../types';
+    import { mehrzahl } from '../utils/stringUtils';
     import ProfilIcon from './ProfilIcon.svelte';
 
     /**
@@ -47,13 +48,14 @@
     // Förderschwerpunkt zwei Plätze braucht, kann die Zahl nicht deuten.
     let belegung = $derived(
         `${plaetze} von ${klasse.max} Plätzen belegt`
-        + (plaetze !== anzahl ? ` von ${anzahl} Kindern, mit Förderschwerpunkt braucht eines zwei` : '')
+        + (plaetze !== anzahl ? ` von ${mehrzahl(anzahl, 'Kind', 'Kindern')}, mit Förderschwerpunkt braucht eines zwei` : '')
         + (ueberfuellt ? ' – überfüllt' : '')
     );
 
     const zaehle = (passt: (s: Student) => unknown) => klasse.mitglieder.filter(passt).length;
     let jungen = $derived(zaehle(s => s.geschlecht === 'M'));
     let maedchen = $derived(zaehle(s => s.geschlecht === 'W'));
+    let geschlechter = $derived(`${mehrzahl(jungen, 'Junge', 'Jungen')}, ${maedchen} Mädchen`);
     let ohne = $derived(zaehle(s => domainState.istOhneWunsch(s)));
     let rolle = $derived(profilKlassenRolle(klasse, domainState.selectedProfile?.id));
 
@@ -64,7 +66,7 @@
         if (domainState.selectedProfile?.id === 'j5') {
             for (const tag of (domainState.selectedProfile.tags ?? []) as string[]) {
                 const n = zaehle(s => s.customTags?.[tag]);
-                if (n > 0 && tag !== rolle) liste.push({ text: `${tag} ${n}`, hinweis: `${n} Kinder mit ${tag}` });
+                if (n > 0 && tag !== rolle) liste.push({ text: `${tag} ${n}`, hinweis: `${mehrzahl(n, 'Kind', 'Kinder')} mit ${tag}` });
             }
         } else if (klasse.typ === 'R') {
             const bku = zaehle(s => s.bku), spanisch = zaehle(s => s.spanisch);
@@ -74,7 +76,7 @@
             );
         }
         const ib = zaehle(s => s.hasFSP);
-        if (ib > 0) liste.push({ text: `IB ${ib}`, hinweis: `${ib} Kinder mit Förderschwerpunkt, jedes braucht zwei Plätze` });
+        if (ib > 0) liste.push({ text: `IB ${ib}`, hinweis: `${mehrzahl(ib, 'Kind', 'Kinder')} mit Förderschwerpunkt, je Kind zwei Plätze` });
         return liste;
     });
 </script>
@@ -140,12 +142,12 @@
         {/if}
     </div>
 
-    <div class="flex gap-0.5 h-1 my-1 rounded-md-full overflow-hidden {anzahl === 0 ? 'bg-md-surface-highest' : ''}" role="img" aria-label="{jungen} Jungen, {maedchen} Mädchen">
+    <div class="flex gap-0.5 h-1 my-1 rounded-md-full overflow-hidden {anzahl === 0 ? 'bg-md-surface-highest' : ''}" role="img" aria-label={geschlechter}>
         <div class="bg-balken-jungen" style="flex: {jungen}"></div>
         <div class="bg-balken-maedchen" style="flex: {maedchen}"></div>
     </div>
     <div class="flex flex-wrap justify-between gap-x-2 text-body-small text-md-on-surface-variant">
-        <span title="{jungen} Jungen, {maedchen} Mädchen">{klein ? `${jungen} J · ${maedchen} M` : `${jungen} Jungen, ${maedchen} Mädchen`}</span>
+        <span title={geschlechter}>{klein ? `${jungen} J · ${maedchen} M` : geschlechter}</span>
         {#if ohne > 0}<span class="text-md-warnung font-medium" title="Kinder, die mit keinem ihrer Wunschkinder zusammensitzen">{ohne} ohne Wunsch</span>{/if}
     </div>
     {#if merkmale.length > 0}

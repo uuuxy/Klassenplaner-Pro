@@ -2,6 +2,7 @@
     import { uiState, domainState } from '../state/index';
     import { getEffectiveSize } from '../algorithm/klassen';
     import type { Wunschstand } from '../algorithm/wunschstand';
+    import { mehrzahl } from '../utils/stringUtils';
     import type { Klasse, Student } from '../types';
 
     /**
@@ -95,8 +96,8 @@
                         <th colspan="6" class="klassen-kopf">
                             <span class="klassen-name">{domainState.anzeigeName(k.name)}</span>
                             <span class="klassen-meta">
-                                {branchLabel} · {k.mitglieder.length} Kinder{#if getEffectiveSize(k) !== k.mitglieder.length}&nbsp;auf {getEffectiveSize(k)} Plätzen{/if}
-                                · {k.mitglieder.filter(m => m.geschlecht === 'M').length} Jungen, {k.mitglieder.filter(m => m.geschlecht === 'W').length} Mädchen
+                                {branchLabel} · {mehrzahl(k.mitglieder.length, 'Kind', 'Kinder')}{#if getEffectiveSize(k) !== k.mitglieder.length}&nbsp;auf {getEffectiveSize(k)} Plätzen{/if}
+                                · {mehrzahl(k.mitglieder.filter(m => m.geschlecht === 'M').length, 'Junge', 'Jungen')}, {k.mitglieder.filter(m => m.geschlecht === 'W').length} Mädchen
                                 {#if k.typ === 'R' && !isJ5}
                                     · BKU {k.mitglieder.filter(m => m.bku).length} · Spanisch {k.mitglieder.filter(m => m.spanisch).length}
                                 {/if}

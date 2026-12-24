@@ -132,8 +132,14 @@ func TestPasswoerterDurchprobieren(t *testing.T) {
 		}
 	}
 	// Gesperrt ist auch das richtige Passwort, sonst verriete die Sperre es.
-	if w, _ := melde(t, a, "klara.meier", "geheim"); w.Code != http.StatusTooManyRequests {
-		t.Errorf("%d", w.Code)
+	if w, _ := melde(t, a, "klara.meier", "geheim"); w.Code != http.StatusTooManyRequests || !strings.Contains(w.Body.String(), "in 15 Minuten erneut") {
+		t.Errorf("%d %s", w.Code, w.Body)
+	}
+	for _, v := range a.kontoBremse.eintraege {
+		v.gesperrtBis = time.Now().Add(30 * time.Second)
+	}
+	if w, _ := melde(t, a, "klara.meier", "geheim"); !strings.Contains(w.Body.String(), "in einer Minute erneut") {
+		t.Errorf("%d %s", w.Code, w.Body)
 	}
 	if w, _ := melde(t, a, "arne.schulz", "geheim"); w.Code != http.StatusOK {
 		t.Errorf("eine Sperre trifft andere: %d", w.Code)
