@@ -24,7 +24,7 @@ J5-Profil. Für die Anzeige werden daraus „Gymnasium" und „Förderklasse".
 | `npm run verify` | Typprüfung, Tests und Bau beider Fassungen, braucht Go – **vor jedem Commit** |
 | `npm test` | nur die Tests der Oberfläche |
 | `npm run build` | erzeugt `dist/Klassenplaner-Pro.html` |
-| `npm run durchlauf` | fährt die gebaute App im Browser durch und prüft die Icons |
+| `npm run durchlauf` | fährt die gebaute App im Browser durch und prüft Icons, Kontraste, Speichern und Druck |
 | `npm run probe` | startet die Serverfassung zum Ausprobieren auf <http://localhost:8095>, Anmeldename `admin`, Passwort `probe` |
 | `docker compose -f docker-compose.local.yml up -d --build` | dasselbe im Container, ohne Node und Go auf dem Rechner |
 | `npm run test:server` | nur `go vet` und die Tests des Servers |
@@ -61,8 +61,9 @@ Daraus folgt: **Jedes Kilobyte zählt.** Die Datei lag einmal bei 10 MB, fast
 ausschließlich wegen eingebetteter Schriften. Vier Vorkehrungen halten sie klein,
 und wer an ihnen dreht, sollte die Größe nachmessen:
 
-- `src/main.ts` lädt nur die Subsets `latin` und `latin-ext`. `latin-ext` muss
-  bleiben – Schülernamen tragen regelmäßig ć, š, ž oder ł.
+- `src/grundlagen.ts` lädt eine einzige Schrift, Google Sans, in zwei Stärken und nur mit den
+  Subsets `latin` und `latin-ext`. `latin-ext` muss bleiben – Schülernamen tragen regelmäßig ć, š, ž
+  oder ł.
 - `scripts/subset-icons.mjs` schneidet die Material-Symbols-Schrift beim Bauen auf
   die tatsächlich benutzten Icons zu (5,1 MB → 13 KB). Läuft als `prebuild`
   und `predev` automatisch mit.
@@ -100,20 +101,47 @@ src/
       ui.svelte.ts        Ansicht, Suche, Dialoge
       stats.svelte.ts     Kennzahlen
       warnungen.svelte.ts alle Hinweise in einem Durchlauf
+      hinweise.ts         dieselben als fertige Sätze, das Falsche vor dem Auffälligen
       schuelerSync.ts     Verschmelzen einer neu eingelesenen Liste
       ziehen.ts           Ziehen und Ablegen, für alle Ansichten gleich
       anschluss.ts        die Stelle, an der sich die Serverfassung einklinkt
-    components/           Oberfläche; Klassenuebersicht.svelte ist die Standardansicht
+    components/           Oberfläche; Klassenuebersicht.svelte ist die Standardansicht. Gemeinsame
+                          Bausteine: Kopfleiste, Dialog, Menue, KlassenKopf, Speicherstand
   gemeinsam/              nur Serverfassung
     zustand.ts            übersetzt zwischen Zustand und gemeinsamem Dokument
     abgleich.ts           eigene und fremde Änderungen, Rückgängig
     mitarbeit.svelte.ts   verbindet beides mit dem Programm: wer da ist, wer was hält, Rückfragen
     Gemeinsam.svelte      Rahmen um App.svelte: Anmeldung, Jahrgang, Verbindung
+    Abmelden.svelte       wartet auf die letzte Änderung und fragt nach, wenn das nicht gelingt
   test/                   Umgebung der Tests
 server/                   der Server (Go); README.md dort für Betrieb und Einstellungen
 scripts/                  Werkzeuge (Icon-Zuschnitt, Testdaten, Durchlauf, Git-Haken)
 docs/Sortierprinzipien.md ausführliche Beschreibung der Verteilungsregeln
 ```
+
+## Wenn du an der Oberfläche arbeitest
+
+Sie folgt Googles Material 3 und soll sich ohne Anleitung bedienen lassen. `src/app.css` ist die eine
+Stelle für das Aussehen: Farben, Schriftgrößen und Rundungen als `--color-md-…`, `--text-…` und
+`--radius-md-…`, darunter die Bausteine `.knopf`, `.symbolknopf`, `.gruppe`, `.menuepunkt`, `.flaeche`,
+`.dialog`, `.feld`, `.schalter` und `.haken`. In den Komponenten steht deshalb keine Farbe aus Tailwind
+und keine eigene Schaltfläche.
+
+- **Ein ausgefüllter Knopf je Ansicht** (`.knopf.voll`), nämlich der nächste Schritt. Alles andere ist
+  Text oder getönt. Bei einer Rückfrage steht der bestätigende rechts und heißt wie die Handlung,
+  nie „OK“.
+- **Farbe nur als Signal:** rot ist falsch, orange auffällig, grün gelungen. Merkmale eines Kindes
+  bleiben grau. Nie Farbe allein, immer mit Zeichen oder Wort.
+- **Jede Änderung ist sofort gespeichert.** Es gibt keinen Knopf dafür, also auch keinen, den jemand
+  vergisst. Ein Textfeld speichert mit `onchange`, nicht bei jedem Buchstaben: Sonst wäre jeder
+  einer zum Zurücknehmen.
+- **Beim Schließen** nimmt Safari kein `blur()` mehr an, und das iPad kennt kein `beforeunload`.
+  `sichereEingabe` in `App.svelte` meldet die Änderung deshalb selbst. Ein Feld, das nur auf `onblur`
+  hört, verliert dort den letzten Eintrag.
+- **Drucken:** `PrintView.svelte` misst vor dem Druck, mit welcher Schriftgröße eine Klasse auf ein Blatt
+  passt. Safari druckt alles um ein Fünfzehntel größer und setzt Kopf- und Fußzeile dazu, es hat dort
+  ein eigenes Maß. Auf Papier stehen Kästen untereinander und nie im Raster, das trennen Firefox und
+  Safari beim Wechsel des Blattes falsch.
 
 ## Wenn du an der Verteilung arbeitest
 
@@ -190,7 +218,8 @@ auslegen.
 - **Icon-Namen.** Material Symbols ist nicht Material Icons: `help_outline` gibt es
   nicht mehr, es heißt `help`. Ein unbekannter Name erscheint dem Benutzer als
   Wort auf dem Knopf. Zwei Schichten fangen das ab, beide brechen ab: der
-  Zuschnitt beim Bauen und `npm run durchlauf` im echten Browser. Die Namensliste
+  Zuschnitt beim Bauen und `npm run durchlauf` im echten Browser. Der Zuschnitt findet nur Namen,
+  die ausgeschrieben im Quelltext stehen, kein `chevron_${richtung}`. Die Namensliste
   in `material-symbols/index.d.ts` ist unvollständig und taugt nicht als Quelle –
   maßgeblich ist die post-Tabelle der Schrift selbst.
 - **Doppelte Regeln.** Klassengerüst und Profilklassen-Zuordnung standen je zweimal

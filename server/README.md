@@ -10,8 +10,10 @@ wird von selbst.
 - Rückgängig nimmt nur eigene Schritte zurück. Hat inzwischen jemand anders dasselbe Kind
   verschoben, bleibt es dort.
 - Vor dem Würfeln und vor einer neuen Liste fragt das Programm nach, wenn andere dabei sind.
-- Der Verlauf im Menü sagt, wer wann was geändert hat. Von dort lässt sich auch der Plan
-  zurückholen, der vor einer neuen Liste galt.
+- Ein Klick auf die Namen oben öffnet den Verlauf. Er sagt, wer wann was geändert hat. Von dort lässt
+  sich auch der Plan zurückholen, der vor einer neuen Liste galt.
+- Oben rechts steht jederzeit, ob alles gespeichert ist, und daneben „Abmelden“. Das Programm wartet
+  damit, bis der Server die letzte Änderung hat, und fragt nach, wenn das nicht gelingt.
 
 Die Einzeldatei bleibt, wie sie ist. Eine Projektdatei von dort lässt sich hier laden und umgekehrt.
 
@@ -165,8 +167,9 @@ location / {
   ersetzen und den Server starten.
 - **Löschen:** „Plan für alle löschen“ im Menü entfernt den Plan, seinen Verlauf und die früheren
   Stände von der Platte. In euren Sicherungen steht er dann noch.
-- **Neustart:** Der Plan ist danach wieder da, aber alle melden sich neu an. Sonst gilt eine
-  Anmeldung zwölf Stunden.
+- **Anmeldung:** Sie gilt, bis jemand auf „Abmelden“ klickt oder den Browser beendet, höchstens zwölf
+  Stunden. An Rechnern, die mehrere benutzen, gehört das Abmelden dazu.
+- **Neustart:** Der Plan ist danach wieder da, aber alle melden sich neu an.
 - **Neue Fassung:** `git pull && docker compose up -d --build`, ohne Docker die Datei ersetzen und neu
   starten. Mit der nächsten Anmeldung haben sie alle.
 - **Protokoll:** Der Server meldet Störungen auf der Konsole, mit Docker zeigt sie `docker compose logs`.

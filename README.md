@@ -14,6 +14,10 @@ CSV, das Programm verteilt die Kinder und achtet dabei auf
 Das Ergebnis lässt sich von Hand ändern, auswerten, drucken, als Tabelle ausgeben und als
 Projektdatei sichern.
 
+Gespeichert wird von selbst, jede Änderung in dem Augenblick, in dem sie geschieht. Wie alles
+bedient wird, steht in der [Bedienungsanleitung](docs/bedienungsanleitung_icons.md), auch
+[als PDF mit Bildern](docs/bedienungsanleitung_icons.pdf).
+
 ## Für welche Schulen
 
 Die Regeln stecken in zwei Profilen:
@@ -33,7 +37,7 @@ schickt nichts ins Netz. Eine automatische Prüfung achtet bei jeder Änderung d
 
 Die Schülerdaten liegen nur im Speicher deines Browsers und in den Dateien, die du selbst
 speicherst. An einem gemeinsam genutzten Rechner löschst du sie nach der Arbeit im Menü mit
-„Daten zurücksetzen“.
+„Plan löschen“.
 
 ## Programm erstellen
 
@@ -74,7 +78,6 @@ Danach öffnest du <http://localhost:8095>. Alles Weitere steht in der
 | `npm run durchlauf:gemeinsam` | dasselbe für die Serverfassung, mit mehreren Personen zugleich |
 
 - [Sortierprinzipien](docs/Sortierprinzipien.md): die Regeln der Verteilung im Einzelnen
-- [Bedienungsanleitung](docs/bedienungsanleitung_icons.md): Symbole und Farben der Oberfläche
 - [CLAUDE.md](CLAUDE.md): Aufbau des Quelltexts und was leicht schiefgeht
 
 ## Fehler melden
@@ -92,7 +95,7 @@ Es gilt die [EUPL-1.2](LICENSE): Du darfst das Programm benutzen, ändern und we
 bleiben der Urhebervermerk und die Lizenztexte stehen, und eine geänderte Fassung ist als solche
 gekennzeichnet.
 
-Eingebaut sind die Schriften Outfit und Roboto (OFL-1.1), Material Symbols und
+Eingebaut sind die Schrift Google Sans (OFL-1.1), Material Symbols und
 xlsx-js-style (Apache-2.0) sowie Svelte, Tailwind CSS, zod und mobile-drag-drop (MIT).
 Die Serverfassung enthält außerdem Go und die Pakete aus [server/go.mod](server/go.mod).
 Alle Lizenztexte stehen am Ende der fertigen Datei, bei der Serverfassung am Ende der Seite, die der
