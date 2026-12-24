@@ -1,10 +1,11 @@
-# Die Serverfassung für den Betrieb. Einstellungen stehen in der .env daneben (Vorlage: .env.example).
-# Bauen, starten und später erneuern:   docker compose up -d --build
-# Zum Ausprobieren ohne Einrichtung:    docker-compose.local.yml
+# Die Serverfassung für den Betrieb. Einstellungen stehen in der .env daneben.
+# Anleitung: https://github.com/uuuxy/Klassenplaner-Pro/blob/main/server/README.md
+#   Starten:       docker compose up -d
+#   Neue Fassung:  docker compose pull && docker compose up -d
 name: klassenplaner
 services:
   klassenplaner:
-    build: .
+    image: ghcr.io/uuuxy/klassenplaner-pro:latest
     restart: unless-stopped
     env_file: .env
     # Gilt vor der .env: PORT dort meint den Anschluss auf dem Server, nicht den im Container.
