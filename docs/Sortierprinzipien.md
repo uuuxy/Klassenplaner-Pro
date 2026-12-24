@@ -45,6 +45,7 @@ Bedingungen für eine gemeinsame Zuweisung:
 3. **Trennungen (K.O.-Kriterium):** Es darf sich weder ein Trennungskonflikt innerhalb der Gruppe befinden, noch mit einem bereits fixierten Schüler in der Zielklasse.
 4. **Musikprofil (Jahrgang 5):** Alle Kinder der Kette müssen in dieselbe Klasse gehören. Eine Bläserklasse ist ein ganzer Klassenverband, da kann der Freund ohne Instrument nicht mit hinein.
 5. **Kapazität & BKU:** Die Zielklasse muss Platz für die ganze Gruppe haben und darf das strenge BKU-Limit (höchstens 15 je R-Klasse) nicht überschreiten.
+6. **IB-Kinder der Förderstufe (Jahrgang 5):** Eine Kette mit einem IB-Kind kommt nur in die 05F1. Passen die Freunde dort nicht mehr hinein, löst sie sich auf.
 
 Passt eine Gruppe nirgends als Ganzes hinein, werden ihre Kinder in Phase 2 einzeln verteilt. Die Wünsche zählen dort weiter.
 
@@ -57,11 +58,13 @@ Für jede in Frage kommende Klasse wird ein Punktewert berechnet. Die Klasse mit
 
 | Punkte | Regel |
 | --- | --- |
-| 10 Milliarden | **Kapazität:** Die Klasse hätte mehr Kinder als Plätze. Jeder weitere Platz zu viel kostet noch einmal so viel; es lohnt sich also nie, eine Klasse zu überfüllen, um eine andere Regel einzuhalten. Ein IB/FSP-Kind belegt zwei Plätze. |
+| 1 Billion | **Trennung eines IB-Kindes (nur Förderstufe, Jahrgang 5):** Ein IB-Kind säße neben einem Kind, von dem es getrennt sein soll. Nur das hält ein IB-Kind von der 05F1 fern. |
+| 100 Milliarden | **Alle IB-Kinder in die 05F1 (nur Förderstufe, Jahrgang 5):** je IB-Kind, das woanders säße. Diese Festlegung der Schule geht auch vor die Plätze: Reichen sie nicht, wird die 05F1 größer als eingestellt, und das Programm weist darauf hin. |
+| 10 Milliarden | **Kapazität:** Die Klasse hätte mehr Kinder als Plätze. Jeder weitere Platz zu viel kostet noch einmal so viel; es lohnt sich also nie, eine Klasse zu überfüllen, um eine andere Regel einzuhalten. Ein IB/FSP-Kind belegt zwei Plätze. In der 05F1 zählt nur, was zu den IB-Kindern noch hinzukommt. |
 | 900 / 600 Millionen | **Musikprofil (nur Gymnasium, Jahrgang 5):** Ein Bläserkind säße in der Singklasse (05G2) bzw. in einer gemischten Klasse; für Singkinder gilt dasselbe mit der Bläserklasse (05G1). Ist die Musikklasse voll, weichen überzählige Kinder in eine gemischte aus. |
 | 500 Millionen | **Reservierung (nur Gymnasium, Jahrgang 5):** Ein Kind ohne Musikprofil säße in 05G1 oder 05G2. Bei wenigen Musikkindern bleiben diese Klassen deshalb kleiner. |
 | 100 Millionen | **Trennung:** Zwei Kinder, die getrennt werden sollen, säßen zusammen. Es zählt jede eingetragene Trennung. Sitzt in jeder Klasse jemand, der im Weg steht, kommt das Kind deshalb dorthin, wo es die wenigsten sind. |
-| 10 Millionen | **IB-Kinder bündeln** (Schalter „IB-Kinder auf mehrere Klassen verteilen“ aus): Das Kind säße außerhalb der Sammelklasse. Ist sie voll oder steht dort eine Trennung entgegen, geht es in die nächste. In der Förderstufe ist 05F1 die Sammelklasse, sonst die erste Klasse mit einem IB-Kind. |
+| 10 Millionen | **IB-Kinder bündeln** (Schalter „IB-Kinder auf mehrere Klassen verteilen“ aus): Das Kind säße außerhalb der Sammelklasse. Ist sie voll oder steht dort eine Trennung entgegen, geht es in die nächste. Sammelklasse ist die erste Klasse mit einem IB-Kind. In der Förderstufe gilt stattdessen die Regel ganz oben. |
 | 10 Millionen | **Strenges BKU-Limit (nur Realschule):** je BKU-Kind über 15. Ohne den Schalter „Höchstens 15 BKU-Kinder“ sind es 1.000. |
 
 Eine Trennung geht damit vor Bündelung: Bündeln ist eine Frage der Organisation, eine Trennung eine pädagogische Entscheidung. Zusammen bleiben zwei getrennte Kinder nur, wenn die Verteilung nicht anders kann, meist weil beide dasselbe Musikprofil haben oder von Hand in derselben Klasse fixiert sind. Das Programm meldet das mit dem Grund.
@@ -94,13 +97,13 @@ Das geschieht in zwei Stufen:
 1. **Die harten Regeln:** Zuerst ziehen nur die IB/FSP-Kinder um und alle, die in einer fremden Musikklasse sitzen, danach einmal alle Kinder. Weil ein IB/FSP-Kind zwei Plätze belegt, tauscht es auch gegen zwei andere Kinder. Hier entscheidet sich, wie viele Klassen eine Förderung brauchen.
 2. **Wünsche und Mischung:** Danach sind alle Kinder an der Reihe.
 
-**Bündeln kostet Wünsche.** Jedes IB-Kind belegt zwei Plätze, die gemeinsame Klasse ist also schnell voll, und für Freunde ohne Förderschwerpunkt bleibt dort kaum Platz. In der Förderstufe mit ihren kleinen Klassen sitzen dadurch mehr Kinder ohne Wunschkind da. Wem die Freundschaften wichtiger sind, der schaltet „IB-Kinder auf mehrere Klassen verteilen“ ein.
+**Bündeln kostet Wünsche.** Jedes IB-Kind belegt zwei Plätze, die gemeinsame Klasse ist also schnell voll, und für Freunde ohne Förderschwerpunkt bleibt dort kaum Platz. Das ist der Preis dafür, dass die Förderung an einem Ort stattfindet.
 
 Das Ergebnis ist nie schlechter als die Vorlage. Fixierte Kinder bleiben sitzen, und wer nur einen Zweig neu würfelt, verändert den anderen nicht.
 
 In der **Gesamtbewertung** kommen Punkte hinzu, die erst im Überblick entstehen:
 - **Kein Kind ohne Wunschkind:** Ein Kind, das mit keinem seiner erreichbaren Wunschkinder zusammensitzt, kostet so viel, wie Erst- und Zweitwunsch zusammen bringen. Ohne diesen Aufschlag stünde ein Kind mit zwei erfüllten Wünschen neben einem ganz ohne besser da als zwei Kinder mit je einem.
-- **IB-Kinder bündeln:** 10 Millionen je weiterer Klasse, in der IB-Kinder sitzen, dazu 1.000 je Kind außerhalb der größten Gruppe. Entscheidend ist also, wie viele Klassen eine Förderung brauchen. In der Förderstufe ist die 05F1 immer eine davon, und die 1.000 zählen für jedes Kind außerhalb von ihr.
+- **IB-Kinder bündeln:** 10 Millionen je weiterer Klasse, in der IB-Kinder sitzen, dazu 1.000 je Kind außerhalb der größten Gruppe. Entscheidend ist also, wie viele Klassen eine Förderung brauchen. In der Förderstufe ist die 05F1 immer eine davon, und statt der 1.000 zählen 100 Milliarden je Kind außerhalb von ihr.
 - **Gleich große Klassen:** 100 Punkte mal Summe der quadrierten Abweichungen vom Durchschnitt.
 
 ## Manuelle Verschiebung

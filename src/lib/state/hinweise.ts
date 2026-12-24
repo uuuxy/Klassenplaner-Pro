@@ -56,6 +56,13 @@ export function sammleHinweise(): Hinweis[] {
             `${b.klassenAnzahl === 1 ? 'Die Klasse hat' : `Die ${b.klassenAnzahl} Klassen haben zusammen`} ${mehrzahl(b.summeKapazitaet, 'Platz', 'Plätze')}, gebraucht werden ${b.effektiveLast}. ` +
             `Abhilfe: ${b.noetigProKlasse} Plätze je Klasse oder eine ${b.klassenAnzahl + 1}. Klasse.`, [], 1);
     }
+    melde(false, 'IB-Klasse größer als eingestellt', 'Alle IB-Kinder kommen in diese Klasse, auch wenn die Plätze nicht reichen. Jedes belegt zwei.',
+        w.grosseSammelklasse.map(x => ({ titel: klasse(x.name), text: `${x.effSize} von ${x.max} Plätzen belegt, ${mehrzahl(x.size, 'Kind', 'Kinder')}` })));
+    melde(false, 'IB-Kinder nicht in der IB-Klasse', 'Sie gehören alle in dieselbe Klasse. Woanders sitzt eines nur, wenn es dort fixiert ist oder von einem anderen Kind getrennt sein soll.',
+        w.ibAusserhalb.map(({ schueler, sitztIn, gehoertIn, getrenntVon }) => ({
+            kind: schueler, titel: schueler.fullname,
+            text: `Gehört in ${klasse(gehoertIn)}, sitzt in ${klasse(sitztIn)}${schueler.isLocked ? ' (fixiert)' : ''}${getrenntVon ? `. Soll von ${getrenntVon} getrennt sein` : ''}`
+        })));
     melde(false, 'Zweig steht nicht fest', 'Verteilt werden diese Kinder erst, wenn ihr Schulzweig eingetragen ist.',
         w.schwebendStudents.map(s => ({ kind: s, titel: mitKlasse(s) })));
     // Ein Name, der auf mehrere Kinder passt, gehört zu keinem und stünde sonst in beiden Listen.

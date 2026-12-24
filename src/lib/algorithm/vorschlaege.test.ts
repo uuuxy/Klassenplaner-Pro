@@ -96,4 +96,16 @@ describe('Vorschläge für ein Kind', () => {
         });
         expect(schlageVor(1, klassen, rahmen)[0]).toMatchObject({ klasse: '07R2', wuensche: 1 });
     });
+
+    it('hat in der 05F1 für ein IB-Kind immer Platz, für andere nicht', () => {
+        const kinder = [1, 2, 3, 4].map(id => mk(id, '05F1', { schulform: 'H', hasFSP: id < 3, isLocked: true }));
+        kinder.push(mk(5, '05F2', { schulform: 'H', hasFSP: true }), mk(6, '05F2', { schulform: 'H' }));
+        const klassen = ['05F1', '05F2'].map((name): Klasse =>
+            ({ name, typ: 'H', max: 5, targetSpan: 0, mitglieder: kinder.filter(s => s.zugewiesenZu === name) }));
+        const rahmen = erstelleRahmen(kinder, {
+            settingsR: EINSTELLUNGEN, settingsH: EINSTELLUNGEN, fspSplitModeR: false, fspSplitModeH: false, profile: 'j5'
+        });
+        expect(schlageVor(5, klassen, rahmen)[0]).toMatchObject({ klasse: '05F1', partner: null, ueberfuellt: false });
+        expect(schlageVor(6, klassen, rahmen)[0]).toMatchObject({ klasse: '05F1', ueberfuellt: true });
+    });
 });

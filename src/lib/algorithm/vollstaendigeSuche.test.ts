@@ -8,13 +8,15 @@ import { shuffleAndDistribute } from './distributor';
  * Damit steht fest, wie gut es gehen KANN, und die Verteilung muss genau das treffen: erst so wenige
  * Plätze zu viel wie möglich, dann die Musikklassen, dann die Trennungen, dann IB-Bündelung und
  * BKU-Limit. Jede Stufe geht vor allem, was darunter steht, gleich wie schwer die Wünsche wiegen.
+ * In der Förderstufe geht noch vor den Plätzen, dass alle IB-Kinder in der 05F1 sitzen, und davor
+ * nur, dass keines von ihnen neben jemandem sitzt, von dem es getrennt sein soll.
  *
  * Gezählt wird hier noch einmal von Hand, ohne die Bewertung des Programms: Ein falsches Gewicht
  * fiele sonst nicht auf. Genau so blieb lange unbemerkt, dass bei "absolut" vier Kinder mit
  * demselben einzigen Freund stärker waren als eine Trennung.
  *
  * Nach einer Änderung an Bewertung oder Suche lohnt der große Lauf über die ersten 500 Fälle:
- * `BIS=500 npx vitest run vollstaendigeSuche`
+ * `BIS=500 npx vitest run vollstaendigeSuche`, mit `AB=251` davor nur die zweite Hälfte.
  */
 
 /** Zwei statt fünfzehn, sonst käme das BKU-Limit bei so wenigen Kindern nie zum Tragen. */
@@ -103,7 +105,9 @@ function erfinde(nr: number, magnet: boolean): Fall {
     return { kinder, klassen, plaetze, typ, profile, aufteilen: chance(0.3), strengesBkuLimit: chance(0.7) };
 }
 
-type Verstoesse = [plaetze: number, musik: number, trennungen: number, buendelungUndBku: number];
+type Verstoesse = [
+    trennungVonIb: number, ibNichtIn05F1: number, plaetze: number, musik: number, trennungen: number, buendelungUndBku: number
+];
 
 const musik = (f: Fall, s: Student) => f.profile === 'j5' && f.typ === 'R'
     ? (s.customTags?.['Bläserklasse'] ? 'bläst' : s.customTags?.['Singklasse'] ? 'singt' : 'nichts') : 'nichts';
@@ -121,19 +125,24 @@ const eintraege = (a: Student, b: Student) =>
     [a.dn1, a.dn2].filter(n => n === b.fullname).length + [b.dn1, b.dn2].filter(n => n === a.fullname).length;
 
 function zaehle(f: Fall, belegung: Student[][]): Verstoesse {
-    const v: Verstoesse = [0, 0, 0, 0];
+    const v: Verstoesse = [0, 0, 0, 0, 0, 0];
+    const foerderstufe = f.profile === 'j5' && f.typ === 'H' && !f.aufteilen;
     const gebuendelt = (s: Student) => s.hasFSP && musik(f, s) === 'nichts';
     let ibKlassen = 0;
     belegung.forEach((kinder, i) => {
         const klasse = f.klassen[i];
-        v[0] += Math.max(0, kinder.reduce((summe, s) => summe + (s.hasFSP ? 2 : 1), 0) - f.plaetze[klasse]);
-        for (const s of kinder) v[1] += musikstrafe(f, s, klasse);
-        kinder.forEach((a, n) => kinder.slice(n + 1).forEach(b => { v[2] += eintraege(a, b); }));
-        if (f.typ === 'R' && f.strengesBkuLimit) v[3] += Math.max(0, kinder.filter(s => s.bku).length - BKU_LIMIT);
+        const ibKinder = kinder.filter(s => s.hasFSP).length;
+        // In der 05F1 zählt nur, was zu den IB-Kindern noch hinzukommt.
+        const erlaubt = foerderstufe && klasse === '05F1' ? Math.max(f.plaetze[klasse], 2 * ibKinder) : f.plaetze[klasse];
+        if (foerderstufe && klasse !== '05F1') v[1] += ibKinder;
+        v[2] += Math.max(0, kinder.length + ibKinder - erlaubt);
+        for (const s of kinder) v[3] += musikstrafe(f, s, klasse);
+        kinder.forEach((a, n) => kinder.slice(n + 1).forEach(b => { v[foerderstufe && (a.hasFSP || b.hasFSP) ? 0 : 4] += eintraege(a, b); }));
+        if (f.typ === 'R' && f.strengesBkuLimit) v[5] += Math.max(0, kinder.filter(s => s.bku).length - BKU_LIMIT);
         // Die 05F1 ist die Sammelklasse und zählt mit, auch wenn dort kein IB-Kind sitzt.
         if (kinder.some(gebuendelt) || klasse === '05F1') ibKlassen++;
     });
-    if (!f.aufteilen && f.kinder.some(gebuendelt)) v[3] += ibKlassen - 1;
+    if (!f.aufteilen && f.kinder.some(gebuendelt)) v[5] += ibKlassen - 1;
     return v;
 }
 
@@ -147,11 +156,11 @@ function bestmoeglich(f: Fall): Verstoesse {
     const belegung: Student[][] = f.klassen.map(() => []);
     // Fixierte zuerst: Je früher feststeht, dass ein Weg nichts taugt, desto weniger bleibt zu prüfen.
     const reihenfolge = [...f.kinder].sort((a, b) => Number(b.isLocked) - Number(a.isLocked));
-    let beste: Verstoesse = [Infinity, 0, 0, 0];
+    let beste: Verstoesse = [Infinity, 0, 0, 0, 0, 0];
     const setze = (n: number) => {
-        // Die ersten drei Stufen werden mit jedem weiteren Kind nur schlechter.
-        const [plaetze, musikklassen, trennungen] = zaehle(f, belegung);
-        if (besser([beste[0], beste[1], beste[2], 0], [plaetze, musikklassen, trennungen, 0])) return;
+        // Alle Stufen bis auf die letzte werden mit jedem weiteren Kind nur schlechter.
+        const ohneLetzte = (v: Verstoesse) => [...v.slice(0, -1), 0] as Verstoesse;
+        if (besser(ohneLetzte(beste), ohneLetzte(zaehle(f, belegung)))) return;
         if (n === reihenfolge.length) {
             const stand = zaehle(f, belegung);
             if (besser(stand, beste)) beste = stand;
@@ -169,13 +178,16 @@ function bestmoeglich(f: Fall): Verstoesse {
     return beste;
 }
 
-const alleBis = Array.from({ length: Number(process.env.BIS ?? 0) }, (_, i) => i + 1);
+const alleBis = Array.from({ length: Number(process.env.BIS ?? 0) }, (_, i) => i + 1).slice(Number(process.env.AB ?? 1) - 1);
 
 describe('Verteilung gegen jede mögliche Einteilung', () => {
-    // An diesen Fällen ist Fassung 1.2.0 gescheitert, sieben bis neun Kinder genügten.
+    // An den ersten beiden Reihen ist Fassung 1.2.0 gescheitert, an den anderen 1.2.1: Dort gingen in
+    // der Förderstufe die Plätze vor. Sieben bis neun Kinder genügten.
     it.each([
         ['beliebige Jahrgänge', false, [4, 17, 23, 35, 74, 100, 105, 118, 123, 147, 163, 234, 243, 315, 501, 551, 559, 566, 597, 730]],
-        ['alle warten auf ein Kind, das dort nicht hin soll', true, [16, 211, 234, 328, 502, 591, 596, 597, 736, 762]]
+        ['alle warten auf ein Kind, das dort nicht hin soll', true, [16, 211, 234, 328, 502, 591, 596, 597, 736, 762]],
+        ['Förderstufe: alle IB-Kinder in die 05F1', false, [1, 40, 50, 80, 136, 171, 244, 257, 313, 379, 470, 623]],
+        ['Förderstufe: eine Trennung steht dagegen', true, [8, 95, 239, 249, 297, 432, 737]]
     ])('%s', (_, magnet, schwierige) => {
         const daneben: string[] = [];
         for (const nr of alleBis.length > 0 ? alleBis : schwierige) {

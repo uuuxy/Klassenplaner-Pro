@@ -29,9 +29,37 @@ export function getEffectiveSize(klasse: Klasse): number {
  *
  * Karte und Hinweisliste schlugen früher erst ab zwei Plätzen an, der Kopfbereich schon
  * ab einem: Oben stand "1 Klasse überfüllt", und nirgends war zu sehen, welche.
+ *
+ * In der Sammelklasse zählt nicht, was die IB-Kinder allein belegen: Sie gehören alle dorthin,
+ * auch wenn es mehr sind, als Plätze eingestellt sind (siehe istSammelklasse).
  */
-export function istUeberfuellt(klasse: Klasse): boolean {
-    return getEffectiveSize(klasse) > klasse.max;
+export function istUeberfuellt(klasse: Klasse, sammelklasse: boolean): boolean {
+    return getEffectiveSize(klasse) > (sammelklasse ? Math.max(klasse.max, ibPlaetze(klasse)) : klasse.max);
+}
+
+/** Plätze, die in dieser Klasse Kinder mit Förderschwerpunkt belegen. */
+export function ibPlaetze(klasse: Klasse): number {
+    return klasse.mitglieder.reduce((summe, m) => summe + (m.hasFSP ? platzbedarf(m) : 0), 0);
+}
+
+/**
+ * Gehören in diesem Zweig alle IB-Kinder in dieselbe, vorher feststehende Klasse?
+ *
+ * So hat es die Schule für die Förderstufe des Jahrgangs 5 festgelegt: Alle kommen in die 05F1,
+ * auch über die eingestellten Plätze hinaus. Nur eine Trennung geht vor. Anderswo wird bloß
+ * gebündelt, soweit die Plätze reichen.
+ *
+ * Beim Aufteilen gilt das nicht. Dieselbe Regel hielt dort alle anderen Kinder aus der 05F1
+ * fern, und übrig blieb eine Klasse aus fünf IB-Kindern neben dreien mit siebzehn.
+ */
+export function hatSammelklasse(typ: string, profileId: string | undefined, fspSplitModeH: boolean): boolean {
+    return profileId === 'j5' && typ === 'H' && !fspSplitModeH;
+}
+
+export function istSammelklasse(
+    klasse: Pick<Klasse, 'name' | 'typ'>, profileId: string | undefined, fspSplitModeH: boolean
+): boolean {
+    return hatSammelklasse(klasse.typ, profileId, fspSplitModeH) && klasse.name.match(/\d+$/)?.[0] === '1';
 }
 
 export type Musikprofil = 'Bläserklasse' | 'Singklasse';

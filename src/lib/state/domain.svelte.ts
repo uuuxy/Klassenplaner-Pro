@@ -6,7 +6,7 @@ import { cleanName, tryFixUTF8Garbage, generateStudentKey, zaehleAuf } from '../
 import { secureRandom } from '../utils/mathUtils';
 import { assignUnassignedWithScoring, shuffleAndDistribute } from '../algorithm/distributor';
 import { addToMap } from '../algorithm/namensIndex';
-import { getEffectiveSize, istUeberfuellt } from '../algorithm/klassen';
+import { getEffectiveSize, istSammelklasse, istUeberfuellt } from '../algorithm/klassen';
 import { beurteileWunsch, bliebOhneWunsch, type Wunschstand } from '../algorithm/wunschstand';
 import { erstelleRahmen } from '../algorithm/bewertung';
 import { schlageVor, type Vorschlag } from '../algorithm/vorschlaege';
@@ -744,17 +744,21 @@ export class DomainState {
             quote: erfuellbar > 0 ? Math.round((erfuellt / erfuellbar) * 100) : 0,
             erfuellt, erfuellbar, unerfuellbar, ohneWunsch,
             konflikte: this.trennungsKonflikte.filter(({ s1 }) => s1.schulform === typ).length,
-            ueberfuellt: this.klassen.filter(k => k.typ === typ && istUeberfuellt(k)).length
+            ueberfuellt: this.klassen.filter(k => k.typ === typ && this.istUeberfuellt(k)).length
         };
     }
 
     /** Kennzahlen des Zweigs, der gerade zu sehen ist. */
     kennzahlen = $derived.by(() => this.kennzahlenFuer(uiState.activeTab));
 
+    /** Die 05F1, solange die IB-Kinder der Förderstufe alle dorthin gehören. */
+    istSammelklasse = (k: Klasse) => istSammelklasse(k, this.selectedProfile?.id, this.fspSplitModeH);
+    istUeberfuellt = (k: Klasse) => istUeberfuellt(k, this.istSammelklasse(k));
+
     // Klassen, deren effektive Belegung (FSP zählt doppelt) die Kapazität übersteigt.
     overfilledClasses = $derived.by(() =>
         this.klassen
-            .filter(istUeberfuellt)
+            .filter(k => this.istUeberfuellt(k))
             .map(k => ({ name: k.name, size: getEffectiveSize(k), max: k.max }))
     );
 
@@ -1043,29 +1047,6 @@ export class DomainState {
 
         setTimeout(() => {
             try {
-                if (!this.fspSplitModeR && this.klassen.some(k => k.typ === 'R')) {
-                    const rKlassen = this.klassen.filter(k => k.typ === 'R');
-                    const hasR_Fsp = rKlassen.some(k => k.mitglieder.some(m => m.hasFSP));
-                    if (hasR_Fsp) {
-                        const designatedRClass = rKlassen.find(k => k.mitglieder.some(m => m.hasFSP))?.name;
-                        const validClassesForR = rKlassen;
-                        if (validClassesForR.length > 0 && designatedRClass && !validClassesForR.some(k => k.name === designatedRClass)) {
-                            this.fspSplitModeR = true;
-                        }
-                    }
-                }
-                if (!this.fspSplitModeH && this.klassen.some(k => k.typ === 'H')) {
-                    const hKlassen = this.klassen.filter(k => k.typ === 'H');
-                    const hasH_Fsp = hKlassen.some(k => k.mitglieder.some(m => m.hasFSP));
-                    if (hasH_Fsp) {
-                        const designatedHClass = hKlassen.find(k => k.mitglieder.some(m => m.hasFSP))?.name;
-                        const validClassesForH = hKlassen;
-                        if (validClassesForH.length > 0 && designatedHClass && !validClassesForH.some(k => k.name === designatedHClass)) {
-                            this.fspSplitModeH = true;
-                        }
-                    }
-                }
-
                 this.anschluss?.benenne('wuerfeln', scope);
                 const zweige = (['R', 'H'] as const).filter(typ => scope === 'ALL' || scope === typ);
                 zweige.forEach(typ => this.merkeAktivenWurf(typ));

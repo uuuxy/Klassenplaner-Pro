@@ -97,7 +97,7 @@
                         {@const plaetze = getEffectiveSize(k)}
                         <tr class="border-b border-md-outline-variant last:border-0 {hatTreffer(k) ? 'bg-md-secondary-container text-md-on-secondary-container' : ''}">
                             <th scope="row" class="py-2 text-left whitespace-nowrap {klein ? '' : 'px-2'}">{domainState.anzeigeName(k.name)}</th>
-                            <td class="py-2 px-1.5 whitespace-nowrap {plaetze > k.max ? 'text-md-error font-medium' : ''}">{klein ? `${plaetze}/${k.max}` : `${plaetze} von ${k.max}`}</td>
+                            <td class="py-2 px-1.5 whitespace-nowrap {domainState.istUeberfuellt(k) ? 'text-md-error font-medium' : ''}">{klein ? `${plaetze}/${k.max}` : `${plaetze} von ${k.max}`}</td>
                             {#each spalten as sp (sp.titel)}<td class="py-2 px-1.5">{sp.wert(k)}</td>{/each}
                         </tr>
                     {/each}

@@ -158,7 +158,9 @@ sind voneinander abhängig und nicht frei wählbar:
 
 | Größenordnung | wofür |
 | --- | --- |
-| ≥ 10 Milliarden | Kapazitätsüberlauf, je Platz – die härteste Schranke |
+| 1 Billion | Förderstufe J5: verletzte Trennung, an der ein IB-Kind beteiligt ist |
+| 100 Milliarden | Förderstufe J5: IB-Kind außerhalb der 05F1 |
+| ≥ 10 Milliarden | Kapazitätsüberlauf, je Platz – sonst die härteste Schranke |
 | 900 / 600 Millionen | falsche bzw. gemischte Profilklasse (J5) |
 | 500 Millionen | Reservierung der Musikklassen für ihr Profil |
 | 100 Millionen | Trennung verletzt – faktisch ein Ausschluss |
@@ -170,6 +172,12 @@ Wer einen Wert ändert, muss die Ordnung im Blick behalten: Läge die Bündelung
 der Kapazitätsstrafe, liefen Sammelklassen über. Genau das ist schon passiert. Später
 lag sie über der Trennung, und zwei IB-Kinder, die getrennt werden sollten, saßen
 immer zusammen.
+
+**In der Förderstufe des Jahrgangs 5 kommen alle IB-Kinder in die 05F1**, auch über ihre Plätze
+hinaus. So hat es die Schule festgelegt; nur eine Trennung geht vor, und dann weicht bloß das eine
+Kind. Dort steht die Bündelung also mit Absicht über der Kapazität. Überlaufen kann die Klasse
+trotzdem nicht: Frei sind nur die Plätze der IB-Kinder, jedes andere Kind kostet dort wie überall.
+Die Regel hat eine Quelle, `istSammelklasse` in `klassen.ts`.
 
 Der Abstand zwischen zwei Stufen richtet sich nach der ganzen Klasse, nicht nach einem
 Kind: Auf ein einziges können dreißig warten. Als eine Trennung noch 200.000 wog,

@@ -44,8 +44,8 @@ describe('sammleHinweise', () => {
         durcheinander();
         const { spanischSpanne, ...listen } = sammleWarnungen();
         const gefunden = Object.entries(listen).filter(([, liste]) => liste.length > 0).map(([art]) => art);
-        // Musikprofile gibt es nur in Jahrgang 5. Alles andere kommt hier vor.
-        expect(Object.keys(listen).filter(art => !gefunden.includes(art))).toEqual(['profilWarnungen']);
+        // Musikprofile und die feste IB-Klasse gibt es nur in Jahrgang 5. Alles andere kommt hier vor.
+        expect(Object.keys(listen).filter(art => !gefunden.includes(art))).toEqual(['grosseSammelklasse', 'ibAusserhalb', 'profilWarnungen']);
         expect(spanischSpanne).toBe(16);
 
         const hinweise = sammleHinweise();
@@ -74,6 +74,27 @@ describe('sammleHinweise', () => {
         expect(texte()).toContain('Die Klasse hat 1 Platz, gebraucht werden 2. Abhilfe: 2 Plätze je Klasse oder eine 2. Klasse.');
         setze([zweiPlaetze, mk(2, 'Berg Bea', '07R2')], [['07R1', 1], ['07R2', 1]]);
         expect(texte()).toContain('Die 2 Klassen haben zusammen 2 Plätze, gebraucht werden 3.');
+    });
+
+    it('meldet in der Förderstufe, wenn die IB-Klasse größer wird oder eines ihrer Kinder woanders sitzt', () => {
+        const ib = (id: number, name: string, klasse: string, opts: Partial<Student> = {}) => mk(id, name, klasse, { schulform: 'H', hasFSP: true, ...opts });
+        const zeige = (alle: Student[]) => {
+            setze(alle, [['05F1', 3], ['05F2', 3]]);
+            domainState.selectProfile('j5');
+            domainState.klassen = domainState.klassen.map(k => ({ ...k, typ: 'H', max: 3 }));
+            return sammleHinweise().map(h => [h.schwer, h.titel, ...h.eintraege.map(e => e.text)]);
+        };
+        // Vier von drei Plätzen, aber nur durch die IB-Kinder: Das ist so gewollt und kein Fehler.
+        expect(zeige([ib(1, 'Abel Anna', '05F1'), ib(2, 'Berg Bea', '05F1'), mk(3, 'Coban Cem', '05F2', { schulform: 'H' })]))
+            .toEqual([[false, 'IB-Klasse größer als eingestellt', '4 von 3 Plätzen belegt, 2 Kinder']]);
+        // Kommt jemand hinzu, der nicht dorthin gehört, ist sie überfüllt.
+        expect(zeige([ib(1, 'Abel Anna', '05F1'), ib(2, 'Berg Bea', '05F1'), mk(3, 'Coban Cem', '05F1', { schulform: 'H' }), mk(4, 'Dorn Dana', '05F2', { schulform: 'H' })])[0])
+            .toEqual([true, 'Überfüllte Klassen', '5 von 3 Plätzen belegt, 3 Kinder']);
+        expect(zeige([ib(1, 'Abel Anna', '05F1'), ib(2, 'Berg Bea', '05F2', { dn1: 'Abel Anna' })]))
+            .toEqual([[false, 'IB-Kinder nicht in der IB-Klasse', 'Gehört in 05F1, sitzt in 05F2. Soll von Abel Anna getrennt sein']]);
+        domainState.fspSplitModeH = true;
+        expect(sammleHinweise()).toEqual([]);
+        domainState.fspSplitModeH = false;
     });
 
     it('nimmt den Hinweis zurück, sobald der Zweig eingetragen ist', () => {

@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { Klasse } from '../types';
     import { domainState } from '../state/index';
-    import { getEffectiveSize, istUeberfuellt, profilKlassenRolle } from '../algorithm/klassen';
+    import { getEffectiveSize, profilKlassenRolle } from '../algorithm/klassen';
     import { MAX_BKU_PER_CLASS, type Student } from '../types';
     import { mehrzahl } from '../utils/stringUtils';
     import ProfilIcon from './ProfilIcon.svelte';
@@ -41,7 +41,7 @@
 
     let anzahl = $derived(klasse.mitglieder.length);
     let plaetze = $derived(getEffectiveSize(klasse));
-    let ueberfuellt = $derived(istUeberfuellt(klasse));
+    let ueberfuellt = $derived(domainState.istUeberfuellt(klasse));
     let alleFixiert = $derived(klasse.mitglieder.every(s => s.isLocked));
 
     // "Eff" stand einmal unerklärt auf der Karte. Wer nicht weiss, dass ein Kind mit

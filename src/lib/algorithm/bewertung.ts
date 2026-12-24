@@ -1,7 +1,7 @@
 import type { Student, Klasse, SchoolFormSettings } from '../types';
 import { MAX_BKU_PER_CLASS } from '../types';
 import { addToMap } from './namensIndex';
-import { musikprofil, platzbedarf, profilKlassenRolle, type Musikprofil } from './klassen';
+import { hatSammelklasse, istSammelklasse, musikprofil, platzbedarf, profilKlassenRolle, type Musikprofil } from './klassen';
 import { wunschErfuellbar } from './wunschstand';
 
 /**
@@ -15,6 +15,10 @@ import { wunschErfuellbar } from './wunschstand';
  *  - Die Trennung liegt über beidem: Bündeln ist ein organisatorischer Wunsch, eine Trennung
  *    eine pädagogische Entscheidung.
  *  - Darüber folgen die Musikklassen (siehe profilstrafe) und die Kapazität.
+ *  - Nur in der Förderstufe geht noch etwas vor: Alle IB-Kinder gehören in die 05F1, gleich wie
+ *    viele Plätze sie hat, und allein eine Trennung hält eines von ihnen draußen. Beides steht
+ *    deshalb über der Kapazität. Läge es darunter, teilte sich die Gruppe ab dem zwölften Kind,
+ *    und ein von Hand in die 05F1 gezogenes Kind verdrängte dort eines mit IB.
  *
  * Eine Trennung wog einmal 200.000, gerechnet war mit zwei Kindern, die nur einander haben.
  * Saßen aber vier Fixierte mit demselben einzigen Freund in einer Klasse, holten sie ihn sich,
@@ -26,6 +30,10 @@ import { wunschErfuellbar } from './wunschstand';
 export const UEBERFUELLT = 10_000_000_000;
 /** Je eingetragener Trennung, die verletzt ist. */
 const TRENNUNG = 100_000_000;
+/** Förderstufe: je IB-Kind ausserhalb der 05F1. Mehr, als seine zwei Plätze dort je kosten. */
+const IB_NICHT_IN_05F1 = 100_000_000_000;
+/** Förderstufe: je verletzter Trennung, an der ein IB-Kind beteiligt ist. */
+const TRENNUNG_VON_IB = 1_000_000_000_000;
 /** Beim Zuteilen je Kind ausserhalb der Sammelklasse, insgesamt je weiterer Klasse mit IB-Kindern. */
 const IB_BUENDELUNG = 10_000_000;
 /** Je IB-Kind am falschen Ort: beim Aufteilen in derselben Klasse, beim Bündeln ausserhalb. */
@@ -64,6 +72,11 @@ export function wunschpunkte(settings: SchoolFormSettings) {
 function ueberlauf(belegt: number, max: number): number {
     const zuViel = Math.max(0, belegt - max);
     return zuViel * UEBERFUELLT + zuViel * zuViel * (UEBERFUELLT / 100);
+}
+
+/** Was die Klasse an Plätzen zu viel kostet. In der Sammelklasse kostet nur, was zu den IB-Kindern hinzukommt. */
+function platzstrafe(belegt: number, durchIb: number, max: number, sammelklasse: boolean): number {
+    return ueberlauf(belegt, max) - (sammelklasse ? ueberlauf(durchIb, max) : 0);
 }
 
 /** Gehört das Kind in die IB-Sammelklasse? Ein Musikprofil bindet stärker. */
@@ -113,8 +126,12 @@ export function scoreKlasseForStudent(
     const sW2 = s.w2 ? s.w2.toLowerCase() : '';
     const sW3 = s.w3 ? s.w3.toLowerCase() : '';
 
-    let currentEffSize = 0;
-    let trennungen = 0;
+    const foerderstufe = hatSammelklasse(k.typ, profile, fspSplitModeH);
+    const sammelklasse = istSammelklasse(k, profile, fspSplitModeH);
+
+    let currentEffSize = 0, durchIb = 0;
+    let trennungen = 0, trennungenVonIb = 0;
+    let dn1Ib = false, dn2Ib = false;
     let hasDn1 = false, hasDn2 = false;
     let hasW1 = false, hasW2 = false, hasW3 = false;
     let bkuCount = 0, spanischCount = 0, mCount = 0, wCount = 0, fspCount = 0, gsCount = 0;
@@ -122,7 +139,7 @@ export function scoreKlasseForStudent(
     for (let i = 0; i < k.mitglieder.length; i++) {
         const m = k.mitglieder[i];
         currentEffSize += platzbedarf(m);
-        if (m.hasFSP) fspCount++;
+        if (m.hasFSP) { fspCount++; durchIb += platzbedarf(m); }
         if (m.bku) bkuCount++;
         if (m.spanisch) spanischCount++;
         if (m.geschlecht === 'M') mCount++;
@@ -134,23 +151,27 @@ export function scoreKlasseForStudent(
         if (sW2 && mLower === sW2) hasW2 = true;
         if (sW3 && mLower === sW3) hasW3 = true;
 
-        if (sDn1 && mLower === sDn1) hasDn1 = true;
-        if (sDn2 && mLower === sDn2) hasDn2 = true;
-        if (m.dn1 && m.dn1.toLowerCase() === sFullnameLower) trennungen++;
-        if (m.dn2 && m.dn2.toLowerCase() === sFullnameLower) trennungen++;
+        const mitIb = foerderstufe && (s.hasFSP || m.hasFSP);
+        if (sDn1 && mLower === sDn1) { hasDn1 = true; dn1Ib ||= mitIb; }
+        if (sDn2 && mLower === sDn2) { hasDn2 = true; dn2Ib ||= mitIb; }
+        for (const name of [m.dn1, m.dn2]) {
+            if (!name || name.toLowerCase() !== sFullnameLower) continue;
+            if (mitIb) trennungenVonIb++; else trennungen++;
+        }
     }
 
     let addedSize = platzbedarf(s);
 
     let sc = currentEffSize * 10;
 
-    sc += ueberlauf(currentEffSize + addedSize, k.max) - ueberlauf(currentEffSize, k.max);
+    sc += platzstrafe(currentEffSize + addedSize, durchIb + (s.hasFSP ? addedSize : 0), k.max, sammelklasse)
+        - platzstrafe(currentEffSize, durchIb, k.max, sammelklasse);
 
     // Je Trennung, nicht einmal je Klasse: Sitzt überall jemand, von dem das Kind getrennt sein
     // soll, dann wenigstens dort, wo es die wenigsten sind.
-    if (hasDn1) trennungen++;
-    if (hasDn2) trennungen++;
-    sc += trennungen * TRENNUNG;
+    if (hasDn1) { if (dn1Ib) trennungenVonIb++; else trennungen++; }
+    if (hasDn2) { if (dn2Ib) trennungenVonIb++; else trennungen++; }
+    sc += trennungen * TRENNUNG + trennungenVonIb * TRENNUNG_VON_IB;
 
     const boni = wunschpunkte(settings);
     if (hasW1) sc -= boni.w1;
@@ -184,6 +205,8 @@ export function scoreKlasseForStudent(
         if (isSplitActive) {
             // Wenn aufteilen aktiv, bestrafe die Konzentration von IB-Schülern in einer Klasse
             sc += currentFSP * IB_KIND;
+        } else if (foerderstufe) {
+            if (!sammelklasse) sc += IB_NICHT_IN_05F1;
         } else {
             // Wenn aufteilen inaktiv, in EINE Klasse bündeln – als weicher Überlauf: Ist die
             // Sammelklasse voll oder sitzt dort jemand, von dem das Kind getrennt sein soll,
@@ -201,7 +224,7 @@ export function scoreKlasseForStudent(
     if (profile === 'j5') {
         sc += profilstrafe(musikprofil(s, profile), profilKlassenRolle(k, profile));
 
-        if (!s.hasFSP && istSammelklasse(k, profile, fspSplitModeH)) sc += KEIN_IB_IN_SAMMELKLASSE;
+        if (!s.hasFSP && sammelklasse) sc += KEIN_IB_IN_SAMMELKLASSE;
 
         if (s.grundschule) {
             const key = s.schulform + '_' + s.grundschule;
@@ -213,20 +236,6 @@ export function scoreKlasseForStudent(
     }
 
     return sc;
-}
-
-/** 05F1 -> 1 */
-function klassenNummer(k: Klasse): number {
-    return parseInt(k.name.match(/\d+$/)?.[0] ?? '-1', 10);
-}
-
-/**
- * In der Förderstufe ist die 05F1 die Sammelklasse der IB-Kinder – aber nur, solange gebündelt
- * wird. Beim Aufteilen hielt dieselbe Regel alle anderen Kinder aus ihr fern, und übrig blieb
- * eine Klasse aus fünf IB-Kindern neben dreien mit siebzehn.
- */
-function istSammelklasse(k: Klasse, profile: string, fspSplitModeH: boolean): boolean {
-    return profile === 'j5' && k.typ === 'H' && !fspSplitModeH && klassenNummer(k) === 1;
 }
 
 /** Alles, was die Bewertung ausser der Besetzung selbst wissen muss. */
@@ -333,8 +342,8 @@ export function bewerteVerbund(werte: Verbundwerte[], rahmen: Bewertungsrahmen):
  * ausprobiert – rissen Freundesgruppen auseinander, wenn die IB-Kinder ohnehin nicht in
  * eine Klasse passen (J7: 6 statt 2 Kinder ohne jedes Wunschkind).
  *
- * Steht die Sammelklasse fest, zählt sie immer mit, und an ihr wird gemessen. Sonst säßen die
- * IB-Kinder ebenso gern zusammen in der 05F3.
+ * Steht die Sammelklasse fest, zählt sie immer mit, und an ihr wird gemessen, dann aber schwer:
+ * Muss eines wegen einer Trennung weichen, sollen die übrigen bleiben und nicht ihren Freunden folgen.
  */
 function bewerteBuendelung(werte: Verbundwerte[], typ: string): number {
     let klassen = 0, gesamt = 0, groesste = 0, inSammelklasse: number | null = null;
@@ -345,9 +354,9 @@ function bewerteBuendelung(werte: Verbundwerte[], typ: string): number {
         gesamt += w.ibKinder;
         groesste = Math.max(groesste, w.ibKinder);
     }
-    return klassen > 1 && gesamt > 0
-        ? IB_BUENDELUNG * (klassen - 1) + IB_KIND * (gesamt - (inSammelklasse ?? groesste))
-        : 0;
+    if (klassen <= 1 || gesamt === 0) return 0;
+    const ausserhalb = inSammelklasse === null ? IB_KIND * (gesamt - groesste) : IB_NICHT_IN_05F1 * (gesamt - inSammelklasse);
+    return IB_BUENDELUNG * (klassen - 1) + ausserhalb;
 }
 
 /** Was von einem Kind in die Bewertung eingeht und nicht davon abhängt, wo es sitzt. */
@@ -448,10 +457,10 @@ export function bewerteKlasse(k: Klasse, rahmen: Bewertungsrahmen, besetzung = s
 
     // PERF: ein Durchlauf für alle Zähler. Die Nachoptimierung ruft diese Funktion
     // eine Million Mal auf.
-    let belegt = 0, bku = 0, spanisch = 0, ueberhang = 0, foerderung = 0;
+    let belegt = 0, durchIb = 0, bku = 0, spanisch = 0, ueberhang = 0, foerderung = 0;
     for (const b of besetzung) {
         belegt += b.plaetze;
-        if (b.foerderung) foerderung++;
+        if (b.foerderung) { foerderung++; durchIb += b.plaetze; }
         if (b.bku) bku++;
         if (b.spanisch) spanisch++;
         ueberhang += b.geschlecht;
@@ -459,7 +468,8 @@ export function bewerteKlasse(k: Klasse, rahmen: Bewertungsrahmen, besetzung = s
         anwesend[b.grundschule]++;
     }
 
-    let score = ueberlauf(belegt, k.max);
+    const sammelklasse = istSammelklasse(k, profile, rahmen.fspSplitModeH);
+    let score = platzstrafe(belegt, durchIb, k.max, sammelklasse);
 
     if (k.typ === 'R' && bku > MAX_BKU_PER_CLASS) {
         // Je Kind über dem Limit, wie beim einzelnen Zuteilen. Eine Pauschale je Klasse
@@ -484,19 +494,22 @@ export function bewerteKlasse(k: Klasse, rahmen: Bewertungsrahmen, besetzung = s
         score += foerderung * (foerderung - 1) / 2 * IB_KIND;
     }
 
-    if (istSammelklasse(k, profile, rahmen.fspSplitModeH)) {
+    if (sammelklasse) {
         score += (besetzung.length - foerderung) * KEIN_IB_IN_SAMMELKLASSE;
     }
 
     const boni = wunschpunkte(settings);
     const rolle = profilKlassenRolle(k, profile);
+    const foerderstufe = hatSammelklasse(k.typ, profile, rahmen.fspSplitModeH);
+    const trennung = (b: Steckbrief, name: number) =>
+        foerderstufe && (b.foerderung || besetzung.some(m => m !== b && m.name === name && m.foerderung)) ? TRENNUNG_VON_IB : TRENNUNG;
 
     for (const b of besetzung) {
         /** Sitzt ein ANDERES Kind dieses Namens in der Klasse? */
         const istDabei = (name: number) => name !== 0 && anwesend[name] > (name === b.name ? 1 : 0);
 
-        if (istDabei(b.dn1)) score += TRENNUNG;
-        if (istDabei(b.dn2)) score += TRENNUNG;
+        if (istDabei(b.dn1)) score += trennung(b, b.dn1);
+        if (istDabei(b.dn2)) score += trennung(b, b.dn2);
 
         const w1 = istDabei(b.w1), w2 = istDabei(b.w2), w3 = istDabei(b.w3);
         if (w1) score -= boni.w1;

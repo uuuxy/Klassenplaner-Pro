@@ -1,6 +1,6 @@
 import type { Student, Klasse } from '../types';
 import { bewerteKlasse, bewerteVerbund, verbundwerte, type Bewertungsrahmen } from './bewertung';
-import { getEffectiveSize, musikprofil, platzbedarf, profilKlassenRolle } from './klassen';
+import { getEffectiveSize, istSammelklasse, musikprofil, platzbedarf, profilKlassenRolle } from './klassen';
 import { beurteileWunsch, bliebOhneWunsch, sindGetrennt } from './wunschstand';
 
 /** Was geschähe, wenn das gefragte Kind in diese Klasse wechselte? */
@@ -49,9 +49,12 @@ export function schlageVor(id: number, klassen: Klasse[], rahmen: Bewertungsrahm
         ...(quelle ? [{ ...quelle, mitglieder: [...quelle.mitglieder.filter(m => m !== kind), ...(partner ? [partner] : [])] }] : [])
     ];
 
+    /** Für ein IB-Kind ist in der Sammelklasse immer Platz. */
+    const immerPlatz = (k: Klasse, s: Student) => s.hasFSP && istSammelklasse(k, rahmen.profile, rahmen.fspSplitModeH);
+
     /** Kein Platz zu viel – oder wenigstens nicht mehr als vorher. */
-    const passt = (k: Klasse, raus: Student, rein: Student) =>
-        platzbedarf(rein) <= platzbedarf(raus) || getEffectiveSize(k) - platzbedarf(raus) + platzbedarf(rein) <= k.max;
+    const passt = (k: Klasse, raus: Student, rein: Student) => immerPlatz(k, rein)
+        || platzbedarf(rein) <= platzbedarf(raus) || getEffectiveSize(k) - platzbedarf(raus) + platzbedarf(rein) <= k.max;
 
     const zaehle = (kinder: Student[]) => {
         let erfuellt = 0, ohne = 0;
@@ -65,7 +68,7 @@ export function schlageVor(id: number, klassen: Klasse[], rahmen: Bewertungsrahm
     };
 
     const bewertet = klassen.filter(k => k !== quelle).map(ziel => {
-        const hatPlatz = getEffectiveSize(ziel) + platzbedarf(kind) <= ziel.max;
+        const hatPlatz = immerPlatz(ziel, kind) || getEffectiveSize(ziel) + platzbedarf(kind) <= ziel.max;
         const tauschbar = hatPlatz || !quelle ? [] : ziel.mitglieder.filter(p =>
             !p.isLocked && passt(ziel, p, kind) && passt(quelle, kind, p)
         );

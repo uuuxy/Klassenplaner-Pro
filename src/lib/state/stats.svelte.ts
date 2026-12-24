@@ -198,7 +198,8 @@ export interface Kapazitaetsbedarf {
 export function pruefeKapazitaet(
     klassen: Klasse[],
     schueler: Student[],
-    zweigNamen: { R: string; H: string }
+    zweigNamen: { R: string; H: string },
+    istSammelklasse: (k: Klasse) => boolean = () => false
 ): Kapazitaetsbedarf[] {
     const befunde: Kapazitaetsbedarf[] = [];
     for (const typ of ['R', 'H'] as const) {
@@ -211,7 +212,9 @@ export function pruefeKapazitaet(
         );
         if (effektiveLast === 0) continue;
 
-        const summeKapazitaet = desTyps.reduce((summe, k) => summe + k.max, 0);
+        // Die Sammelklasse nimmt alle IB-Kinder auf. Was sie dafür mehr braucht, fehlt den anderen nicht.
+        const ibLast = schueler.reduce((summe, s) => (s.schulform === typ && s.hasFSP ? summe + platzbedarf(s) : summe), 0);
+        const summeKapazitaet = desTyps.reduce((summe, k) => summe + (istSammelklasse(k) ? Math.max(k.max, ibLast) : k.max), 0);
         const fehlendePlaetze = effektiveLast - summeKapazitaet;
         if (fehlendePlaetze <= 0) continue;
 

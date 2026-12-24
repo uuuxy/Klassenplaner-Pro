@@ -97,7 +97,8 @@
             <div class="flex flex-col gap-3">
                 {@render schalter(isJ5 ? 'Gymnasium' : 'Realschule', ibHinweis,
                     domainState.fspSplitModeR, () => stelleUm(() => { domainState.fspSplitModeR = !domainState.fspSplitModeR; }, 'R'))}
-                {@render schalter(isJ5 ? 'Förderklasse' : 'Hauptschule', ibHinweis,
+                {@render schalter(isJ5 ? 'Förderklasse' : 'Hauptschule',
+                    isJ5 ? 'Aus: Alle IB-Kinder kommen in die 05F1, auch wenn die Plätze dort nicht reichen und Wünsche offen bleiben.' : ibHinweis,
                     domainState.fspSplitModeH, () => stelleUm(() => { domainState.fspSplitModeH = !domainState.fspSplitModeH; }, 'H'))}
             </div>
         </section>

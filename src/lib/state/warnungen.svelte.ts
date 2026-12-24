@@ -1,7 +1,8 @@
 import { MAX_BKU_PER_CLASS, type Student } from '../types';
 import { domainState } from './domain.svelte';
 import { findCandidates } from '../algorithm/nameResolver';
-import { getEffectiveSize, istUeberfuellt, musikprofil } from '../algorithm/klassen';
+import { getEffectiveSize, musikprofil } from '../algorithm/klassen';
+import { sindGetrennt } from '../algorithm/wunschstand';
 import { findEmptyClasses, findeProfilkinderAmFalschenPlatz, pruefeKapazitaet } from './stats.svelte';
 
 /**
@@ -47,6 +48,9 @@ export function sammleWarnungen() {
         // Name ja existiert. Ohne eigene Rubrik sähe die Lehrkraft ihn nie.
         const selbstwunschWarnings: { s: Student; field: string }[] = [];
         const overloadWarnings: { name: string; size: number; max: number; effSize: number }[] = [];
+        // So gewollt, aber die Schule muss wissen, dass die Klasse größer wird als eingestellt.
+        const grosseSammelklasse: typeof overloadWarnings = [];
+        const ibAusserhalb: { schueler: Student; sitztIn: string; gehoertIn: string; getrenntVon: string }[] = [];
         const emptyClassWarnings: { name: string; typ: string }[] = [];
         const seenContradictions = new Set<string>();
 
@@ -55,8 +59,18 @@ export function sammleWarnungen() {
 
         // 2. Klassen-Über- und Unterbelegung prüfen (unabhängig von Schülern)
         domainState.klassen.forEach(k => {
-            if (istUeberfuellt(k)) {
-                overloadWarnings.push({ name: k.name, size: k.mitglieder.length, max: k.max, effSize: getEffectiveSize(k) });
+            const belegung = { name: k.name, size: k.mitglieder.length, max: k.max, effSize: getEffectiveSize(k) };
+            if (domainState.istUeberfuellt(k)) overloadWarnings.push(belegung);
+            else if (belegung.effSize > k.max) grosseSammelklasse.push(belegung);
+
+            if (!domainState.istSammelklasse(k)) return;
+            for (const andere of domainState.klassen) {
+                if (andere.typ !== k.typ || andere === k) continue;
+                for (const s of andere.mitglieder) {
+                    if (!s.hasFSP) continue;
+                    const getrenntVon = k.mitglieder.find(m => sindGetrennt(m, s))?.fullname ?? '';
+                    ibAusserhalb.push({ schueler: s, sitztIn: andere.name, gehoertIn: k.name, getrenntVon });
+                }
             }
         });
         emptyClassWarnings.push(...findEmptyClasses(domainState.klassen));
@@ -166,12 +180,14 @@ export function sammleWarnungen() {
             contradictionWarnings,
             selbstwunschWarnings,
             overloadWarnings,
+            grosseSammelklasse,
+            ibAusserhalb,
             emptyClassWarnings,
             // Bekenntnisunterricht und Spanisch gibt es nur am oberen Zweig von Jahrgang 7.
             bkuUeberlast: kurse.filter(k => k.bku > MAX_BKU_PER_CLASS).map(k => ({ name: k.name, anzahl: k.bku })),
             spanischSpanne: kurse.length > 0 ? Math.max(...kurse.map(k => k.spanisch)) - Math.min(...kurse.map(k => k.spanisch)) : 0,
             profilWarnungen: findeProfilkinderAmFalschenPlatz(domainState.klassen, domainState.selectedProfile?.id),
-            kapazitaetsbedarf: pruefeKapazitaet(domainState.klassen, domainState.rawStudentsData, trackNames),
+            kapazitaetsbedarf: pruefeKapazitaet(domainState.klassen, domainState.rawStudentsData, trackNames, domainState.istSammelklasse),
             // Schüler ohne geklärten Zweig und solche, deren Geschlecht mangels
             // Spalte aus dem Vornamen geraten wurde. Beides fliesst in die
             // Verteilung ein und gehört deshalb sichtbar gemacht.

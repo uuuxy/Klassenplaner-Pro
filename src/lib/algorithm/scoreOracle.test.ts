@@ -109,6 +109,14 @@ function wunschBoni(settings: SchoolFormSettings): [number, number, number, numb
 /** Was eine Klasse mit so vielen belegten Plätzen kostet: 10 Milliarden je Platz zu viel, dazu ein Hundertstel im Quadrat. */
 const refUeberlauf = (belegt: number, max: number) => belegt > max ? (belegt - max) * 10e9 + (belegt - max) * (belegt - max) * 100e6 : 0;
 
+/** Förderstufe des Jahrgangs 5, solange nicht aufgeteilt wird: Alle IB-Kinder gehören in die 05F1. */
+const refFoerderstufe = (k: Klasse, profile: string, splitH: boolean) => profile === 'j5' && k.typ === 'H' && !splitH;
+const refSammelklasse = (k: Klasse, profile: string, splitH: boolean) => refFoerderstufe(k, profile, splitH) && /\D1$/.test(k.name);
+/** Dort kostet nur, was zu den IB-Kindern noch hinzukommt. */
+const refPlaetze = (mitglieder: Student[], k: Klasse, sammel: boolean) =>
+    refUeberlauf(mitglieder.reduce((n, m) => n + (m.hasFSP ? 2 : 1), 0), k.max)
+    - (sammel ? refUeberlauf(2 * mitglieder.filter(m => m.hasFSP).length, k.max) : 0);
+
 /** Naive Referenz von scoreKlasseForStudent: jede Kennzahl als eigener Filter-Pass. */
 function refScoreKlasseForStudent(
     s: Student, k: Klasse, designatedFspClass: string, settings: SchoolFormSettings,
@@ -116,14 +124,19 @@ function refScoreKlasseForStudent(
     nameMap: Map<string, Student[]>, profile: string, grundschuleGroups: Map<string, number>
 ): number {
     const eff = k.mitglieder.reduce((n, m) => n + (m.hasFSP ? 2 : 1), 0);
-    const added = s.hasFSP ? 2 : 1;
+    const sammel = refSammelklasse(k, profile, fspSplitModeH);
     let sc = eff * 10;
 
-    sc += refUeberlauf(eff + added, k.max) - refUeberlauf(eff, k.max);
+    sc += refPlaetze([...k.mitglieder, s], k, sammel) - refPlaetze(k.mitglieder, k, sammel);
 
     // Jede eingetragene Trennung einzeln, gleich wer von beiden sie eingetragen hat.
-    [s.dn1, s.dn2].forEach(name => { if (k.mitglieder.some(m => heisst(m, name))) sc += 100e6; });
-    k.mitglieder.forEach(m => [m.dn1, m.dn2].forEach(name => { if (heisst(s, name)) sc += 100e6; }));
+    // In der Förderstufe wiegt sie zehntausendmal so viel, sobald ein IB-Kind beteiligt ist.
+    const schwer = (...beide: Student[]) => refFoerderstufe(k, profile, fspSplitModeH) && beide.some(x => x.hasFSP) ? 1e12 : 100e6;
+    [s.dn1, s.dn2].forEach(name => {
+        const gemeint = k.mitglieder.filter(m => heisst(m, name));
+        if (gemeint.length > 0) sc += schwer(s, ...gemeint);
+    });
+    k.mitglieder.forEach(m => [m.dn1, m.dn2].forEach(name => { if (heisst(s, name)) sc += schwer(s, m); }));
 
     const [w1B, w2B, w3B] = wunschBoni(settings);
     const w1Unmoeglich = !!s.w1 && !refErfuellbar(s, s.w1, [...nameMap.values()].flat(), profile);
@@ -155,6 +168,7 @@ function refScoreKlasseForStudent(
         const fsp = k.mitglieder.filter(m => m.hasFSP).length;
         const split = s.schulform === 'R' ? fspSplitModeR : fspSplitModeH;
         if (split) sc += fsp * 1000;
+        else if (refFoerderstufe(k, profile, fspSplitModeH)) sc += sammel ? 0 : 100e9;
         else if (designatedFspClass) { if (k.name !== designatedFspClass) sc += 10e6; }
         else if (fsp > 0) sc -= 10e6;
     }
@@ -192,7 +206,7 @@ function refGlobalScore(
 
     klassen.forEach((k, i) => {
         const settings = k.typ === 'R' ? sR : sH;
-        score += refUeberlauf(groessen[i], k.max);
+        score += refPlaetze(k.mitglieder, k, refSammelklasse(k, profile, splitH));
         const bkuZuViel = k.mitglieder.filter(m => m.bku).length - 15;
         if (k.typ === 'R' && bkuZuViel > 0) {
             score += bkuZuViel * (settings.strengesBkuLimit ? 10e6 : 1000) + bkuZuViel * (bkuZuViel - 1) * 500;
@@ -211,7 +225,11 @@ function refGlobalScore(
 
         k.mitglieder.forEach(s => {
             const dabei = (name: string | undefined) => k.mitglieder.some(m => m.id !== s.id && heisst(m, name));
-            [s.dn1, s.dn2].forEach(t => { if (dabei(t)) score += 100e6; });
+            [s.dn1, s.dn2].forEach(t => {
+                if (!dabei(t)) return;
+                const mitIb = [s, ...k.mitglieder.filter(m => m.id !== s.id && heisst(m, t))].some(m => m.hasFSP);
+                score += mitIb && refFoerderstufe(k, profile, splitH) ? 1e12 : 100e6;
+            });
 
             const [w1B, w2B, w3B, leer] = wunschBoni(settings);
             if (dabei(s.w1)) score -= w1B;
@@ -245,7 +263,8 @@ function refGlobalScore(
         // In der Förderstufe ist die 05F1 die Sammelklasse. Sie zählt mit, auch wenn sie leer bleibt.
         const sammel = imZweig.filter(k => profile === 'j5' && typ === 'H' && /\D1$/.test(k.name));
         score += 10e6 * (imZweig.filter(k => ib(k) > 0 || sammel.includes(k)).length - 1);
-        score += 1000 * (gesamt - Math.max(...(sammel.length > 0 ? sammel.slice(-1) : imZweig).map(ib)));
+        // In der 05F1 sollen alle sitzen, sonst zählt der Abstand zur größten Gruppe.
+        score += sammel.length > 0 ? 100e9 * (gesamt - ib(sammel.at(-1)!)) : 1000 * (gesamt - Math.max(...imZweig.map(ib)));
     }
     return score;
 }

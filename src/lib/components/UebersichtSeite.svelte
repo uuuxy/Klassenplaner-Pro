@@ -4,7 +4,7 @@
     import type { Wunschstand } from '../algorithm/wunschstand';
     import { uiState, domainState } from '../state/index';
     import { konfliktGrund } from '../state/warnungen.svelte';
-    import { getEffectiveSize, musikprofil, profilKlassenRolle } from '../algorithm/klassen';
+    import { getEffectiveSize, musikprofil, platzbedarf, profilKlassenRolle } from '../algorithm/klassen';
     import StudentCard from './StudentCard.svelte';
     import LiveStats from './LiveStats.svelte';
     import Wunschmarke from './Wunschmarke.svelte';
@@ -58,7 +58,11 @@
     function vorgang(v: Vorschlag): string {
         if (v.partner) return `im Tausch mit ${v.partner.name}`;
         const k = domainState.klassenByName.get(v.klasse);
-        return k && !v.ueberfuellt ? `Platz frei (${getEffectiveSize(k)}/${k.max})` : '';
+        if (!kind || !k || v.ueberfuellt) return '';
+        const belegt = getEffectiveSize(k);
+        // In die 05F1 darf ein IB-Kind auch dann, wenn sie voll ist. „Platz frei (24/23)“ widerspräche sich.
+        const frei = belegt + platzbedarf(kind) <= k.max;
+        return `${frei ? 'Platz frei' : 'nimmt alle IB-Kinder auf'} (${belegt}/${k.max})`;
     }
 </script>
 

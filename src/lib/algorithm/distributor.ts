@@ -2,7 +2,7 @@ import { secureRandom } from '../utils/mathUtils';
 import type { Student, Klasse, SchoolFormSettings } from '../types';
 import { MAX_BKU_PER_CLASS } from '../types';
 import { addToMap, getFromMap } from './namensIndex';
-import { getEffectiveSize, musikprofil, platzbedarf, profilKlassenRolle } from './klassen';
+import { getEffectiveSize, hatSammelklasse, istSammelklasse, musikprofil, platzbedarf, profilKlassenRolle } from './klassen';
 import { scoreKlasseForStudent, calculateGlobalScore, erstelleRahmen } from './bewertung';
 import { nachoptimiere } from './nachoptimierung';
 import { findCyclesInSubset, sortByWishDependenciesInSubset } from './wunschgraph';
@@ -141,10 +141,7 @@ export function runSinglePass(
     let designatedHFspClass = '';
     let designatedRFspClass = '';
     if (profile === 'j5') {
-        const f1Class = klassenClone.find(k => k.typ === 'H' && (k.name.endsWith('1') || k.name.endsWith('F1') || k.name.endsWith('f1')));
-        if (f1Class) {
-            designatedHFspClass = f1Class.name;
-        }
+        designatedHFspClass = klassenClone.find(k => istSammelklasse(k, profile, fspSplitModeH))?.name ?? '';
     } else {
         if (!fspSplitModeR) {
             const designatedR = klassenClone.find(k => k.typ === 'R' && k.mitglieder.some(m => m.hasFSP))?.name;
@@ -191,13 +188,22 @@ export function runSinglePass(
         let targetKlassen = klassenClone.filter(k => k.typ === firstForm);
         targetKlassen = targetKlassen.sort((a, b) => getEffectiveSize(a) - getEffectiveSize(b));
 
-        // Ketten ohne Musikprofil weichen erst in die Musikklassen aus, wenn sonst nichts frei ist.
+        const hasAnyFsp = cycle.some(s => s.hasFSP);
+
+        // Ketten ohne Musikprofil weichen erst in die Musikklassen aus, wenn sonst nichts frei ist,
+        // und Ketten ohne IB-Kind erst dann in die Sammelklasse.
         if (!eigenes) {
-            const vorbehalten = (k: Klasse) => Number(profilKlassenRolle(k, profile) !== null);
+            const vorbehalten = (k: Klasse) => Number(
+                profilKlassenRolle(k, profile) !== null || (!hasAnyFsp && istSammelklasse(k, profile, fspSplitModeH))
+            );
             targetKlassen.sort((a, b) => vorbehalten(a) - vorbehalten(b));
         }
 
-        const hasAnyFsp = cycle.some(s => s.hasFSP);
+        // In der Förderstufe kommt für ein IB-Kind nur die Sammelklasse in Frage. Passen seine Freunde
+        // dort nicht mehr hinein, löst sich die Kette auf, statt es mitzuziehen.
+        const nurSammelklasse = hasAnyFsp && hatSammelklasse(firstForm, profile, fspSplitModeH);
+        if (nurSammelklasse) targetKlassen = targetKlassen.filter(k => istSammelklasse(k, profile, fspSplitModeH));
+
         const designatedForForm = firstForm === 'H' ? designatedHFspClass : designatedRFspClass;
         const isSplitActive = firstForm === 'H' ? fspSplitModeH : fspSplitModeR;
         if (!isSplitActive && hasAnyFsp && designatedForForm) {
@@ -209,11 +215,7 @@ export function runSinglePass(
         }
 
         for (let k of targetKlassen) {
-            const match = k.name.match(/\d+$/);
-            const classNum = match ? parseInt(match[0]) : -1;
-            const hasH_FSP = cycle.some(s => s.schulform === 'H' && s.hasFSP);
-            const isF1 = profile === 'j5' && k.typ === 'H' && classNum === 1;
-            const bypassCapacity = hasH_FSP && isF1;
+            const bypassCapacity = nurSammelklasse && cycle.every(s => s.hasFSP);
 
             let addedSize = cycle.reduce((sum, s) => sum + platzbedarf(s), 0);
             // Die Zyklus-Phase durfte die Kapazität früher um bis zu 2 überschreiten, um
@@ -221,7 +223,7 @@ export function runSinglePass(
             // eine harte Randbedingung, die für die Schule nicht verhandelbar ist. Passt die
             // Gruppe nirgends komplett hin, landet sie in Phase 2 und wird dort einzeln
             // platziert; die Wunsch-Boni halten sie dabei weiterhin bevorzugt zusammen.
-            // Ausnahme bleibt die J5-IB-Klasse (bypassCapacity).
+            // Ausnahme bleiben die IB-Kinder in der Sammelklasse (bypassCapacity).
             if (bypassCapacity || getEffectiveSize(k) + addedSize <= k.max) {
                 if (eigenes && eigenes !== profilKlassenRolle(k, profile)) continue;
 
@@ -436,10 +438,7 @@ export function assignUnassignedWithScoring(
     let designatedHFspClass = '';
     let designatedRFspClass = '';
     if (profile === 'j5') {
-        const f1Class = klassen.find(k => k.typ === 'H' && (k.name.endsWith('1') || k.name.endsWith('F1') || k.name.endsWith('f1')));
-        if (f1Class) {
-            designatedHFspClass = f1Class.name;
-        }
+        designatedHFspClass = klassen.find(k => istSammelklasse(k, profile, fspSplitModeH))?.name ?? '';
     } else {
         if (!fspSplitModeH) {
             const hClass = klassen.find(k => k.typ === 'H' && k.mitglieder.some(m => m.hasFSP));

@@ -175,11 +175,38 @@ describe('Bündelung der Förderkinder', () => {
         for (let lauf = 0; lauf < 4; lauf++) {
             const o = { numH: 4, profile: 'j5', maxFoe: 23, einstellungen: { prioritaetWuensche } };
             expect(jeKlasse(verteile(jahrgang(72, 8, 'H'), o).klassen, 'H')).toEqual([9, 0, 0, 0]);
-            // Fünfzehn passen nicht hinein, dann nimmt genau eine weitere Klasse den Rest auf.
-            const [sammelklasse, ...andere] = jeKlasse(verteile(jahrgang(60, 4, 'H'), o).klassen, 'H');
-            expect(sammelklasse).toBeGreaterThan(0);
-            expect(andere.filter(n => n > 0)).toHaveLength(1);
+            // Fünfzehn belegen dreißig von 23 Plätzen. Sie kommen trotzdem alle dorthin und sonst niemand.
+            const { klassen } = verteile(jahrgang(60, 4, 'H'), o);
+            expect(jeKlasse(klassen, 'H')).toEqual([15, 0, 0, 0]);
+            expect(klassen.find(k => k.name === '05F1')!.mitglieder).toHaveLength(15);
         }
+    });
+
+    it.each(['ausgewogen', 'hoch', 'absolut'])('schickt bei einer Trennung nur das eine Kind fort (Wünsche: %s)', prioritaetWuensche => {
+        // Früher zog es bei "absolut" seine Freunde mit, aus neun wurden vier und fünf.
+        for (let lauf = 0; lauf < 4; lauf++) {
+            const s = jahrgang(72, 8, 'H');
+            s[8].dn1 = s[0].fullname;
+            const { klassen } = verteile(s, { numH: 4, profile: 'j5', maxFoe: 23, einstellungen: { prioritaetWuensche } });
+            const [sammelklasse, ...andere] = jeKlasse(klassen, 'H');
+            expect([sammelklasse, ...andere.sort()]).toEqual([8, 0, 0, 1]);
+        }
+    });
+
+    it('lässt in der 05F1 kein Förderkind weichen, weil dort jemand von Hand sitzt', () => {
+        const s = jahrgang(72, 6, 'H');
+        for (const kind of [s[1], s[2], s[3]]) Object.assign(kind, { isLocked: true, zugewiesenZu: '05F1' });
+        const { klassen } = verteile(s, { numH: 4, profile: 'j5', maxFoe: 23, einstellungen: { prioritaetWuensche: 'absolut' } });
+        expect(jeKlasse(klassen, 'H')).toEqual([12, 0, 0, 0]);
+        expect(klassen.find(k => k.name === '05F1')!.mitglieder).toHaveLength(15);
+    });
+
+    it('setzt auch ein nachgetragenes Förderkind in die volle 05F1', () => {
+        const s = jahrgang(72, 6, 'H');
+        const { klassen } = verteile(s, { numH: 4, profile: 'j5', maxFoe: 23 });
+        const neues = mk(99, { schulform: 'H', hasFSP: true });
+        assignUnassignedWithScoring([neues], klassen, einstellungen(), einstellungen(), false, false, 'j5');
+        expect(neues.zugewiesenZu).toBe('05F1');
     });
 });
 

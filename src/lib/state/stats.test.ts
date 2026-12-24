@@ -241,6 +241,14 @@ describe('pruefeKapazitaet', () => {
         expect(befunde[0].fehlendePlaetze).toBe(5);
     });
 
+    it('rechnet der IB-Klasse an, was sie für ihre Kinder braucht', () => {
+        // 14 IB-Kinder belegen in der 05F1 allein 28 Plätze, die übrigen 23 sitzen nebenan.
+        const klassen = [kl('05F1', 'H', 23), kl('05F2', 'H', 23)];
+        const alle = schueler(37).map((s, i) => ({ ...s, schulform: 'H', hasFSP: i < 14 }));
+        expect(pruefeKapazitaet(klassen, alle, namen, k => k.name === '05F1')).toEqual([]);
+        expect(pruefeKapazitaet(klassen, alle, namen)).toMatchObject([{ fehlendePlaetze: 5 }]);
+    });
+
     it('meldet nichts ohne Klassen oder ohne Schüler', () => {
         expect(pruefeKapazitaet([], schueler(50), namen)).toEqual([]);
         expect(pruefeKapazitaet([kl('05G1', 'R', 30)], [], namen)).toEqual([]);
