@@ -262,6 +262,12 @@ async function zusammen(buehne, melde) {
     await meier.werte('location.reload()');
     await meier.zeigt('Anmeldename');
     pruefe('Der Satz steht nur einmal da', !(await meier.werte(`document.body.innerText.includes('abgemeldet')`)));
+    // So steht es in docs/datenschutz.md. Am Rechner im Lehrerzimmer säße sonst der Nächste vor den Namen.
+    const reste = await meier.werte(`(async () => JSON.stringify([
+        ...Object.keys(localStorage).filter(k => k !== 'klassenplaner_dunkel'), ...Object.keys(sessionStorage),
+        ...(await indexedDB.databases()).map(d => d.name), ...(await caches.keys())
+    ]))()`);
+    pruefe(`Im Browser bleibt nichts zurück ${reste}`, reste === '[]');
 }
 
 async function betrieb(buehne, melde) {

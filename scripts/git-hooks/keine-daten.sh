@@ -19,7 +19,7 @@ bekannte_datei() {
 	.vscode/extensions.json | index.html | gemeinsam.html) return 0 ;;
 	server/go.mod | server/go.sum | server/oberflaeche/.gitkeep) return 0 ;;
 	src/assets/material-symbols-subset.woff2) return 0 ;;
-	docs/bedienungsanleitung_icons.pdf | 'docs/prinzipien der klasseneinteilung.pdf') return 0 ;;
+	docs/bedienungsanleitung_icons.pdf | docs/datenschutz.pdf | 'docs/prinzipien der klasseneinteilung.pdf') return 0 ;;
 	scripts/git-hooks/pre-commit | scripts/git-hooks/pre-push | scripts/git-hooks/commit-msg) return 0 ;;
 	scripts/git-hooks/keine-daten.sh | scripts/git-hooks/nie-oeffentlich.pl) return 0 ;;
 	.gitignore | license | dockerfile | .dockerignore | .env.example) return 0 ;;

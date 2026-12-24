@@ -64,7 +64,8 @@ oben.
 **Erst fragen, dann einrichten:** Sobald echte Kinder darin stehen, verarbeitet die Schule deren
 Daten auf einem Server. Das entscheidet die Schulleitung zusammen mit der oder dem
 Datenschutzbeauftragten. Der Verlauf hält außerdem fest, wer vom Kollegium wann was geändert hat.
-Auch das gehört in dieses Gespräch.
+Auch das gehört in dieses Gespräch. Was dafür zu wissen und festzulegen ist, steht auf einem
+[eigenen Blatt](../docs/datenschutz.md), auch [als PDF zum Weitergeben](../docs/datenschutz.pdf).
 
 ### Mit Docker
 

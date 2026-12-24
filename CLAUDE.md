@@ -30,6 +30,7 @@ J5-Profil. Für die Anzeige werden daraus „Gymnasium" und „Förderklasse".
 | `npm run test:server` | nur `go vet` und die Tests des Servers |
 | `npm run build:server` | baut die Oberfläche der Serverfassung nach `server/oberflaeche/bau` |
 | `npm run durchlauf:gemeinsam` | fährt sie mit mehreren Personen zugleich durch |
+| `npm run anleitungen` | macht aus Bedienungsanleitung und Datenschutzblatt die PDF daneben, mit frischen Bildern |
 | `npm run testdaten` | erzeugt einen erfundenen Jahrgang als CSV |
 | `npm run hooks` | richtet die Git-Haken ein, einmal je Rechner |
 
@@ -117,6 +118,7 @@ src/
 server/                   der Server (Go); README.md dort für Betrieb und Einstellungen
 scripts/                  Werkzeuge (Icon-Zuschnitt, Testdaten, Durchlauf, Git-Haken)
 docs/Sortierprinzipien.md ausführliche Beschreibung der Verteilungsregeln
+docs/datenschutz.md       was gespeichert wird und wer es sieht, für Schulleitung und Datenschutz
 ```
 
 ## Wenn du an der Oberfläche arbeitest
@@ -202,6 +204,8 @@ von dem das Fenster ausging. So macht niemand die Arbeit anderer zunichte.
   Zwei Angaben zur selben Sache widersprechen sich, sobald zwei Personen sie gleichzeitig ändern.
 - **Jede Änderung muss über `saveToLocalStorage` gehen**, auch wenn der Name nach der Einzeldatei
   klingt: Dort erfährt `mitarbeit.svelte.ts` davon.
+- **`docs/datenschutz.md` verspricht der Schule etwas.** Wer mehr speichert, protokolliert oder jemandem
+  mehr zeigt, ändert das Blatt mit und erzeugt die PDF neu.
 - **Rechte prüft der Server.** `darfEinteilen` in der Oberfläche blendet nur aus, was er ablehnte.
 - **Image** (`Dockerfile`, `docker-compose.yml`): Der Server schreibt nur nach `/daten`, alles andere ist
   gesperrt. Was der Bau neu braucht, muss in `.dockerignore` freigegeben werden. Nach Änderungen daran

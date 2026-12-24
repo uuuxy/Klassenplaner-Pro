@@ -12,6 +12,7 @@
     "testdaten": "node scripts/testdaten.mjs",
     "durchlauf": "node scripts/durchlauf.mjs",
     "durchlauf:gemeinsam": "node scripts/durchlauf-gemeinsam.mjs",
+    "anleitungen": "node scripts/anleitungen.mjs",
     "predev": "npm run icons",
     "dev": "vite",
     "prebuild": "npm run icons",

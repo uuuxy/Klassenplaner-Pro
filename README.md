@@ -39,6 +39,10 @@ Die Schülerdaten liegen nur im Speicher deines Browsers und in den Dateien, die
 speicherst. An einem gemeinsam genutzten Rechner löschst du sie nach der Arbeit im Menü mit
 „Plan löschen“.
 
+Was die Serverfassung speichert, wer es sieht und was die Schule vorher festlegt, steht auf einem
+[Blatt für Schulleitung, Datenschutz und Personalrat](docs/datenschutz.md), auch
+[als PDF](docs/datenschutz.pdf).
+
 ## Programm erstellen
 
 Dafür brauchst du [Node.js](https://nodejs.org), geprüft wird mit Version 26.
