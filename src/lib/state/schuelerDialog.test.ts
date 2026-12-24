@@ -1,13 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { DomainState } from './domain.svelte';
-import { uiState } from './ui.svelte';
 import { toastState } from '../toast.svelte';
 import type { Student, Klasse } from '../types';
 
 /**
- * Was der Schüler-Dialog über updateStudent an der Klassenzuweisung ändern darf.
- * Der Dialog schickt immer das vollständige Formular, also auch das alte
- * zugewiesenZu – die Regeln hier müssen damit zurechtkommen.
+ * Was das Fenster eines Kindes über updateStudent ändert. Es schickt jede Angabe einzeln, sobald sie
+ * eingetragen ist.
  */
 function mk(id: number, name: string, opts: Partial<Student> = {}): Student {
     return {
@@ -34,12 +32,10 @@ function aufbau() {
     return { st, anna, r1, r2, h1 };
 }
 
-const formular = (s: Student, aenderung: Partial<Student>): Partial<Student> => ({ ...s, ...aenderung });
-
-describe('Klassenzuweisung im Schüler-Dialog', () => {
+describe('Klasse im Fenster eines Kindes', () => {
     it('setzt die Klasse und fixiert den Schüler wie beim Ziehen', () => {
         const { st, anna, r1, r2 } = aufbau();
-        st.updateStudent(1, formular(anna, { zugewiesenZu: '07R2' }));
+        st.updateStudent(1, { zugewiesenZu: '07R2' });
         expect(anna.zugewiesenZu).toBe('07R2');
         expect(anna.isLocked).toBe(true);
         expect(r1.mitglieder).toHaveLength(0);
@@ -48,7 +44,7 @@ describe('Klassenzuweisung im Schüler-Dialog', () => {
 
     it('lässt eine unveränderte Zuweisung unfixiert', () => {
         const { st, anna } = aufbau();
-        st.updateStudent(1, formular(anna, { alteKlasse: '6b' }));
+        st.updateStudent(1, { alteKlasse: '6b' });
         expect(anna.zugewiesenZu).toBe('07R1');
         expect(anna.isLocked).toBe(false);
     });
@@ -56,7 +52,7 @@ describe('Klassenzuweisung im Schüler-Dialog', () => {
     it('"automatisch" löst die Fixierung und verteilt sofort neu', () => {
         const { st, anna } = aufbau();
         anna.isLocked = true;
-        st.updateStudent(1, formular(anna, { zugewiesenZu: null }));
+        st.updateStudent(1, { zugewiesenZu: null });
         expect(anna.isLocked).toBe(false);
         expect(anna.zugewiesenZu).toMatch(/^07R/);
     });
@@ -64,8 +60,7 @@ describe('Klassenzuweisung im Schüler-Dialog', () => {
     it('beim Schulformwechsel bleibt der Schüler nicht in der alten Klasse hängen', () => {
         const { st, anna, r1, h1 } = aufbau();
         toastState.toasts = [];
-        // Der Dialog schickt zugewiesenZu = '07R1' unverändert mit.
-        st.updateStudent(1, formular(anna, { schulform: 'H' }));
+        st.updateStudent(1, { schulform: 'H' });
         // ... und das darf nicht als Schulform-Konflikt gemeldet werden.
         expect(toastState.toasts.filter(t => t.type === 'error')).toHaveLength(0);
         expect(anna.schulform).toBe('H');
@@ -77,7 +72,7 @@ describe('Klassenzuweisung im Schüler-Dialog', () => {
     it('weist eine Klasse des falschen Zweigs nicht zu', () => {
         const { st, anna, r1, h1 } = aufbau();
         toastState.toasts = [];
-        st.updateStudent(1, formular(anna, { zugewiesenZu: '07H1' }));
+        st.updateStudent(1, { zugewiesenZu: '07H1' });
         expect(toastState.toasts.filter(t => t.type === 'error')).toHaveLength(1);
         expect(anna.zugewiesenZu).toBe('07R1');
         expect(anna.isLocked).toBe(false);
@@ -95,13 +90,26 @@ describe('Klassenzuweisung im Schüler-Dialog', () => {
     });
 });
 
-describe('Merkmale im Schüler-Dialog', () => {
-    it('ändert das Kind erst beim Speichern, nicht schon beim Ankreuzen', () => {
-        const { anna } = aufbau();
-        anna.customTags = { VM: false };
-        uiState.openEditor(anna);
-        uiState.editingStudent!.customTags!.VM = true;
-        uiState.closeEditor();
-        expect(anna.customTags).toEqual({ VM: false });
+describe('Angaben im Fenster eines Kindes', () => {
+    it('nimmt jede einzeln und lässt sie einzeln zurücknehmen', () => {
+        const { st } = aufbau();
+        const kind = () => st.rawStudentsData[0];
+        st.updateStudent(1, { alteKlasse: '6b' });
+        st.updateStudent(1, { schulzweigempfehlung: ' Realschule ' });
+        expect([kind().alteKlasse, kind().schulzweigempfehlung]).toEqual(['6b', 'Realschule']);
+        st.undo();
+        expect([kind().alteKlasse, kind().schulzweigempfehlung]).toEqual(['6b', undefined]);
+        st.undo();
+        expect(kind().alteKlasse).toBe('6a');
+    });
+
+    it('gilt ein geschätztes Geschlecht als bestätigt, sobald es jemand einträgt', () => {
+        const { st, anna } = aufbau();
+        anna.geschlechtGeraten = true;
+        st.updateStudent(1, { alteKlasse: '6b' });
+        expect(anna.geschlechtGeraten).toBe(true);
+        st.updateStudent(1, { geschlecht: anna.geschlecht });
+        // false und nicht undefined: Leeren lässt der Server das Feld nicht.
+        expect(anna.geschlechtGeraten).toBe(false);
     });
 });

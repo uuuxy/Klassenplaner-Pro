@@ -141,7 +141,7 @@ describe('Gesperrter Speicher', () => {
         expect(uiState.speicherGestoert).toBe(true);
         expect(toastState.toasts).toHaveLength(1);
         expect(toastState.toasts[0].duration).toBe(0); // bleibt stehen
-        expect(meldungen()).toMatch(/Projekt speichern/);
+        expect(meldungen()).toMatch(/Plan als Datei sichern/);
 
         expect(() => state.resetData()).not.toThrow();
     });
@@ -276,10 +276,10 @@ describe('Dateien einlesen', () => {
         const faelle: [File, RegExp][] = [
             [datei(''), /ist leer/],
             [unlesbar('plan.json'), /lässt sich nicht öffnen/],
-            [datei('hallo'), /keine Projektdatei/],
+            [datei('hallo'), /kein Plan des Klassenplaners/],
             [datei(gueltig.slice(0, 40)), /beschädigt/],
-            [datei('[]'), /keine Projektdatei/],
-            [datei('{"name":"etwas anderes"}'), /keine Projektdatei/],
+            [datei('[]'), /kein Plan des Klassenplaners/],
+            [datei('{"name":"etwas anderes"}'), /kein Plan des Klassenplaners/],
             [datei(JSON.stringify({ profileId: 'j5', students: [] })), /Jahrgang 5/]
         ];
         for (const [d, erwartet] of faelle) {

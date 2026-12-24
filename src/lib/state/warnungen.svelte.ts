@@ -1,4 +1,4 @@
-import type { Student } from '../types';
+import { MAX_BKU_PER_CLASS, type Student } from '../types';
 import { domainState } from './domain.svelte';
 import { findCandidates } from '../algorithm/nameResolver';
 import { getEffectiveSize, istUeberfuellt, musikprofil } from '../algorithm/klassen';
@@ -60,6 +60,11 @@ export function sammleWarnungen() {
             }
         });
         emptyClassWarnings.push(...findEmptyClasses(domainState.klassen));
+        const kurse = istJ5 ? [] : domainState.klassen.filter(k => k.typ === 'R').map(k => ({
+            name: k.name,
+            bku: k.mitglieder.filter(m => m.bku).length,
+            spanisch: k.mitglieder.filter(m => m.spanisch).length
+        }));
 
         // 3. Alle Warnungen pro Schüler evaluieren
         domainState.rawStudentsData.forEach(s => {
@@ -162,12 +167,17 @@ export function sammleWarnungen() {
             selbstwunschWarnings,
             overloadWarnings,
             emptyClassWarnings,
+            // Bekenntnisunterricht und Spanisch gibt es nur am oberen Zweig von Jahrgang 7.
+            bkuUeberlast: kurse.filter(k => k.bku > MAX_BKU_PER_CLASS).map(k => ({ name: k.name, anzahl: k.bku })),
+            spanischSpanne: kurse.length > 0 ? Math.max(...kurse.map(k => k.spanisch)) - Math.min(...kurse.map(k => k.spanisch)) : 0,
             profilWarnungen: findeProfilkinderAmFalschenPlatz(domainState.klassen, domainState.selectedProfile?.id),
             kapazitaetsbedarf: pruefeKapazitaet(domainState.klassen, domainState.rawStudentsData, trackNames),
             // Schüler ohne geklärten Zweig und solche, deren Geschlecht mangels
             // Spalte aus dem Vornamen geraten wurde. Beides fliesst in die
             // Verteilung ein und gehört deshalb sichtbar gemacht.
-            schwebendStudents: domainState.rawStudentsData.filter(s => s.statusUngeklaert || s.schulform === 'schwebend'),
+            // Nicht nach `statusUngeklaert` fragen: Das merkt sich nur, wie es in der Liste stand, und
+            // der Hinweis bliebe stehen, nachdem jemand den Zweig eingetragen hat.
+            schwebendStudents: domainState.rawStudentsData.filter(s => s.schulform === 'schwebend'),
             geratenesGeschlecht: domainState.rawStudentsData.filter(s => s.geschlechtGeraten)
         };
 }

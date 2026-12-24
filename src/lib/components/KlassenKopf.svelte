@@ -1,11 +1,13 @@
 <script lang="ts">
     import type { Klasse } from '../types';
     import { domainState } from '../state/index';
-    import { getEffectiveSize, istUeberfuellt } from '../algorithm/klassen';
+    import { getEffectiveSize, istUeberfuellt, profilKlassenRolle } from '../algorithm/klassen';
+    import { MAX_BKU_PER_CLASS, type Student } from '../types';
+    import ProfilIcon from './ProfilIcon.svelte';
 
     /**
-     * Name, Belegung und Schloss einer Klasse: für die breiten Spalten und, mit `klein`,
-     * für die schmalen der Übersicht.
+     * Name, Belegung und Schloss einer Klasse und darunter, wer darin sitzt: für die breiten Spalten
+     * und, mit `klein`, für die schmalen der Übersicht.
      */
     let { klasse, klein = false }: { klasse: Klasse; klein?: boolean } = $props();
 
@@ -48,85 +50,111 @@
         + (plaetze !== anzahl ? ` (${anzahl} Kinder; FSP-Schüler zählen doppelt)` : '')
         + (ueberfuellt ? ' – überfüllt' : '')
     );
+
+    const zaehle = (passt: (s: Student) => unknown) => klasse.mitglieder.filter(passt).length;
+    let jungen = $derived(zaehle(s => s.geschlecht === 'M'));
+    let maedchen = $derived(zaehle(s => s.geschlecht === 'W'));
+    let ohne = $derived(zaehle(s => domainState.istOhneWunsch(s)));
+    let rolle = $derived(profilKlassenRolle(klasse, domainState.selectedProfile?.id));
+
+    /** Was die Klasse sonst ausmacht. Eine Farbe bekommt nur, was nicht im Rahmen ist. */
+    let merkmale = $derived.by(() => {
+        if (!istKlasse) return [];
+        const liste: { text: string; hinweis: string; ton?: string }[] = [];
+        if (domainState.selectedProfile?.id === 'j5') {
+            for (const tag of (domainState.selectedProfile.tags ?? []) as string[]) {
+                const n = zaehle(s => s.customTags?.[tag]);
+                if (n > 0 && tag !== rolle) liste.push({ text: `${tag} ${n}`, hinweis: `${n} Kinder mit ${tag}` });
+            }
+        } else if (klasse.typ === 'R') {
+            const bku = zaehle(s => s.bku), spanisch = zaehle(s => s.spanisch);
+            liste.push(
+                { text: `BKU ${bku}`, hinweis: `Bekenntnisunterricht, höchstens ${MAX_BKU_PER_CLASS}`, ton: bku > MAX_BKU_PER_CLASS ? 'text-md-error font-medium' : '' },
+                { text: `Spanisch ${spanisch}`, hinweis: `Spanisch, angestrebt sind ${klasse.targetSpan}`, ton: Math.abs(spanisch - klasse.targetSpan) > 2 ? 'text-md-warnung font-medium' : '' }
+            );
+        }
+        const ib = zaehle(s => s.hasFSP);
+        if (ib > 0) liste.push({ text: `IB ${ib}`, hinweis: `${ib} Kinder mit Förderschwerpunkt, jedes braucht zwei Plätze` });
+        return liste;
+    });
 </script>
 
-<div class="flex items-center {klein ? 'gap-1' : 'gap-1.5 mb-2.5'}">
-    {#if bearbeiteName}
-        <!-- svelte-ignore a11y_autofocus -->
-        <input
-            type="text"
-            class="{klein ? 'text-sm w-16 min-w-0' : 'text-lg w-24'} font-bold text-md-on-surface font-google bg-transparent border-b border-md-primary outline-none p-0"
-            placeholder={klasse.name}
-            aria-label="Neuer Name für {klasse.name}"
-            maxlength="12"
-            autofocus
-            bind:value={namensEntwurf}
-            onblur={nameUebernehmen}
-            onkeydown={nameTastatur}
-        />
-    {:else}
-        <button
-            type="button"
-            class="group/name flex items-baseline gap-1.5 bg-transparent border-0 p-0 m-0 {klein ? 'min-w-9' : 'min-w-0'} text-left cursor-text disabled:cursor-default"
-            title={aenderbar ? 'Klasse umbenennen (z.B. 5a)' : undefined}
-            onclick={nameBearbeiten}
-            disabled={!aenderbar}
-        >
-            <h2 class="{klein ? 'text-sm truncate' : 'text-lg'} font-bold text-md-on-surface m-0 font-google">{anzeigeName}</h2>
-            {#if hatEigenenNamen}
-                <span class="text-[10px] text-md-on-surface-variant font-medium">{klasse.name}</span>
-            {/if}
-            {#if aenderbar && !klein}
-                <span class="material-symbols-rounded text-[14px] text-md-on-surface-variant opacity-0 group-hover/name:opacity-100 transition-opacity print:hidden">edit</span>
-            {/if}
-        </button>
-    {/if}
-
-    {#if !istKlasse}
-        <span class="text-xs font-semibold text-md-on-surface-variant ml-auto">{anzahl}</span>
-    {:else}
-        <div
-            class="flex font-semibold rounded-md-full text-[11px] transition-colors duration-200 {klein ? 'items-baseline ml-auto px-1 py-0.5' : 'items-center gap-1 px-3 py-1.5'} {ueberfuellt ? 'bg-md-error-container text-md-on-error-container border border-md-error/20' : klein ? 'text-md-on-surface-variant' : 'bg-md-secondary-container text-md-on-secondary-container'}"
-            title={belegung}
-        >
-            <span>
-                {klein ? plaetze : anzahl}
-                {#if !klein && plaetze !== anzahl}
-                    <span class="text-xs opacity-75 font-medium cursor-help"> (Eff: {plaetze})</span>
-                {/if}
-            </span>
-            <span class="opacity-60">/</span>
+<div class="px-1 {klein ? 'mb-1.5' : 'mb-3'}">
+    <div class="flex items-center gap-1 min-h-8">
+        {#if bearbeiteName}
+            <!-- svelte-ignore a11y_autofocus -->
             <input
-                type="number"
-                min="1"
-                max="99"
-                aria-label="Plätze in {anzeigeName}"
-                class="{klein ? 'w-4 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none' : 'w-8 text-center font-bold -my-0.5'} bg-transparent border-b border-transparent hover:border-current focus:border-current outline-none p-0"
-                value={klasse.max}
-                disabled={!aenderbar}
-                onchange={(e) => {
-                    const val = parseInt(e.currentTarget.value, 10);
-                    if (!isNaN(val) && val > 0) {
-                        domainState.updateClassCapacity(klasse.name, val);
-                    } else {
-                        e.currentTarget.value = klasse.max.toString();
-                    }
-                }}
+                type="text"
+                class="w-24 min-w-0 text-title-medium bg-transparent border-b-2 border-md-primary outline-none"
+                placeholder={klasse.name}
+                aria-label="Neuer Name für {klasse.name}"
+                maxlength="12"
+                autofocus
+                bind:value={namensEntwurf}
+                onblur={nameUebernehmen}
+                onkeydown={nameTastatur}
             />
-            {#if ueberfuellt}
-                <span class="material-symbols-rounded text-[14px] text-md-error ml-0.5 {klein ? '' : 'animate-pulse'}">warning</span>
-            {/if}
-        </div>
-        {#if anzahl > 0 && aenderbar}
+        {:else}
             <button
                 type="button"
-                onclick={() => domainState.toggleLockClass(klasse.name)}
-                class="{klein ? 'p-1 pointer-coarse:p-2.5 pointer-coarse:-m-1.5' : 'p-2.5'} rounded-md-full hover:bg-md-surface-high/50 text-md-on-surface-variant transition-colors cursor-pointer inline-flex items-center justify-center print:hidden"
-                title={alleFixiert ? 'Alle Schüler in dieser Klasse entsperren' : 'Alle Schüler in dieser Klasse fixieren'}
-                aria-pressed={alleFixiert}
+                class="antippbar -ml-1 px-1 rounded-md-extra-small min-w-11 flex items-baseline gap-1.5 text-left disabled:cursor-default"
+                title={aenderbar ? 'Klasse umbenennen, zum Beispiel in 5a' : undefined}
+                onclick={nameBearbeiten}
+                disabled={!aenderbar}
             >
-                <span class="material-symbols-rounded {klein ? 'text-[14px]' : 'text-[16px]'}">{alleFixiert ? 'lock' : 'lock_open'}</span>
+                <h2 class="text-title-medium truncate">{anzeigeName}</h2>
+                {#if hatEigenenNamen}<span class="text-label-small text-md-on-surface-variant">{klasse.name}</span>{/if}
             </button>
         {/if}
+
+        {#if !istKlasse}
+            <span class="ml-auto text-label-large text-md-on-surface-variant">{anzahl}</span>
+        {:else}
+            <div class="ml-auto flex items-baseline text-label-large {ueberfuellt ? 'text-md-error' : 'text-md-on-surface-variant'}" title={belegung}>
+                {#if ueberfuellt}<span class="material-symbols-rounded text-[16px] self-center mr-1">error</span>{/if}
+                {plaetze}/<input
+                    type="number" min="1" max="99" aria-label="Plätze in {anzeigeName}"
+                    class="w-5 bg-transparent border-b border-transparent hover:border-current focus:border-current outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+                    value={klasse.max}
+                    disabled={!aenderbar}
+                    onchange={(e) => {
+                        const val = parseInt(e.currentTarget.value, 10);
+                        if (!isNaN(val) && val > 0) {
+                            domainState.updateClassCapacity(klasse.name, val);
+                        } else {
+                            e.currentTarget.value = klasse.max.toString();
+                        }
+                    }}
+                />
+            </div>
+            {#if anzahl > 0 && aenderbar}
+                <button
+                    type="button" class="symbolknopf klein -mr-1" onclick={() => domainState.toggleLockClass(klasse.name)}
+                    title={alleFixiert ? 'Fixierung der ganzen Klasse aufheben' : 'Ganze Klasse fixieren'} aria-pressed={alleFixiert}
+                >
+                    <span class="material-symbols-rounded text-[18px]!">{alleFixiert ? 'lock' : 'lock_open'}</span>
+                </button>
+            {/if}
+        {/if}
+    </div>
+
+    <div class="flex gap-0.5 h-1 my-1 rounded-md-full overflow-hidden {anzahl === 0 ? 'bg-md-surface-highest' : ''}" role="img" aria-label="{jungen} Jungen, {maedchen} Mädchen">
+        <div class="bg-balken-jungen" style="flex: {jungen}"></div>
+        <div class="bg-balken-maedchen" style="flex: {maedchen}"></div>
+    </div>
+    <div class="flex flex-wrap justify-between gap-x-2 text-body-small text-md-on-surface-variant">
+        <span title="{jungen} Jungen, {maedchen} Mädchen">{klein ? `${jungen} J · ${maedchen} M` : `${jungen} Jungen, ${maedchen} Mädchen`}</span>
+        {#if ohne > 0}<span class="text-md-warnung font-medium" title="Kinder, die mit keinem ihrer Wunschkinder zusammensitzen">{ohne} ohne Wunsch</span>{/if}
+    </div>
+    {#if merkmale.length > 0}
+        <div class="flex flex-wrap gap-x-3 text-body-small text-md-on-surface-variant">
+            {#each merkmale as m (m.text)}<span class={m.ton} title={m.hinweis}>{m.text}</span>{/each}
+        </div>
+    {/if}
+    {#if rolle}
+        <div
+            class="flex items-center gap-1 text-label-medium text-md-primary"
+            title="Für die {rolle} freigehalten. Nur Kinder mit diesem Profil werden ihr zugeteilt, deshalb bleibt sie meist kleiner."
+        ><ProfilIcon {rolle} />{rolle}</div>
     {/if}
 </div>

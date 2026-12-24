@@ -57,55 +57,53 @@
 
 <svelte:window onkeydown={(e) => { if (e.key === 'Escape' && !zurueckholen) onZu(); }} />
 
-<aside class="fixed inset-y-0 right-0 z-1000 w-full max-w-sm bg-md-surface-lowest border-l border-md-outline-variant/40 shadow-lg flex flex-col print:hidden" aria-label="Verlauf">
-    <div class="p-4 pb-3 border-b border-md-outline-variant/30">
+<aside class="fixed inset-y-0 right-0 z-1000 w-full max-w-sm bg-md-surface-low rounded-l-md-large max-sm:rounded-none shadow-[0_0_16px_rgb(0_0_0/0.25)] flex flex-col print:hidden" aria-label="Verlauf">
+    <div class="px-6 pt-4 pb-3">
         <div class="flex items-center justify-between mb-3">
-            <h2 class="m-0 text-lg font-bold text-md-on-surface font-google">Verlauf</h2>
-            <button type="button" class="p-1.5 rounded-md-full bg-transparent border-0 text-md-on-surface-variant hover:bg-md-surface-low cursor-pointer flex" onclick={onZu} aria-label="Verlauf schließen">
-                <span class="material-symbols-rounded text-[20px]">close</span>
+            <h2 class="text-title-large">Verlauf</h2>
+            <button type="button" class="symbolknopf -mr-2" onclick={onZu} aria-label="Verlauf schließen" title="Schließen">
+                <span class="material-symbols-rounded">close</span>
             </button>
         </div>
-        <input
-            type="search" placeholder="Kind oder Person suchen" aria-label="Kind oder Person suchen" bind:value={suche}
-            class="w-full px-4 py-2 rounded-md-full border border-md-outline-variant bg-md-surface-low text-md-on-surface text-xs outline-none focus:border-md-primary focus:ring-1 focus:ring-md-primary"
-        >
+        <div class="suchfeld">
+            <span class="material-symbols-rounded">search</span>
+            <input type="search" placeholder="Kind oder Person suchen" aria-label="Kind oder Person suchen" bind:value={suche}>
+        </div>
     </div>
-    <div class="flex-1 overflow-y-auto px-4 pb-4">
-        {#if fehler}<p class="text-sm text-md-error" role="alert">{fehler}</p>{/if}
+    <div class="flex-1 overflow-y-auto px-6 pb-6">
+        {#if fehler}<p class="text-md-error" role="alert">{fehler}</p>{/if}
         {#each zeilen as z, i (z.nr)}
             {@const was = getan(z.art, z.zweig, m.benennung)}
             {#if i === 0 || tag(z) !== tag(zeilen[i - 1])}
-                <h3 class="m-0 mt-4 mb-1 text-xs font-bold text-md-on-surface-variant">{tagesname(z)}</h3>
+                <h3 class="mt-4 mb-1 text-title-small text-md-on-surface-variant">{tagesname(z)}</h3>
             {/if}
-            <div class="flex gap-2.5 py-2 border-b border-md-outline-variant/20">
+            <div class="flex gap-3 py-2.5">
                 <Person p={z.person.p} text={z.person.kuerzel} klein />
-                <div class="min-w-0 flex-1 text-xs leading-relaxed text-md-on-surface">
-                    <div><span class="font-semibold">{z.person.name}</span>{was ? ` hat ${was}` : ''}</div>
+                <div class="min-w-0 flex-1">
+                    <div><span class="font-medium">{z.person.name}</span>{was ? ` hat ${was}` : ''}</div>
                     {#each einzelheiten(z, m.benennung) as satz}<div class="text-md-on-surface-variant wrap-break-word">{satz}</div>{/each}
                     {#if z.davor && m.darfEinteilen}
-                        <button type="button" class="mt-1 p-0 bg-transparent border-0 text-md-primary font-semibold cursor-pointer" onclick={() => zurueckholen = z}>Stand davor zurückholen</button>
+                        <button type="button" class="knopf klein -ml-3" onclick={() => zurueckholen = z}>Stand davor zurückholen</button>
                     {/if}
                 </div>
-                <time class="text-[11px] text-md-on-surface-variant shrink-0" datetime={z.zeit}>{uhrzeit(z)}</time>
+                <time class="shrink-0 text-body-small leading-5 text-md-on-surface-variant" datetime={z.zeit}>{uhrzeit(z)}</time>
             </div>
         {:else}
             {#if geladen && !fehler}
-                <p class="mt-6 text-sm text-center text-md-on-surface-variant">{gesucht ? 'Dazu steht nichts im Verlauf.' : 'Noch hat niemand etwas geändert.'}</p>
+                <p class="mt-6 text-center text-md-on-surface-variant">{gesucht ? 'Dazu steht nichts im Verlauf.' : 'Noch hat niemand etwas geändert.'}</p>
             {/if}
         {/each}
         {#if mehr}
-            <button type="button" class="mt-3 w-full py-2 rounded-md-full border border-md-outline-variant bg-transparent text-md-primary text-xs font-semibold cursor-pointer hover:bg-md-surface-low" onclick={() => hole(zeilen.at(-1)?.nr)}>Ältere zeigen</button>
+            <button type="button" class="knopf rand w-full mt-3" onclick={() => hole(zeilen.at(-1)?.nr)}>Ältere zeigen</button>
         {/if}
     </div>
 </aside>
 
-<div class="relative z-2000">
-    <ConfirmModal
-        show={zurueckholen !== null}
-        title="Den Plan von davor zurückholen?"
-        message={`Er ersetzt für alle, was jetzt zu sehen ist. Auch das lässt sich hier im Verlauf wieder zurückholen. ${m.werNochDa}`}
-        confirmText="Zurückholen"
-        onConfirm={() => { m.holeDavor(zurueckholen!.nr); zurueckholen = null; }}
-        onCancel={() => zurueckholen = null}
-    />
-</div>
+<ConfirmModal
+    show={zurueckholen !== null}
+    title="Den Plan von davor zurückholen?"
+    message={`Er ersetzt für alle, was jetzt zu sehen ist. Auch das lässt sich hier im Verlauf wieder zurückholen. ${m.werNochDa}`}
+    confirmText="Zurückholen"
+    onConfirm={() => { m.holeDavor(zurueckholen!.nr); zurueckholen = null; }}
+    onCancel={() => zurueckholen = null}
+/>

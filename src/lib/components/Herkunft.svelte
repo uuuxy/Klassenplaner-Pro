@@ -3,7 +3,7 @@
 </script>
 
 <!--
-    Nennt den Urheber, auf beiden Startseiten und im Menü. Name und Fassung kommen aus
-    package.json; denselben Namen trägt vite.config.ts in den Lizenzhinweis der fertigen Datei ein.
+    Nennt den Urheber, auf den Startseiten und im Menü. Name und Fassung kommen aus package.json;
+    denselben Namen trägt vite.config.ts in den Lizenzhinweis der fertigen Datei ein.
 -->
-<p class="text-[11px] text-md-on-surface-variant">Klassenplaner Pro {version} · von {author}</p>
+<p class="text-body-small text-md-on-surface-variant">Klassenplaner Pro {version} · von {author}</p>

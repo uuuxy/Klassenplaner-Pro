@@ -19,133 +19,82 @@
     }
 </script>
 
-{#snippet priorityButton(label: string, icon: string, mode: 'ausgewogen' | 'hoch' | 'absolut', title: string)}
-    {@const currentMode = uiState.activeTab === 'R' ? domainState.settingsR.prioritaetWuensche : domainState.settingsH.prioritaetWuensche}
-    <button
-        title={title}
-        class="text-center py-1.5 px-3 rounded-md-full text-xs font-semibold transition-all duration-200 cursor-pointer flex items-center gap-1 {currentMode === mode ? 'bg-md-primary-container text-md-on-primary-container shadow-sm' : 'text-md-on-surface-variant hover:bg-md-surface-high/30'}"
-        onclick={() => stelleUm(() => {
-            if (uiState.activeTab === 'R') domainState.settingsR.prioritaetWuensche = mode;
-            else domainState.settingsH.prioritaetWuensche = mode;
-        })}
-    >
-        <span class="material-symbols-rounded text-[14px]">{icon}</span>
-        {label}
-    </button>
+{#snippet gewicht(name: string, wert: 'ausgewogen' | 'hoch' | 'absolut', hinweis: string)}
+    {@const einstellung = uiState.activeTab === 'R' ? domainState.settingsR : domainState.settingsH}
+    <button type="button" title={hinweis} aria-pressed={einstellung.prioritaetWuensche === wert} onclick={() => stelleUm(() => { einstellung.prioritaetWuensche = wert; })}>{name}</button>
 {/snippet}
 
-{#snippet mixToggle(label: string, title: string, active: boolean, onToggle: () => void)}
-    <label title={title} class="flex items-center justify-between gap-2.5 cursor-pointer group select-none">
-        <span class="text-xs font-semibold transition-colors duration-200 {active ? 'text-md-on-surface font-bold' : 'text-md-on-surface-variant group-hover:text-md-on-surface'}">
-            {label}
-        </span>
-        <div class="relative shrink-0">
-            <!-- Der Haken folgt der Einstellung, nicht dem Klick: Wer die Rückfrage abbricht, hat nichts geändert. -->
-            <input type="checkbox" class="sr-only" checked={active} onchange={(e) => { e.currentTarget.checked = active; onToggle(); }}>
-            <div class="block w-9 h-5 rounded-md-full transition-colors duration-200 {active ? 'bg-md-primary' : 'bg-md-outline-variant group-hover:bg-md-outline'}"></div>
-            <div class="dot absolute left-0.5 top-0.5 bg-white w-4 h-4 rounded-md-full transition-all duration-200 shadow-sm {active ? 'translate-x-4' : 'translate-x-0'}"></div>
-        </div>
+{#snippet schalter(name: string, hinweis: string, an: boolean, umschalten: () => void)}
+    <label title={hinweis} class="flex items-center justify-between gap-4 cursor-pointer">
+        <span class="text-body-large">{name}</span>
+        <!-- Der Schalter folgt der Einstellung, nicht dem Klick: Wer die Rückfrage abbricht, hat nichts geändert. -->
+        <input type="checkbox" role="switch" class="schalter" checked={an} onchange={(e) => { e.currentTarget.checked = an; umschalten(); }}>
     </label>
 {/snippet}
 
-{#snippet stepper(wert: number, minus: () => void, plus: () => void)}
-    <div class="flex items-center gap-2 bg-md-surface-lowest border border-md-outline-variant/30 rounded-md-medium p-0.5">
-        <button class="w-8 h-8 flex items-center justify-center font-bold text-md-on-surface hover:bg-md-surface-high/50 rounded-md-full transition-colors cursor-pointer" onclick={minus}>-</button>
-        <span class="text-xs font-extrabold text-md-on-surface w-6 text-center">{wert}</span>
-        <button class="w-8 h-8 flex items-center justify-center font-bold text-md-on-surface hover:bg-md-surface-high/50 rounded-md-full transition-colors cursor-pointer" onclick={plus}>+</button>
+{#snippet zaehler(name: string, wert: number, aendere: (um: number) => void)}
+    <div class="flex items-center justify-between gap-4">
+        <span class="text-body-large">{name}</span>
+        <div class="flex items-center">
+            <button type="button" class="symbolknopf" aria-label="{name}: eins weniger" onclick={() => aendere(-1)}><span class="material-symbols-rounded">remove</span></button>
+            <span class="w-8 text-center text-title-medium" aria-live="polite">{wert}</span>
+            <button type="button" class="symbolknopf" aria-label="{name}: eins mehr" onclick={() => aendere(1)}><span class="material-symbols-rounded">add</span></button>
+        </div>
     </div>
+{/snippet}
+
+{#snippet abschnitt(titel: string)}
+    <h3 class="mb-3 text-title-small text-md-on-surface-variant">{titel}</h3>
 {/snippet}
 
 <!-- Einklappbares Panel mit allen Verteilungs-Einstellungen. Öffnet über den
      "Einstellungen"-Knopf in der Werkzeugleiste (aria-controls verweist hierher). -->
 {#if uiState.showDistributionSettings && domainState.darfEinteilen}
-    <div id="verteilungs-einstellungen" class="bg-md-surface-low border border-md-outline-variant/30 rounded-md-medium p-4 mt-2 grid gap-x-8 gap-y-6 sm:grid-cols-2 xl:grid-cols-4">
-
-        <!-- Klassen & Grösse -->
+    {@const typ = uiState.activeTab}
+    <div id="verteilungs-einstellungen" class="flaeche p-6 mt-3 grid gap-x-10 gap-y-6 md:grid-cols-2 2xl:grid-cols-4 print:hidden">
         <section>
-            <h3 class="text-[11px] uppercase tracking-wider font-bold text-md-on-surface-variant mb-3 font-google">
-                Klassen ({uiState.activeTab === 'R' ? (isJ5 ? 'Gym' : 'R') : (isJ5 ? 'Fö' : 'H')})
-            </h3>
+            {@render abschnitt(`Klassen (${isJ5 ? (typ === 'R' ? 'Gymnasium' : 'Förderklasse') : (typ === 'R' ? 'Realschule' : 'Hauptschule')})`)}
+            {@render zaehler('Anzahl Klassen', typ === 'R' ? domainState.numR : domainState.numH, aendereKlassenzahl)}
+            {#if isJ5}
+                {@const plaetze = typ === 'R' ? domainState.defaultMaxGym : domainState.defaultMaxFoe}
+                {@render zaehler('Plätze je Klasse', plaetze, um => domainState.updateDefaultClassCapacity(typ, plaetze + um))}
+            {/if}
+        </section>
+
+        <section>
+            {@render abschnitt('Gewicht der Wünsche')}
+            <div class="gruppe" role="group" aria-label="Gewicht der Wünsche">
+                {@render gewicht('Ausgewogen', 'ausgewogen', 'Wünsche und eine gute Mischung der Klassen zählen gleich viel.')}
+                {@render gewicht('Bevorzugt', 'hoch', 'Wünsche wiegen schwerer als die Mischung. Kleine Abweichungen dort sind erlaubt.')}
+                {@render gewicht('Absolut', 'absolut', 'Wünsche gehen über alles. Die Mischung der Klassen ist Nebensache.')}
+            </div>
+        </section>
+
+        <section>
+            {@render abschnitt('Mischung der Klassen')}
             <div class="flex flex-col gap-3">
-                <div class="flex items-center justify-between gap-3">
-                    <span class="text-xs font-semibold text-md-on-surface-variant">Anzahl Klassen</span>
-                    {@render stepper(
-                        uiState.activeTab === 'R' ? domainState.numR : domainState.numH,
-                        () => aendereKlassenzahl(-1),
-                        () => aendereKlassenzahl(1)
-                    )}
-                </div>
-                {#if isJ5}
-                    <div class="flex items-center justify-between gap-3">
-                        <span class="text-xs font-semibold text-md-on-surface-variant">Standardgröße</span>
-                        {@render stepper(
-                            uiState.activeTab === 'R' ? domainState.defaultMaxGym : domainState.defaultMaxFoe,
-                            () => domainState.updateDefaultClassCapacity(uiState.activeTab, (uiState.activeTab === 'R' ? domainState.defaultMaxGym : domainState.defaultMaxFoe) - 1),
-                            () => domainState.updateDefaultClassCapacity(uiState.activeTab, (uiState.activeTab === 'R' ? domainState.defaultMaxGym : domainState.defaultMaxFoe) + 1)
-                        )}
-                    </div>
+                {#if typ === 'R' && !isJ5}
+                    {@render schalter('Höchstens 15 BKU-Kinder', 'Hält die Grenze in jeder Klasse ein, auch wenn dafür ein Wunsch unter BKU-Kindern offen bleibt.',
+                        bkuActive, () => stelleUm(() => { domainState.settingsR.strengesBkuLimit = !domainState.settingsR.strengesBkuLimit; }))}
+                {/if}
+                {@render schalter('Jungen und Mädchen', 'Verteilt Jungen und Mädchen gleichmäßig auf alle Klassen.', geschlechtActive, () => stelleUm(() => {
+                    const einstellung = typ === 'R' ? domainState.settingsR : domainState.settingsH;
+                    einstellung.geschlechtAusgleichen = !einstellung.geschlechtAusgleichen;
+                }))}
+                {#if typ === 'R' && !isJ5}
+                    {@render schalter('Spanisch', 'Verteilt die Spanisch-Kinder gleichmäßig auf alle Klassen.',
+                        spanischActive, () => stelleUm(() => { domainState.settingsR.spanischAusgleichen = !domainState.settingsR.spanischAusgleichen; }))}
                 {/if}
             </div>
         </section>
 
-        <!-- Wunsch-Gewichtung -->
         <section>
-            <h3 class="text-[11px] uppercase tracking-wider font-bold text-md-on-surface-variant mb-3 font-google">Wunsch-Priorität</h3>
-            <div class="inline-flex flex-wrap p-1 bg-md-surface-lowest rounded-md-full border border-md-outline-variant/30 shadow-inner" role="group" aria-label="Wunsch-Priorität">
-                {@render priorityButton('Ausgewogen', 'balance', 'ausgewogen', 'Ausgewogen: Standard-Einstellung. Schülerwünsche und ausgeglichene Klassen (Geschlecht/Kurse) werden gleichwertig behandelt.')}
-                {@render priorityButton('Bevorzugt', 'star', 'hoch', 'Bevorzugt: Schülerwünsche wiegen schwerer als eine perfekte Klassenmischung. Geringfügige Abweichungen in den Kriterien werden geduldet.')}
-                {@render priorityButton('Absolut', 'priority_high', 'absolut', 'Absolut (Wünsche über alles): Der Algorithmus versucht Wünsche um jeden Preis zu erfüllen. Die Klassenmischung ist weitgehend sekundär.')}
-            </div>
-        </section>
-
-        <!-- Mischungskriterien -->
-        <section>
-            <h3 class="text-[11px] uppercase tracking-wider font-bold text-md-on-surface-variant mb-3 font-google">Klassen-Mix</h3>
+            {@render abschnitt('IB-Kinder auf mehrere Klassen verteilen')}
             <div class="flex flex-col gap-3">
-                {#if uiState.activeTab === 'R' && !isJ5}
-                    {@render mixToggle(
-                        'Strenges BKU-Limit',
-                        'Sichert gleiche Bedingungen; zerreißt aber BKU-Freundschaftswünsche, falls voll.',
-                        bkuActive,
-                        () => stelleUm(() => { domainState.settingsR.strengesBkuLimit = !domainState.settingsR.strengesBkuLimit; })
-                    )}
-                {/if}
-                {@render mixToggle(
-                    'Geschlechter-Mix',
-                    'Versucht Jungen und Mädchen gleichmäßig auf alle Klassen aufzuteilen.',
-                    geschlechtActive,
-                    () => stelleUm(() => {
-                        if (uiState.activeTab === 'R') domainState.settingsR.geschlechtAusgleichen = !domainState.settingsR.geschlechtAusgleichen;
-                        else domainState.settingsH.geschlechtAusgleichen = !domainState.settingsH.geschlechtAusgleichen;
-                    })
-                )}
-                {#if uiState.activeTab === 'R' && !isJ5}
-                    {@render mixToggle(
-                        'Spanisch-Mix',
-                        'Verteilt Schüler mit Französisch/Spanisch-Wunsch gleichmäßig auf die Realschulen.',
-                        spanischActive,
-                        () => stelleUm(() => { domainState.settingsR.spanischAusgleichen = !domainState.settingsR.spanischAusgleichen; })
-                    )}
-                {/if}
-            </div>
-        </section>
-
-        <!-- IB / FSP -->
-        <section>
-            <h3 class="text-[11px] uppercase tracking-wider font-bold text-md-on-surface-variant mb-3 font-google">IB-Verteilung</h3>
-            <div class="flex flex-col gap-3">
-                {@render mixToggle(
-                    `${isJ5 ? 'Gymnasium' : 'Realschule'} aufteilen`,
-                    'Aktiv: IB-Schüler werden auf mehrere Klassen verteilt. Inaktiv: alle in einer Sammelklasse gebündelt.',
-                    domainState.fspSplitModeR,
-                    () => stelleUm(() => { domainState.fspSplitModeR = !domainState.fspSplitModeR; }, 'R')
-                )}
-                {@render mixToggle(
-                    `${isJ5 ? 'Förderstufe' : 'Hauptschule'} aufteilen`,
-                    'Aktiv: IB-Schüler werden auf mehrere Klassen verteilt. Inaktiv: alle in einer Sammelklasse gebündelt.',
-                    domainState.fspSplitModeH,
-                    () => stelleUm(() => { domainState.fspSplitModeH = !domainState.fspSplitModeH; }, 'H')
-                )}
+                {@render schalter(isJ5 ? 'Gymnasium' : 'Realschule', 'Aus: Alle IB-Kinder kommen in eine gemeinsame Klasse.',
+                    domainState.fspSplitModeR, () => stelleUm(() => { domainState.fspSplitModeR = !domainState.fspSplitModeR; }, 'R'))}
+                {@render schalter(isJ5 ? 'Förderklasse' : 'Hauptschule', 'Aus: Alle IB-Kinder kommen in eine gemeinsame Klasse.',
+                    domainState.fspSplitModeH, () => stelleUm(() => { domainState.fspSplitModeH = !domainState.fspSplitModeH; }, 'H'))}
             </div>
         </section>
     </div>

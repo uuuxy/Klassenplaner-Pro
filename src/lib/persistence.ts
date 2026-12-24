@@ -220,7 +220,7 @@ export function saveStateToLocalStorage(domainState: DomainState, uiState: UISta
             uiState.speicherGestoert = true;
             toastState.add(
                 'Achtung: Der Browser kann den Plan nicht zwischenspeichern (Speicher voll oder gesperrt). ' +
-                'Ohne Sicherung ist er nach dem Schließen weg. Bitte über „Projekt speichern“ als Datei sichern!',
+                'Ohne Sicherung ist er nach dem Schließen weg. Bitte im Menü über „Plan als Datei sichern“ aufheben!',
                 'error',
                 0
             );

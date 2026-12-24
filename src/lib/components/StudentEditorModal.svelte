@@ -1,406 +1,216 @@
 <script lang="ts">
-    import { fly, fade } from 'svelte/transition';
+    import { tick } from 'svelte';
     import type { Student } from '../types';
-    import { untrack } from 'svelte';
-    import { domainState } from '../state/index';
+    import { getEffectiveSize } from '../algorithm/klassen';
+    import { domainState, uiState } from '../state/index';
+    import { toastState } from '../toast.svelte';
+    import ConfirmModal from './ConfirmModal.svelte';
+    import Dialog from './Dialog.svelte';
+    import Speicherstand from './Speicherstand.svelte';
+    import { WUNSCHTEXT } from './Wunschmarke.svelte';
 
-    let {
-        student = null as Partial<Student> | null,
-        onClose,
-        onSave,
-        activeTab = 'R'
-    }: {
-        student?: Partial<Student> | null;
-        onClose: () => void;
-        onSave: (data: Partial<Student>) => void;
-        activeTab?: 'R' | 'H';
-    } = $props();
+    /**
+     * Ein Kind bearbeiten oder hinzufügen.
+     *
+     * Bei einem Kind aus der Liste gilt jede Angabe sofort, wie überall sonst im Programm: Wer ein Feld
+     * verlässt oder etwas ankreuzt, hat es gespeichert, und Rückgängig nimmt es einzeln zurück. Einen
+     * Knopf zum Speichern gibt es nicht, also kann ihn auch niemand vergessen.
+     *
+     * Ein neues Kind entsteht erst mit „Hinzufügen“: Ohne Namen kann es nicht in der Liste stehen.
+     */
+    type Textfeld = 'vorname' | 'nachname' | 'alteKlasse' | 'grundschule' | 'schulzweigempfehlung' | 'w1' | 'w2' | 'w3' | 'dn1' | 'dn2';
 
-    let isEdit = $derived(!!student && !!student.id);
+    const id = uiState.editingId;
+    let istNeu = $derived(id === null);
+    const suche = () => domainState.rawStudentsData.find(s => s.id === id);
+    let kind = $derived(suche());
+    let neu = $state<Partial<Student>>({ geschlecht: 'M', schulform: uiState.activeTab, zugewiesenZu: null, customTags: {} });
+    let angaben = $derived<Partial<Student>>(kind ?? neu);
+    let begonnen = $state(false);
+    let fragtNach = $state(false);
 
-    let formData = $state<Partial<Student>>(untrack(() => {
-        const base = student ? { ...student } : {
-            nachname: '',
-            vorname: '',
-            geschlecht: 'M',
-            alteKlasse: '',
-            w1: '',
-            w2: '',
-            w3: '',
-            dn1: '',
-            dn2: '',
-            schulform: activeTab,
-            bku: false,
-            spanisch: false,
-            hasFSP: false,
-            grundschule: '',
-            schulzweigempfehlung: '',
-            customTags: {}
-        };
-        if (!base.customTags) {
-            base.customTags = {};
+    let j5 = $derived(domainState.selectedProfile?.id === 'j5');
+    let zweige = $derived(j5 ? { R: 'Gymnasium', H: 'Förderklasse' } : { R: 'Realschule', H: 'Hauptschule' });
+    /** Klassen des gewählten Zweigs; steht er nicht fest, gibt es keine. */
+    let klassen = $derived(domainState.klassen.filter(k => k.typ === angaben.schulform));
+    let staende = $derived(kind ? domainState.wunschstand(kind) : []);
+    let namen = $derived(domainState.rawStudentsData.filter(s => s.id !== id).map(s => s.fullname).sort((a, b) => a.localeCompare(b, 'de')));
+
+    $effect(() => {
+        // Andere können es aus der Liste nehmen, während es hier offen ist, und Rückgängig kann es auch.
+        if (id !== null && !kind) {
+            toastState.add('Dieses Kind steht nicht mehr in der Liste.', 'warning');
+            uiState.closeEditor();
         }
-        if (domainState.selectedProfile?.tags) {
-            domainState.selectedProfile.tags.forEach((tag: string) => {
-                if (base.customTags && base.customTags[tag] === undefined) {
-                    base.customTags[tag] = false;
-                }
-            });
-        }
-        return base;
-    }));
+    });
 
-    /** Klassen des gewählten Zweigs; "schwebend" hat keine. */
-    let waehlbareKlassen = $derived(domainState.klassen.filter(k => k.typ === formData.schulform));
-
-    /** Nach einem Zweigwechsel passt die alte Klasse nicht mehr – zurück auf "automatisch". */
-    function schulformGewechselt() {
-        if (formData.zugewiesenZu && !waehlbareKlassen.some(k => k.name === formData.zugewiesenZu)) {
-            formData.zugewiesenZu = null;
-        }
+    function setze(aenderung: Partial<Student>) {
+        if (id === null) Object.assign(neu, aenderung);
+        else domainState.updateStudent(id, aenderung);
     }
 
-    function handleSubmit(e: Event) {
+    /** Das Feld zeigt danach, was wirklich gespeichert ist: Leerzeichen fallen weg, ein eindeutiger Name wird ergänzt. */
+    async function zeigeGespeichertes(feld: HTMLInputElement | HTMLSelectElement, name: keyof Student) {
+        await tick();
+        const s = suche();
+        if (s) feld.value = String(s[name] ?? '');
+    }
+
+    /** Kommt auch noch, wenn das Fenster samt Feld gerade verschwindet. `kind` rechnet dann nicht mehr nach. */
+    function verlasse(feld: HTMLInputElement, name: Textfeld) {
+        const s = suche();
+        if (!s) return;
+        const leer = feld.value.trim() === '' && (name === 'vorname' || name === 'nachname');
+        if (!leer && feld.value !== (s[name] ?? '')) setze({ [name]: feld.value });
+        void zeigeGespeichertes(feld, name);
+    }
+
+    function fuegeHinzu(e: SubmitEvent) {
         e.preventDefault();
-        onSave(formData);
+        if (id !== null) return;
+        domainState.addStudent($state.snapshot(neu));
+        uiState.closeEditor();
+    }
+
+    function schliesse() {
+        // Esc verlässt das Feld nicht von selbst, und was darin steht, soll gelten.
+        (document.activeElement as HTMLElement | null)?.blur();
+        if (istNeu && begonnen) fragtNach = true;
+        else uiState.closeEditor();
     }
 </script>
 
-<!-- svelte-ignore a11y_click_events_have_key_events -->
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="modal-backdrop" transition:fade={{duration: 200}} onclick={onClose}>
-    <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="modal-content" transition:fly={{y: 20, duration: 300}} onclick={e => e.stopPropagation()}>
-        <header class="modal-header font-google">
-            <h2 class="font-google font-bold">{isEdit ? 'Schüler bearbeiten' : 'Neuen Schüler hinzufügen'}</h2>
-            <button class="close-btn" onclick={onClose} aria-label="Schließen">
-                <span class="material-symbols-rounded">close</span>
-            </button>
-        </header>
+<!-- Ein neues Kind steht noch nirgends. Beim Schließen des Fensters wäre das Getippte weg. -->
+<svelte:window onbeforeunload={(e) => { if (istNeu && begonnen) e.preventDefault(); }} />
 
-        <form onsubmit={handleSubmit} class="modal-form">
-            <div class="form-grid">
-                <div class="form-group">
-                    <label for="vorname">Vorname</label>
-                    <input type="text" id="vorname" bind:value={formData.vorname} required />
-                </div>
-                
-                <div class="form-group">
-                    <label for="nachname">Nachname</label>
-                    <input type="text" id="nachname" bind:value={formData.nachname} required />
-                </div>
+{#snippet text(name: Textfeld, beschriftung: string, wie: { pflicht?: boolean; ausListe?: boolean; hinweis?: string; fehler?: boolean } = {})}
+    <label class="feld">
+        <span>{beschriftung}{wie.pflicht ? ' *' : ''}</span>
+        <input
+            type="text" autocomplete="off" required={wie.pflicht} list={wie.ausListe ? 'alle-kinder' : undefined}
+            data-fokus={istNeu && name === 'vorname' ? '' : undefined}
+            value={angaben[name] ?? ''}
+            oninput={(e) => { if (istNeu) { neu[name] = e.currentTarget.value; begonnen = true; } }}
+            onchange={(e) => verlasse(e.currentTarget, name)}
+        >
+        {#if wie.hinweis}<small class={wie.fehler ? 'text-md-warnung' : ''}>{wie.hinweis}</small>{/if}
+    </label>
+{/snippet}
 
-                <div class="form-group">
-                    <label for="geschlecht">Geschlecht</label>
-                    <select id="geschlecht" bind:value={formData.geschlecht}>
-                        <option value="M">Männlich</option>
-                        <option value="W">Weiblich</option>
-                    </select>
-                </div>
+{#snippet wunsch(name: Textfeld, beschriftung: string, stand: (typeof staende)[number] = null)}
+    {@const unbekannt = !!angaben[name] && domainState.isUnknownName(angaben[name])}
+    {@render text(name, beschriftung, {
+        ausListe: true, fehler: unbekannt,
+        hinweis: unbekannt && !istNeu ? 'Steht nicht in der Schülerliste' : stand ? WUNSCHTEXT[stand] : ''
+    })}
+{/snippet}
 
-                <div class="form-group">
-                    <label for="schulform">Schulform</label>
-                    <select id="schulform" bind:value={formData.schulform} onchange={schulformGewechselt}>
-                        <option value="R">{domainState.selectedProfile?.id === 'j5' ? 'Gymnasium' : 'Realschule'}</option>
-                        <option value="H">{domainState.selectedProfile?.id === 'j5' ? 'Förderklasse' : 'Hauptschule'}</option>
-                        <option value="schwebend">Ungeklärt / Schwebend</option>
-                    </select>
-                </div>
+{#snippet haken(beschriftung: string, an: boolean, tu: (an: boolean) => void, aus = false)}
+    <label class="flex items-center gap-3 min-h-10 text-body-large text-md-on-surface {aus ? 'opacity-38' : 'cursor-pointer'}">
+        <input type="checkbox" class="haken" checked={an} disabled={aus} onchange={(e) => tu(e.currentTarget.checked)}>{beschriftung}
+    </label>
+{/snippet}
 
-                <div class="form-group">
-                    <label for="alteKlasse">Alte Klasse</label>
-                    <input type="text" id="alteKlasse" bind:value={formData.alteKlasse} />
-                </div>
-
-                {#if domainState.klassen.length > 0 && domainState.darfEinteilen}
-                    <div class="form-group">
-                        <label for="zugewiesenZu">Neue Klasse</label>
-                        <select id="zugewiesenZu" bind:value={formData.zugewiesenZu} disabled={formData.schulform === 'schwebend'}>
-                            <option value={null}>Automatisch verteilen</option>
-                            {#each waehlbareKlassen as k (k.name)}
-                                <option value={k.name}>{domainState.anzeigeName(k.name)}</option>
-                            {/each}
-                        </select>
-                        <span class="form-hint">Eine gewählte Klasse wird fixiert und vom nächsten Durchlauf nicht mehr verändert.</span>
-                    </div>
-                {/if}
-
-                <div class="form-group">
-                    <label for="hasFSP">IB-Schüler (Förderschwerpunkt)</label>
-                    <div class="checkbox-wrapper">
-                        <input type="checkbox" id="hasFSP" bind:checked={formData.hasFSP} />
-                        <span>Ja</span>
-                    </div>
-                </div>
-
-                {#if domainState.selectedProfile?.showGS}
-                    <div class="form-group">
-                        <label for="grundschule">Abgebende Grundschule</label>
-                        <input type="text" id="grundschule" bind:value={formData.grundschule} />
-                    </div>
-                    <div class="form-group">
-                        <label for="schulzweigempfehlung">Schulzweigempfehlung</label>
-                        <input type="text" id="schulzweigempfehlung" bind:value={formData.schulzweigempfehlung} />
-                    </div>
-                {/if}
-            </div>
-
-            {#if domainState.selectedProfile?.id === 'j5'}
-                <div class="form-section">
-                    <h3>Spezifische Profile / Optionen</h3>
-                    <div class="form-grid">
-                        {#each domainState.selectedProfile.tags as tag}
-                            <div class="form-group">
-                                <label for="tag-{tag}">{tag}</label>
-                                <div class="checkbox-wrapper">
-                                    <input 
-                                        type="checkbox" 
-                                        id="tag-{tag}" 
-                                        bind:checked={formData.customTags![tag]} 
-                                    />
-                                    <span>Ja</span>
-                                </div>
-                            </div>
+<Dialog titel={kind ? `${kind.vorname} ${kind.nachname}` : 'Kind hinzufügen'} breite="max-w-2xl" onZu={schliesse}>
+    <datalist id="alle-kinder">{#each namen as name}<option value={name}></option>{/each}</datalist>
+    <form id="kind" class="flex flex-col gap-6 pt-2" onsubmit={fuegeHinzu}>
+        <div class="grid sm:grid-cols-2 gap-x-4 gap-y-5">
+            {@render text('vorname', 'Vorname', { pflicht: true })}
+            {@render text('nachname', 'Nachname', { pflicht: true })}
+            <label class="feld">
+                <span>Schulzweig</span>
+                <select value={angaben.schulform} onchange={(e) => setze({ schulform: e.currentTarget.value, ...(istNeu ? { zugewiesenZu: null } : {}) })}>
+                    <option value="R">{zweige.R}</option>
+                    <option value="H">{zweige.H}</option>
+                    <option value="schwebend">Steht noch nicht fest</option>
+                </select>
+            </label>
+            {#if domainState.darfEinteilen && klassen.length > 0}
+                <label class="feld">
+                    <span>Neue Klasse</span>
+                    <select
+                        value={angaben.zugewiesenZu ?? ''}
+                        onchange={(e) => { setze({ zugewiesenZu: e.currentTarget.value || null }); void zeigeGespeichertes(e.currentTarget, 'zugewiesenZu'); }}
+                    >
+                        <option value="">Automatisch verteilen</option>
+                        {#each klassen as k (k.name)}
+                            <option value={k.name}>{domainState.anzeigeName(k.name)} ({getEffectiveSize(k)} von {k.max} Plätzen)</option>
                         {/each}
-                    </div>
-                </div>
-            {:else}
-                <div class="form-section">
-                    <h3>Spezielle Kurse (nur Realschule)</h3>
-                    <div class="form-grid">
-                        <div class="form-group">
-                            <label for="bku">BKU / Bili</label>
-                            <div class="checkbox-wrapper">
-                                <input type="checkbox" id="bku" bind:checked={formData.bku} disabled={formData.schulform === 'H'} />
-                                <span>Ja</span>
-                            </div>
-                        </div>
-                        <div class="form-group">
-                            <label for="spanisch">Spanisch</label>
-                            <div class="checkbox-wrapper">
-                                <input type="checkbox" id="spanisch" bind:checked={formData.spanisch} disabled={formData.schulform === 'H'} />
-                                <span>Ja</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                    </select>
+                    <small>{kind?.isLocked ? 'Fixiert, bleibt beim Neuwürfeln stehen' : 'Wählst du eine Klasse, wird das Kind dort fixiert'}</small>
+                </label>
             {/if}
+            <label class="feld">
+                <span>Geschlecht</span>
+                <select value={angaben.geschlecht} onchange={(e) => setze({ geschlecht: e.currentTarget.value })}>
+                    <option value="M">männlich</option>
+                    <option value="W">weiblich</option>
+                </select>
+                {#if kind?.geschlechtGeraten}
+                    <small class="text-md-warnung">Aus dem Vornamen geschätzt</small>
+                {/if}
+            </label>
+            {@render text('alteKlasse', 'Bisherige Klasse')}
+            {#if domainState.selectedProfile?.showGS}
+                {@render text('grundschule', 'Grundschule')}
+                {@render text('schulzweigempfehlung', 'Empfehlung der Grundschule')}
+            {/if}
+            {#if kind?.geschlechtGeraten}
+                <button type="button" class="knopf klein justify-self-start" onclick={() => setze({ geschlecht: kind.geschlecht })}>
+                    <span class="material-symbols-rounded">check</span>Geschlecht stimmt
+                </button>
+            {/if}
+        </div>
 
-            <div class="form-section">
-                <h3>Wünsche & Trennungen (Namen exakt eingeben)</h3>
-                <div class="form-grid">
-                    <div class="form-group">
-                        <label for="w1">Wunsch 1</label>
-                        <input type="text" id="w1" bind:value={formData.w1} placeholder="Max Mustermann" />
-                    </div>
-                    <div class="form-group">
-                        <label for="w2">Wunsch 2</label>
-                        <input type="text" id="w2" bind:value={formData.w2} placeholder="Erika Musterfrau" />
-                    </div>
-                    <div class="form-group">
-                        <label for="w3">Wunsch 3</label>
-                        <input type="text" id="w3" bind:value={formData.w3} placeholder="Optional" />
-                    </div>
-                    <div class="form-group">
-                        <label for="dn1">Trennung 1</label>
-                        <input type="text" id="dn1" bind:value={formData.dn1} placeholder="Name" />
-                    </div>
-                    <div class="form-group">
-                        <label for="dn2">Trennung 2</label>
-                        <input type="text" id="dn2" bind:value={formData.dn2} placeholder="Name" />
-                    </div>
-                </div>
+        <fieldset>
+            <legend class="mb-1 text-title-small">Merkmale</legend>
+            <div class="grid sm:grid-cols-2 gap-x-4">
+                {#if j5}
+                    {#each domainState.selectedProfile?.tags ?? [] as string[] as tag (tag)}
+                        {@render haken(tag, !!angaben.customTags?.[tag], an => setze({ customTags: { ...angaben.customTags, [tag]: an } }))}
+                    {/each}
+                {:else}
+                    {@const nurOben = angaben.schulform === 'H'}
+                    {@render haken('Bekenntnisunterricht (BKU)', !!angaben.bku, bku => setze({ bku }), nurOben)}
+                    {@render haken('Spanisch', !!angaben.spanisch, spanisch => setze({ spanisch }), nurOben)}
+                {/if}
+                {@render haken('Förderschwerpunkt (IB)', !!angaben.hasFSP, hasFSP => setze({ hasFSP }))}
             </div>
+        </fieldset>
 
-            <footer class="modal-footer">
-                <button type="button" class="btn-cancel" onclick={onClose}>Abbrechen</button>
-                <button type="submit" class="btn-primary">{isEdit ? 'Speichern' : 'Hinzufügen'}</button>
-            </footer>
-        </form>
-    </div>
-</div>
+        <fieldset>
+            <legend class="mb-4 text-title-small">Wünsche und Trennungen</legend>
+            <div class="grid sm:grid-cols-2 gap-x-4 gap-y-5">
+                {@render wunsch('w1', 'Wunsch 1', staende[0])}
+                {@render wunsch('dn1', 'Trennung 1')}
+                {@render wunsch('w2', 'Wunsch 2', staende[1])}
+                {@render wunsch('dn2', 'Trennung 2')}
+                {@render wunsch('w3', 'Wunsch 3', staende[2])}
+            </div>
+        </fieldset>
+    </form>
 
-<style>
-    .modal-backdrop {
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100vw;
-        height: 100vh;
-        background: rgba(15, 20, 30, 0.4);
-        backdrop-filter: blur(6px);
-        z-index: 1000;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        padding: 1rem;
-    }
+    {#snippet knoepfe()}
+        {#if kind}
+            <button type="button" class="knopf fehler mr-auto -ml-3" onclick={() => { uiState.zuLoeschen = kind; }}>
+                <span class="material-symbols-rounded">delete</span>Löschen
+            </button>
+            <Speicherstand />
+            <button type="button" class="knopf voll" onclick={schliesse}>Fertig</button>
+        {:else}
+            <button type="button" class="knopf" onclick={schliesse}>Abbrechen</button>
+            <button type="submit" form="kind" class="knopf voll">Hinzufügen</button>
+        {/if}
+    {/snippet}
+</Dialog>
 
-    .modal-content {
-        background: var(--color-md-surface-lowest);
-        border: 1px solid var(--color-md-outline-variant);
-        border-radius: var(--radius-md-large);
-        width: 100%;
-        max-width: 600px;
-        max-height: 90vh;
-        overflow-y: auto;
-        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
-    }
-
-    .modal-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: 1.5rem 1.5rem 1rem 1.5rem;
-        background: var(--color-md-surface-lowest);
-        border-bottom: 1px solid var(--color-md-outline-variant);
-        position: sticky;
-        top: 0;
-        z-index: 10;
-    }
-
-    .modal-header h2 {
-        margin: 0;
-        font-size: 1.25rem;
-        color: var(--color-md-on-surface);
-    }
-
-    .close-btn {
-        background: none;
-        border: none;
-        color: var(--color-md-on-surface-variant);
-        cursor: pointer;
-        padding: 6px;
-        border-radius: 9999px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        transition: background-color 0.2s, color 0.2s;
-    }
-
-    .close-btn:hover {
-        background-color: var(--color-md-surface-low);
-        color: var(--color-md-on-surface);
-    }
-
-    .modal-form {
-        padding: 1.5rem;
-        display: flex;
-        flex-direction: column;
-        gap: 1.5rem;
-    }
-
-    .form-section h3 {
-        margin: 0 0 1rem 0;
-        font-size: 0.95rem;
-        font-weight: 600;
-        font-family: 'Outfit', sans-serif;
-        color: var(--color-md-primary);
-        border-bottom: 1px solid var(--color-md-outline-variant);
-        padding-bottom: 0.5rem;
-    }
-
-    .form-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 1rem;
-    }
-
-    .form-group {
-        display: flex;
-        flex-direction: column;
-        gap: 0.375rem;
-    }
-
-    .form-group label {
-        font-size: 0.75rem;
-        font-weight: 600;
-        color: var(--color-md-on-surface-variant);
-    }
-
-    .form-hint {
-        font-size: 0.7rem;
-        color: var(--color-md-on-surface-variant);
-        line-height: 1.3;
-    }
-
-    .form-group input[type="text"],
-    .form-group select {
-        padding: 0.625rem 0.875rem;
-        border: 1px solid var(--color-md-outline);
-        border-radius: var(--radius-md-extra-small);
-        background: var(--color-md-surface-lowest);
-        color: var(--color-md-on-surface);
-        font-size: 0.875rem;
-        transition: border-color 0.2s, box-shadow 0.2s;
-    }
-
-    .form-group input[type="text"]:focus,
-    .form-group select:focus {
-        outline: none;
-        border-color: var(--color-md-primary);
-        box-shadow: 0 0 0 2px rgba(11, 87, 208, 0.15);
-    }
-
-    .checkbox-wrapper {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        height: 38px;
-    }
-
-    .checkbox-wrapper input[type="checkbox"] {
-        accent-color: var(--color-md-primary);
-        width: 18px;
-        height: 18px;
-        cursor: pointer;
-    }
-
-    .checkbox-wrapper span {
-        font-size: 0.875rem;
-        color: var(--color-md-on-surface);
-    }
-
-    .modal-footer {
-        display: flex;
-        justify-content: flex-end;
-        gap: 0.75rem;
-        padding-top: 1.5rem;
-        border-top: 1px solid var(--color-md-outline-variant);
-        margin-top: 0.5rem;
-    }
-
-    .btn-cancel {
-        padding: 0.625rem 1.25rem;
-        background: transparent;
-        border: 1px solid var(--color-md-outline);
-        border-radius: var(--radius-md-full);
-        color: var(--color-md-primary);
-        cursor: pointer;
-        font-weight: 600;
-        font-size: 0.875rem;
-        transition: background-color 0.2s;
-    }
-
-    .btn-cancel:hover {
-        background-color: var(--color-md-surface-low);
-    }
-
-    .btn-primary {
-        padding: 0.625rem 1.5rem;
-        background: var(--color-md-primary);
-        border: none;
-        border-radius: var(--radius-md-full);
-        color: var(--color-md-on-primary);
-        cursor: pointer;
-        font-weight: 600;
-        font-size: 0.875rem;
-        transition: background-color 0.2s, box-shadow 0.2s;
-    }
-
-    .btn-primary:hover {
-        background-color: #0b57d0f0;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-    }
-</style>
+<ConfirmModal
+    show={fragtNach}
+    title="Angaben verwerfen?"
+    message="Das Kind steht noch nicht in der Liste. Erst „Hinzufügen“ nimmt es auf."
+    confirmText="Verwerfen"
+    cancelText="Weiter bearbeiten"
+    loescht
+    onConfirm={() => uiState.closeEditor()}
+    onCancel={() => fragtNach = false}
+/>

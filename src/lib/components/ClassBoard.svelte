@@ -6,8 +6,8 @@
 
     let boardEl = $state<HTMLDivElement>();
 
-    // Eine Spaltenbreite (350px) plus Abstand (24px).
-    const SPALTENSCHRITT = 374;
+    // Eine Spaltenbreite (340px) plus Abstand (12px).
+    const SPALTENSCHRITT = 352;
 
     function scrolle(richtung: 'left' | 'right') {
         boardEl?.scrollBy({ left: richtung === 'left' ? -SPALTENSCHRITT : SPALTENSCHRITT, behavior: 'smooth' });
@@ -64,28 +64,21 @@
             selbst tun das.
         -->
         {#if ueberlaeuft}
-            <div class="sticky top-1/2 z-30 h-0 pointer-events-none print:hidden">
-                <button
-                    onclick={() => scrolle('left')}
-                    class="pointer-events-auto absolute left-3 -translate-y-1/2 bg-white/95 hover:bg-md-primary hover:text-white text-md-primary shadow-md border border-md-outline-variant/30 rounded-full w-10 h-10 flex items-center justify-center cursor-pointer transition-all hover:scale-105 active:scale-95"
-                    aria-label="Nach links scrollen"
-                >
-                    <span class="material-symbols-rounded text-[24px]">chevron_left</span>
-                </button>
-                <button
-                    onclick={() => scrolle('right')}
-                    class="pointer-events-auto absolute right-3 -translate-y-1/2 bg-white/95 hover:bg-md-primary hover:text-white text-md-primary shadow-md border border-md-outline-variant/30 rounded-full w-10 h-10 flex items-center justify-center cursor-pointer transition-all hover:scale-105 active:scale-95"
-                    aria-label="Nach rechts scrollen"
-                >
-                    <span class="material-symbols-rounded text-[24px]">chevron_right</span>
-                </button>
+            <div class="sticky top-1/2 z-30 h-0 pointer-events-none">
+                <!-- Die Namen der Zeichen stehen ausgeschrieben da: Der Zuschnitt der Schrift sucht im Quelltext nach ihnen. -->
+                {#each [['left', 'left-2', 'chevron_left', 'Nach links'], ['right', 'right-2', 'chevron_right', 'Nach rechts']] as const as [richtung, platz, icon, text] (richtung)}
+                    <button
+                        type="button"
+                        class="symbolknopf absolute {platz} -translate-y-1/2 pointer-events-auto bg-md-surface-high drop-shadow-md"
+                        onclick={() => scrolle(richtung)} aria-label={text} title={text}
+                    >
+                        <span class="material-symbols-rounded">{icon}</span>
+                    </button>
+                {/each}
             </div>
         {/if}
 
-        <div
-            bind:this={boardEl}
-            class="flex flex-row flex-nowrap gap-6 overflow-x-auto pb-4 mt-4 snap-x scroll-smooth print:block print:overflow-x-visible"
-        >
+        <div bind:this={boardEl} class="flex gap-3 overflow-x-auto pb-2 snap-x scroll-smooth">
             {#each spalten as klasse (klasse.name)}
                 <ClassColumn {klasse} />
             {/each}

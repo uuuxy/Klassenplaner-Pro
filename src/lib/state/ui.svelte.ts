@@ -11,7 +11,8 @@ export class UIState {
     searchHighlightedStudentId = $state<number | null>(null);
 
     isEditorOpen = $state(false);
-    editingStudent = $state<Partial<Student> | null>(null);
+    /** Nummer des Kindes, das im Fenster offen ist; `null` = dort entsteht ein neues. */
+    editingId = $state<number | null>(null);
 
     /**
      * Einklappbares Panel mit den Verteilungs-Einstellungen (Wunsch-Priorität,
@@ -40,6 +41,9 @@ export class UIState {
      * Karten – bei derselben Datei.
      */
     boardAnsicht = $state<BoardAnsicht>('uebersicht');
+
+    /** Dieses Kind soll gelöscht werden, die Rückfrage dazu steht offen. */
+    zuLoeschen = $state.raw<Student | null>(null);
 
     /** In der Übersicht angeklicktes Kind; seine Einzelheiten stehen in der Seitenspalte. */
     gewaehltId = $state<number | null>(null);
@@ -98,20 +102,21 @@ export class UIState {
     private _highlightTimer: ReturnType<typeof setTimeout> | null = null;
     private _scrollTimer: ReturnType<typeof setTimeout> | null = null;
 
+    /** Öffnet die Auswertung an der Stelle, an der die Hinweise stehen. */
+    zeigeHinweise() {
+        this.currentView = 'dashboard';
+        // Erst muss die Auswertung dastehen.
+        setTimeout(() => document.getElementById('hinweise')?.scrollIntoView({ behavior: 'smooth' }), 50);
+    }
+
     openEditor(student?: Student) {
-        if (student) {
-            // Auch die Merkmale kopieren: Sonst änderte schon das Ankreuzen im Dialog das Kind selbst,
-            // auch wenn danach jemand auf „Abbrechen" klickt.
-            this.editingStudent = { ...student, customTags: { ...student.customTags } };
-        } else {
-            this.editingStudent = null;
-        }
+        this.editingId = student?.id ?? null;
         this.isEditorOpen = true;
     }
 
     closeEditor() {
         this.isEditorOpen = false;
-        this.editingStudent = null;
+        this.editingId = null;
     }
 
     scrollToStudent(student: Student) {

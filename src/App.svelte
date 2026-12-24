@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { on } from 'svelte/events';
   import Dashboard from './lib/components/Dashboard.svelte';
   import Controls from './lib/components/Controls.svelte';
   import StatsPanel from './lib/components/StatsPanel.svelte';
@@ -6,6 +7,8 @@
   import DistributionSettings from './lib/components/DistributionSettings.svelte';
   import LiveStats from './lib/components/LiveStats.svelte';
   import PrintView from './lib/components/PrintView.svelte';
+  import Kachel from './lib/components/Kachel.svelte';
+  import Kopfleiste from './lib/components/Kopfleiste.svelte';
   import ThemeSchalter from './lib/components/ThemeSchalter.svelte';
   import ImportAssistent from './lib/components/ImportAssistent.svelte';
   import ConfirmModal from './lib/components/ConfirmModal.svelte';
@@ -15,6 +18,7 @@
   import StudentEditorModal from './lib/components/StudentEditorModal.svelte';
   import { uiState, domainState } from './lib/state/index';
   import { liesProjektdatei, liesSchuelerliste } from './lib/dateien';
+  import { toastState } from './lib/toast.svelte';
   import { pruefeAnderesFenster } from './lib/persistence';
 
   // $state, weil die Komponente durch die Runes unten im Runes-Modus läuft und
@@ -55,9 +59,26 @@
       if (projekt) domainState.importProject(projekt);
   }
 
+  // Wer mitten im Tippen schliesst, soll auch das letzte Feld gespeichert haben. Vor allen anderen
+  // (capture), damit die Serverfassung danach weiss, dass noch etwas unterwegs ist.
+  const verlasseFeld = () => (document.activeElement as HTMLElement | null)?.blur();
+  $effect(() => on(window, 'beforeunload', verlasseFeld, { capture: true }));
+
   function handleKeyDown(e: KeyboardEvent) {
       if (!(e.metaKey || e.ctrlKey) || uiState.angehalten) return;
       const taste = e.key.toLowerCase();
+
+      // Aus Gewohnheit gedrückt. Der Browser legte sonst die ganze Seite als Datei ab.
+      if (taste === 's' && domainState.isDataLoaded) {
+          e.preventDefault();
+          verlasseFeld();
+          if (uiState.speicherGestoert) domainState.exportProject();
+          else toastState.add('Alles ist gespeichert. Das geschieht bei jeder Änderung von selbst.', 'success');
+          return;
+      }
+
+      // Im Textfeld nimmt Strg+Z das Getippte zurück, wie überall sonst auch.
+      if ((e.target as Element).matches?.('input:not([type=checkbox])')) return;
 
       // Strg+Umschalt+Z und Strg+Y sind beide gebräuchlich – wir nehmen beide an.
       const willWiederherstellen = (taste === 'z' && e.shiftKey) || taste === 'y';
@@ -82,6 +103,7 @@
 -->
 <svelte:window
   onkeydown={handleKeyDown}
+  onpagehide={verlasseFeld}
   onstorage={() => pruefeAnderesFenster(uiState)}
   onfocus={() => pruefeAnderesFenster(uiState)}
   onbeforeunload={(e) => { if (uiState.speicherGestoert && domainState.isDataLoaded) e.preventDefault(); }}
@@ -89,138 +111,70 @@
 
 <Toast />
 
-{#if domainState.selectedProfile === null}
-  <!-- Fullscreen Gatekeeper UI in clean Material Design 3 Look -->
-  <div class="fixed inset-0 bg-md-surface flex items-center justify-center p-6 z-2000 overflow-y-auto">
-    <div class="max-w-2xl w-full bg-md-surface-lowest border border-md-outline-variant/30 rounded-md-large shadow-lg p-8 md:p-12 text-center flex flex-col items-center">
-      <span class="material-symbols-rounded text-[64px] text-md-primary mb-6">school</span>
-      <h1 class="text-3xl font-extrabold text-md-on-surface mb-3 font-google tracking-tight">Neues Einteilungs-Projekt starten</h1>
-      <p class="text-md-on-surface-variant text-sm max-w-md mb-10 leading-relaxed">
-        Willkommen beim Klassenplaner. Bitte wähle das Profil für dein Einteilungs-Projekt aus:
-      </p>
-      
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 w-full">
-        <!-- Card J5 -->
-        <button 
-          onclick={() => domainState.selectProfile('j5')}
-          class="flex flex-col items-center text-center p-8 bg-md-surface-low border border-md-outline-variant/20 hover:border-md-primary/50 hover:bg-md-primary/5 rounded-md-medium shadow-sm hover:shadow-md transition-all active:scale-98 cursor-pointer group text-inherit"
-        >
-          <span class="material-symbols-rounded text-[40px] text-md-primary mb-4 bg-md-primary-container p-4 rounded-full group-hover:scale-110 transition-transform">child_care</span>
-          <h3 class="text-lg font-bold text-md-on-surface mb-2 font-google">Jahrgang 5 Planer</h3>
-          <p class="text-xs text-md-on-surface-variant/80 leading-relaxed mb-4">
-            Für die Einteilung von Klassen der Orientierungsstufe (Gymnasium / Förderklasse).
-          </p>
-          <div class="flex flex-wrap justify-center gap-1 mt-auto">
-            <span class="bg-md-surface-high/50 text-md-on-surface-variant px-2.5 py-1 rounded-md-full text-[10px] font-bold">Grundschule</span>
-            <span class="bg-md-surface-high/50 text-md-on-surface-variant px-2.5 py-1 rounded-md-full text-[10px] font-bold">Bläser/Singklassen</span>
-          </div>
-        </button>
-
-        <!-- Card J7 -->
-        <button 
-          onclick={() => domainState.selectProfile('j7')}
-          class="flex flex-col items-center text-center p-8 bg-md-surface-low border border-md-outline-variant/20 hover:border-md-primary/50 hover:bg-md-primary/5 rounded-md-medium shadow-sm hover:shadow-md transition-all active:scale-98 cursor-pointer group text-inherit"
-        >
-          <span class="material-symbols-rounded text-[40px] text-md-primary mb-4 bg-md-primary-container p-4 rounded-full group-hover:scale-110 transition-transform">school</span>
-          <h3 class="text-lg font-bold text-md-on-surface mb-2 font-google">Jahrgang 7 Planer</h3>
-          <p class="text-xs text-md-on-surface-variant/80 leading-relaxed mb-4">
-            Für die Differenzierung ab Klasse 7 (Realschule / Hauptschule).
-          </p>
-          <div class="flex flex-wrap justify-center gap-1 mt-auto">
-            <span class="bg-md-surface-high/50 text-md-on-surface-variant px-2.5 py-1 rounded-md-full text-[10px] font-bold">BKU / Bili</span>
-            <span class="bg-md-surface-high/50 text-md-on-surface-variant px-2.5 py-1 rounded-md-full text-[10px] font-bold">Spanisch-Wahl</span>
-          </div>
-        </button>
+{#if domainState.isDataLoaded}
+  <Dashboard />
+  {#if uiState.currentView === 'board'}
+    <main class="px-6 max-sm:px-4 pb-4 print:hidden">
+      <Controls />
+      <DistributionSettings />
+      <div class="flex gap-3 items-start mt-3">
+        <div class="flex-1 min-w-0"><ClassBoard /></div>
+        <!-- Die Übersicht hat ihre eigene Seitenspalte und zeigt die Zahlen dort. -->
+        {#if uiState.showStatsPane && uiState.boardAnsicht !== 'uebersicht'}
+          <aside class="flaeche hidden xl:block w-80 shrink-0 p-4 sticky top-3"><LiveStats /></aside>
+        {/if}
       </div>
-      <div class="mt-8"><Herkunft /></div>
-    </div>
-  </div>
+    </main>
+    <!-- Auf Papier ersetzt PrintView das Karten-Board (siehe dort). -->
+    <PrintView />
+  {:else}
+    <StatsPanel />
+  {/if}
 {:else}
-  <main class="max-w-450 mx-auto min-h-screen px-4 pb-8">
-    <!-- Bei geladenen Daten übernimmt die App-Bar im Dashboard Logo und
-         Ansicht-Umschalter; der separate Header entfällt (eine Leiste weniger). -->
-    {#if !domainState.isDataLoaded}
-      <header class="flex flex-col sm:flex-row justify-between items-center gap-4 mb-6 border-b border-md-outline-variant/30 pb-4 pt-4 print:hidden">
-        <h1 class="text-2xl font-bold text-md-primary tracking-tight m-0 font-google">
-          Klassenplaner <span class="text-md-secondary font-medium">Pro</span>
-        </h1>
-        <div class="flex items-center gap-1">
-          {#if domainState.anschluss}<domainState.anschluss.Kopf />{/if}
-          <ThemeSchalter />
-        </div>
-      </header>
-    {/if}
-
-    {#if domainState.isDataLoaded}
-      <div class="print:hidden">
-        <Dashboard />
+  <Kopfleiste zusatz={domainState.selectedProfile ? (domainState.selectedProfile.id === 'j5' ? 'Jahrgang 5' : 'Jahrgang 7') : ''}>
+    {#snippet rechts()}
+      {#if domainState.anschluss}<domainState.anschluss.Kopf />{/if}
+      <ThemeSchalter />
+    {/snippet}
+  </Kopfleiste>
+  <main class="px-6 max-sm:px-4 pt-[8vh] pb-8 flex flex-col items-center text-center">
+    {#if domainState.selectedProfile === null}
+      <h2 class="mb-8 text-headline-small">Welchen Jahrgang möchtest du einteilen?</h2>
+      <div class="flex flex-wrap justify-center gap-4">
+        <Kachel icon="child_care" name="Jahrgang 5" text="Gymnasium und Förderklasse, mit Grundschulgruppen, Bläser- und Singklasse" onWahl={() => domainState.selectProfile('j5')} />
+        <Kachel icon="school" name="Jahrgang 7" text="Realschule und Hauptschule, mit Bekenntnisunterricht und Spanisch" onWahl={() => domainState.selectProfile('j7')} />
       </div>
-      {#if uiState.currentView === 'board'}
-        <div class="print:hidden">
-          <Controls />
-          <DistributionSettings />
-        </div>
-        <!-- Auf Papier ersetzt PrintView das Karten-Board (siehe dort). -->
-        <PrintView />
-        <!-- Supporting Pane: Live-Analyse dockt auf breiten Bildschirmen rechts an -->
-        <div class="flex gap-4 items-start print:hidden">
-          <div class="flex-1 min-w-0">
-            <ClassBoard />
-          </div>
-          <!-- Die Übersicht hat ihre eigene Seitenspalte und zeigt die Live-Analyse dort. -->
-          {#if uiState.showStatsPane && uiState.boardAnsicht !== 'uebersicht'}
-            <aside class="hidden xl:block w-80 shrink-0 mt-4 print:hidden">
-              <LiveStats />
-            </aside>
+    {:else}
+      <div class="flaeche w-full max-w-xl p-10 max-sm:p-6 flex flex-col items-center">
+        <span class="mb-4 p-4 rounded-md-full bg-md-secondary-container text-md-on-secondary-container flex">
+          <span class="material-symbols-rounded text-[32px]">upload_file</span>
+        </span>
+        <h2 class="mb-2 text-headline-small">Womit möchtest du anfangen?</h2>
+        <p class="mb-8 max-w-md text-body-large text-md-on-surface-variant">
+          {domainState.anschluss
+            ? 'Lade die Schülerliste aus Excel oder als CSV. Danach steht sie sofort für alle bereit, die diesen Plan bearbeiten.'
+            : 'Lade eine Schülerliste aus Excel oder als CSV, oder öffne einen gesicherten Plan. Alle Daten bleiben auf diesem Rechner.'}
+        </p>
+        <input type="file" accept=".csv,.xlsx,.xls" class="hidden" bind:this={emptyFileInput} onchange={handleFile}>
+        <input type="file" accept=".json" class="hidden" bind:this={emptyProjectInput} onchange={handleProjectImport}>
+        <div class="flex flex-wrap justify-center gap-2">
+          <button type="button" class="knopf voll" onclick={() => emptyFileInput?.click()}>
+            <span class="material-symbols-rounded">upload_file</span>Schülerliste laden
+          </button>
+          {#if domainState.darfEinteilen}
+            <button type="button" class="knopf rand" onclick={() => emptyProjectInput?.click()}>
+              <span class="material-symbols-rounded">folder_open</span>Plan aus Datei öffnen
+            </button>
           {/if}
         </div>
-      {:else}
-        <StatsPanel />
-      {/if}
-    {:else}
-      <div class="mt-20 flex flex-col items-center justify-center text-center p-12 bg-md-surface-lowest rounded-md-large shadow-md border border-md-outline-variant/20 max-w-2xl mx-auto">
-          <span class="material-symbols-rounded text-[64px] text-md-primary mb-4">school</span>
-          <h2 class="text-2xl font-bold text-md-on-surface mb-2 font-google">Willkommen im Klassenplaner Pro</h2>
-          <p class="text-md-on-surface-variant mb-8 max-w-md text-sm leading-relaxed">
-              {domainState.anschluss
-                  ? `Noch liegt hier kein Plan für ${domainState.selectedProfile.title}. Lädt eine Person die Schülerliste (Excel oder CSV) hoch, steht er sofort für alle bereit.`
-                  : 'Öffne eine Schülerliste (Excel oder CSV) oder eine gespeicherte Projektdatei. Alle Daten bleiben auf diesem Rechner.'}
-          </p>
-          <div class="flex gap-4">
-              <input type="file" accept=".csv,.xlsx,.xls" class="hidden" bind:this={emptyFileInput} onchange={handleFile}>
-              <button 
-                  class="bg-md-primary hover:bg-md-primary/95 text-white font-semibold py-3 px-6 rounded-md-full shadow-md hover:shadow-lg transition-all active:scale-95 cursor-pointer flex items-center gap-2 text-sm"
-                  onclick={() => emptyFileInput?.click()}
-              >
-                  <span class="material-symbols-rounded text-[20px]">upload_file</span>
-                  CSV / Excel importieren
-              </button>
-              
-              <input type="file" accept=".json" class="hidden" bind:this={emptyProjectInput} onchange={handleProjectImport}>
-              {#if domainState.darfEinteilen}
-              <button 
-                  class="border border-md-outline hover:bg-md-primary/5 text-md-primary font-semibold py-3 px-6 rounded-md-full transition-all active:scale-95 cursor-pointer flex items-center gap-2 text-sm"
-                  onclick={() => emptyProjectInput?.click()}
-              >
-                  <span class="material-symbols-rounded text-[20px]">folder_open</span>
-                  Projekt laden
-              </button>
-              {/if}
-          </div>
-          <div class="mt-8 pt-6 border-t border-md-outline-variant/30 w-full text-center">
-              {#if !domainState.anschluss}
-              <button 
-                  onclick={() => domainState.selectProfile(null)}
-                  class="text-md-on-surface-variant hover:text-md-primary text-sm font-medium transition-colors flex items-center gap-1.5 justify-center mx-auto cursor-pointer"
-              >
-                  <span class="material-symbols-rounded text-[18px]">arrow_back</span>
-                  Falsches Profil? Zurück zur Auswahl
-              </button>
-              {/if}
-              <div class="mt-6"><Herkunft /></div>
-          </div>
+        {#if !domainState.anschluss}
+          <button type="button" class="knopf mt-6" onclick={() => domainState.selectProfile(null)}>
+            <span class="material-symbols-rounded">arrow_back</span>Anderer Jahrgang
+          </button>
+        {/if}
       </div>
     {/if}
+    <div class="mt-10"><Herkunft /></div>
   </main>
 {/if}
 
@@ -237,24 +191,29 @@
 />
 
 {#if uiState.isEditorOpen}
-  <StudentEditorModal 
-    student={uiState.editingStudent}
-    activeTab={uiState.activeTab}
-    onClose={() => uiState.closeEditor()}
-    onSave={(data) => domainState.saveEditorData(data)}
-  />
+  <StudentEditorModal />
 {/if}
 
+<ConfirmModal
+  show={uiState.zuLoeschen !== null}
+  title="{uiState.zuLoeschen?.fullname} löschen?"
+  message="Das Kind kommt aus der Schülerliste. Rückgängig holt es zurück."
+  confirmText="Löschen"
+  loescht
+  onConfirm={() => {
+    const { id } = uiState.zuLoeschen!;
+    uiState.zuLoeschen = null;
+    uiState.closeEditor();
+    domainState.deleteStudent(id);
+  }}
+  onCancel={() => uiState.zuLoeschen = null}
+/>
+
 {#if uiState.isLoading}
-  <div class="fixed inset-0 bg-black/40 backdrop-blur-[2px] flex items-center justify-center z-3000 pointer-events-auto">
-    <div class="bg-md-surface-lowest border border-md-outline-variant/30 rounded-md-medium shadow-lg p-6 max-w-xs w-full flex flex-col items-center text-center">
-      <div class="w-10 h-10 border-4 border-md-primary/30 border-t-md-primary rounded-full animate-spin mb-4"></div>
-      <p class="text-sm font-bold text-md-on-surface font-google">
-        {uiState.loadingMessage || 'Klassen werden berechnet...'}
-      </p>
-      <p class="text-[10px] text-md-on-surface-variant/80 mt-2">
-        Dies kann einen kurzen Moment dauern.
-      </p>
+  <div class="fixed inset-0 z-3000 flex items-center justify-center p-4 bg-black/32 print:hidden" role="status">
+    <div class="dialog max-w-xs p-6 flex-row items-center gap-5">
+      <span class="w-10 h-10 shrink-0 rounded-md-full border-4 border-md-secondary-container border-t-md-primary animate-spin"></span>
+      <span class="text-body-large">{uiState.loadingMessage || 'Klassen werden berechnet …'}</span>
     </div>
   </div>
 {/if}
@@ -271,7 +230,7 @@
     title="Plan in einem anderen Fenster geändert"
     message="Dieses Fenster zeigt einen älteren Stand und ist angehalten, damit nichts überschrieben wird. Beim Weiterarbeiten lädt es den neuesten Stand."
     confirmText="Hier weiterarbeiten"
-    cancelText={domainState.isDataLoaded ? 'Älteren Stand als Datei sichern' : ''}
+    cancelText={domainState.isDataLoaded ? 'Älteren Stand sichern' : ''}
     onConfirm={() => location.reload()}
     onCancel={() => domainState.exportProject()}
   />

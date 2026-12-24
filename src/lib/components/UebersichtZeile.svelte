@@ -15,8 +15,8 @@
     let passtZurSuche = $derived(student.fullname.toLowerCase().includes(uiState.searchQuery.toLowerCase()));
 
     const TON = {
-        selbst: 'bg-md-primary-container text-md-on-primary-container',
-        wunsch: 'bg-green-100 text-green-900 ring-1 ring-inset ring-green-600',
+        selbst: 'bg-md-secondary-container text-md-on-secondary-container',
+        wunsch: 'bg-md-erfolg-container text-md-on-erfolg-container ring-1 ring-inset ring-md-erfolg',
         trennung: 'bg-md-error-container text-md-on-error-container ring-1 ring-inset ring-md-error'
     };
 
@@ -46,7 +46,7 @@
     aria-pressed={gewaehlt}
     aria-label="{student.nachname}, {student.vorname}. {merkmale.join('. ')}"
     title={merkmale.join('\n')}
-    class="zeile relative px-1 flex items-center gap-1 leading-none rounded-sm border-l-3 cursor-pointer select-none text-md-on-surface hover:bg-md-surface-high outline-offset-[-2px] {ohneWunsch ? 'border-amber-600' : 'border-transparent'} {beziehung ? TON[beziehung] : ''} {passtZurSuche ? '' : 'opacity-25'} {uiState.searchHighlightedStudentId === student.id ? 'ring-2 ring-inset ring-md-primary' : ''}"
+    class="zeile antippbar relative px-1 flex items-center gap-1 leading-none rounded-md-extra-small border-l-3 -outline-offset-3 {ohneWunsch ? 'border-md-warnung' : 'border-transparent'} {beziehung ? TON[beziehung] : ''} {passtZurSuche ? '' : 'opacity-25'} {uiState.searchHighlightedStudentId === student.id ? 'ring-2 ring-inset ring-md-primary' : ''}"
     onclick={waehle}
     onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); waehle(); } }}
     ondragstart={(e) => beginneZiehen(e, student)}
@@ -56,10 +56,10 @@
     onblur={() => uiState.hoveredStudent = null}
 >
     <!-- leading-normal: truncate schneidet am Rand der Zeile ab, sonst fehlten die Unterlängen. -->
-    <span class="truncate flex-1 leading-normal {gewaehlt ? 'font-semibold' : ''}">{student.nachname}, {student.vorname}</span>
-    {#if konflikt}<span class="material-symbols-rounded text-[13px] text-md-error shrink-0">block</span>{/if}
-    {#if student.hasFSP}<span class="material-symbols-rounded text-[13px] opacity-70 shrink-0">accessibility</span>{/if}
-    {#if student.isLocked}<span class="material-symbols-rounded text-[12px] opacity-70 shrink-0">lock</span>{/if}
+    <span class="truncate flex-1 leading-normal {gewaehlt ? 'font-medium' : ''}">{student.nachname}, {student.vorname}</span>
+    {#if konflikt}<span class="material-symbols-rounded text-[14px] text-md-error">block</span>{/if}
+    {#if student.hasFSP}<span class="material-symbols-rounded text-[14px] opacity-70">accessibility</span>{/if}
+    {#if student.isLocked}<span class="material-symbols-rounded text-[13px] opacity-70">lock</span>{/if}
     <!-- Platz für zwei Zeichen, damit Schloss und Förderzeichen untereinander stehen. -->
     <span class="flex items-center justify-end gap-0.75 shrink-0 min-w-4.25">
         {#each staende as stand}{#if stand}<Wunschmarke {stand} />{/if}{/each}

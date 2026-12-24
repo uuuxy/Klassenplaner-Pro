@@ -51,7 +51,7 @@ export async function liesProjektdatei(datei: File, profilId: string | undefined
         ));
     } catch (e) {
         console.error('Projektdatei unbrauchbar:', e);
-        return melde(`„${datei.name}“ ist beschädigt oder keine Projektdatei des Klassenplaners. Projektdateien entstehen über „Projekt speichern“ und enden auf .json.`);
+        return melde(`„${datei.name}“ ist beschädigt oder kein Plan des Klassenplaners. Solche Dateien entstehen über „Plan als Datei sichern“ und enden auf .json.`);
     }
     const konflikt = jahrgangsKonflikt(projekt, profilId);
     return konflikt ? melde(konflikt) : projekt;

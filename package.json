@@ -45,8 +45,7 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@fontsource/outfit": "^5.3.1",
-    "@fontsource/roboto": "^5.3.1",
+    "@fontsource/google-sans": "^5.3.5",
     "material-symbols": "^0.51.0",
     "mobile-drag-drop": "^3.0.0-rc.0",
     "xlsx-js-style": "^1.2.0",

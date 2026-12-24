@@ -1,6 +1,7 @@
 <script lang="ts">
-    import Rahmen, { feld, karte, knopf } from './Rahmen.svelte';
-    import { Absage, frage, PLANNAME, sitzung, type Ich } from './sitzung.svelte';
+    import Kachel from '../lib/components/Kachel.svelte';
+    import Rahmen from './Rahmen.svelte';
+    import { abgemeldet, Absage, frage, PLANNAME, sitzung, type Ich } from './sitzung.svelte';
 
     /** Alles, was vor dem Plan kommt: anmelden, warten, auswählen. */
     let { phase, hinweis = '', onAngemeldet }: {
@@ -28,60 +29,55 @@
             laeuft = false;
         }
     }
-
-    const titel = 'm-0 text-2xl font-bold text-md-on-surface font-google';
-    const text = 'mt-2 mb-6 text-sm text-md-on-surface-variant leading-relaxed';
 </script>
-
-{#snippet kachel(ziel: string, icon: string, name: string, wozu: string)}
-    <a class="{karte} group w-64 p-8 flex flex-col items-center no-underline hover:border-md-primary/50 hover:shadow-lg transition-all" href={ziel}>
-        <span class="material-symbols-rounded text-[40px] text-md-primary mb-4 bg-md-primary-container p-4 rounded-full group-hover:scale-110 transition-transform">{icon}</span>
-        <span class="text-lg font-bold text-md-on-surface font-google">{name}</span>
-        <span class="mt-1 text-xs text-md-on-surface-variant">{wozu}</span>
-    </a>
-{/snippet}
 
 <Rahmen>
     {#if phase === 'planwahl'}
-        <section class="pt-[6vh] text-center">
-            <h2 class="{titel} mb-8">Willkommen, {sitzung.ich?.name}</h2>
-            <nav class="flex flex-wrap justify-center gap-6">
+        <section class="pt-[8vh] text-center">
+            <h2 class="mb-8 text-headline-small">Willkommen, {sitzung.ich?.name}</h2>
+            <nav class="flex flex-wrap justify-center gap-4">
                 {#each sitzung.ich?.plaene ?? [] as x (x.id)}
-                    {@render kachel(`/?plan=${x.id}`, x.id === 'j5' ? 'child_care' : 'school', PLANNAME[x.id], x.einteilen ? 'Klassen einteilen' : 'Schülerliste pflegen')}
+                    <Kachel ziel="/?plan={x.id}" icon={x.id === 'j5' ? 'child_care' : 'school'} name={PLANNAME[x.id]} text={x.einteilen ? 'Klassen einteilen' : 'Schülerliste pflegen'} />
                 {/each}
-                {#if sitzung.ich?.vergibtRollen}{@render kachel('/?rollen', 'manage_accounts', 'Rollen und Rechte', 'Wer mitarbeiten darf')}{/if}
+                {#if sitzung.ich?.vergibtRollen}<Kachel ziel="/?rollen" icon="manage_accounts" name="Rollen und Rechte" text="Wer mitarbeiten darf" />{/if}
             </nav>
         </section>
     {:else}
-        <section class="{karte} max-w-md mx-auto mt-[6vh] p-8 text-center" class:spaet={phase === 'laden' && !hinweis}>
-            <span class="material-symbols-rounded text-[56px] text-md-primary mb-3">school</span>
+        <section class="flaeche max-w-md mx-auto mt-[8vh] p-10 max-sm:p-6 text-center" class:spaet={phase === 'laden' && !hinweis}>
             {#if phase === 'laden'}
-                <p class="m-0 text-sm text-md-on-surface-variant" role="status">{hinweis || 'Einen Augenblick …'}</p>
+                <p class="text-body-large text-md-on-surface-variant" role="status">{hinweis || 'Einen Augenblick …'}</p>
             {:else if phase === 'anmelden'}
-                <h2 class={titel}>Anmelden</h2>
-                <p class={text}>
+                {#if abgemeldet}
+                    <p class="mb-6 px-4 py-3 rounded-md-medium bg-md-erfolg-container text-md-on-erfolg-container flex items-center gap-3 text-left" role="status">
+                        <span class="material-symbols-rounded text-[20px]">check_circle</span>Du bist abgemeldet. Alles ist gespeichert.
+                    </p>
+                {/if}
+                <h2 class="text-headline-small">Anmelden</h2>
+                <p class="mt-2 mb-8 text-body-large text-md-on-surface-variant">
                     {#if sitzung.start?.probe}Zum Ausprobieren: Anmeldename <b class="text-md-on-surface">admin</b>, Passwort <b class="text-md-on-surface">probe</b>
                     {:else}Mit deinem Schulkonto{/if}
                 </p>
-                <form class="text-left" onsubmit={anmelden}>
-                    <label class="block text-xs font-semibold text-md-on-surface-variant mb-4">Anmeldename
+                <form class="flex flex-col gap-6 text-left" onsubmit={anmelden}>
+                    <label class="feld">
+                        <span>Anmeldename</span>
                         <!-- svelte-ignore a11y_autofocus -->
-                        <input class={feld} type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus bind:value={kennung}>
+                        <input type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus bind:value={kennung}>
                     </label>
-                    <label class="block text-xs font-semibold text-md-on-surface-variant mb-6">Passwort
-                        <input class={feld} type="password" autocomplete="current-password" required bind:value={passwort}>
+                    <label class="feld">
+                        <span>Passwort</span>
+                        <input type="password" autocomplete="current-password" required bind:value={passwort}>
                     </label>
-                    {#if fehler}<p class="m-0 mb-4 text-sm text-md-error font-medium" role="alert">{fehler}</p>{/if}
-                    <button type="submit" class="{knopf} w-full" disabled={laeuft}>{laeuft ? 'Wird geprüft …' : 'Anmelden'}</button>
+                    {#if fehler}<p class="text-md-error" role="alert">{fehler}</p>{/if}
+                    <button type="submit" class="knopf voll" disabled={laeuft}>{laeuft ? 'Wird geprüft …' : 'Anmelden'}</button>
                 </form>
             {:else if phase === 'warten'}
-                <h2 class={titel}>Dir fehlt noch eine Rolle</h2>
-                <p class="{text} mb-0" role="status">
+                <h2 class="text-headline-small">Dir fehlt noch eine Rolle</h2>
+                <p class="mt-2 text-body-large text-md-on-surface-variant" role="status">
                     Die Schulleitung kann sie dir unter „Rollen und Rechte“ geben. Dann geht es hier von selbst weiter.
                 </p>
             {:else}
-                <p class="mt-0 mb-6 text-sm text-md-on-surface leading-relaxed" role="alert">{hinweis}</p>
-                <button type="button" class={knopf} onclick={() => location.reload()}>Neu laden</button>
+                <p class="mb-6 text-body-large" role="alert">{hinweis}</p>
+                <button type="button" class="knopf voll" onclick={() => location.reload()}>Neu laden</button>
             {/if}
         </section>
     {/if}

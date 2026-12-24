@@ -103,11 +103,59 @@ async function verbinde(adresse) {
     };
 }
 
+/**
+ * Läuft in der Seite und nennt jeden Text, der sich zu wenig von seinem Grund abhebt: unter 4,5 zu 1,
+ * bei großer Schrift und Zeichen unter 3 zu 1 (WCAG AA). Abgeblendetes zählt nicht, etwa was die Suche
+ * ausblendet oder gerade nicht zu bedienen ist.
+ */
+const UNLESBARES = `(() => {
+    const stift = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
+    const bekannt = new Map();
+    // Der Browser rechnet jede Schreibweise um, auch color-mix.
+    const farbe = f => {
+        if (!bekannt.has(f)) {
+            stift.clearRect(0, 0, 1, 1);
+            stift.fillStyle = f;
+            stift.fillRect(0, 0, 1, 1);
+            const [r, g, b, a] = stift.getImageData(0, 0, 1, 1).data;
+            bekannt.set(f, [r, g, b, a / 255]);
+        }
+        return bekannt.get(f);
+    };
+    const ueber = ([r, g, b, a], grund) => [r, g, b].map((x, i) => x * a + grund[i] * (1 - a));
+    const dahinter = e => {
+        if (!e) return [255, 255, 255];
+        const f = farbe(getComputedStyle(e).backgroundColor);
+        return f[3] === 1 ? f.slice(0, 3) : ueber(f, dahinter(e.parentElement));
+    };
+    const hell = rgb => rgb.map(x => x / 255).map(x => x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)
+        .reduce((summe, x, i) => summe + x * [0.2126, 0.7152, 0.0722][i], 0);
+    const abgeblendet = e => !!e && (getComputedStyle(e).opacity < 1 || abgeblendet(e.parentElement));
+    const funde = new Set();
+    const texte = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (texte.nextNode()) {
+        const e = texte.currentNode.parentElement, text = texte.currentNode.data.trim();
+        if (!text || !e.checkVisibility({ visibilityProperty: true }) || e.closest(':disabled, option') || abgeblendet(e)) continue;
+        const { color, fontSize } = getComputedStyle(e);
+        const grund = dahinter(e);
+        const [a, b] = [hell(grund), hell(ueber(farbe(color), grund))];
+        const kontrast = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        const noetig = parseFloat(fontSize) >= 24 || e.matches('.material-symbols-rounded') ? 3 : 4.5;
+        if (kontrast < noetig) funde.add(text.slice(0, 40) + ' (' + kontrast.toFixed(1) + ')');
+    }
+    return JSON.stringify([...funde]);
+})()`;
+
 async function seite({ sende, bei, zu }, speichere) {
-    /** Unbehandelte Fehler und alles, was die Seite aus dem Netz holt. */
+    /** Unbehandelte Fehler, alles, was die Seite aus dem Netz holt, und was auf den Bildern kaum zu lesen ist. */
     const unbehandelt = new Set();
     const insNetz = new Set();
+    const unlesbar = new Set();
     bei('Runtime.exceptionThrown', ({ exceptionDetails: f }) => unbehandelt.add((f.exception?.description ?? f.text).split('\n')[0]));
+    // Auch Svelte meldet sich dort, etwa wenn ein geschlossenes Fenster noch einmal nachrechnen soll.
+    bei('Runtime.consoleAPICalled', ({ type, args }) => {
+        if (type === 'warning' || type === 'error') unbehandelt.add(`Konsole: ${args.map(a => a.value ?? a.description).join(' ').split('\n')[0]}`);
+    });
     const merke = (ziel) => { if (!/^(file|data|blob|about):/.test(ziel)) insNetz.add(ziel); };
     bei('Network.requestWillBeSent', p => merke(p.request.url));
     bei('Network.webSocketCreated', p => merke(p.url));
@@ -123,15 +171,19 @@ async function seite({ sende, bei, zu }, speichere) {
         if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? 'Auswertung fehlgeschlagen');
         return alsWert ? r.result.value : r.result.objectId;
     };
+    /** Zum Abwarten: Lädt die Seite gerade neu, ist es eben noch nicht so weit. */
+    const schon = (ausdruck) => werte(ausdruck).catch(e => {
+        if (!/navigated or closed|Cannot find context/.test(e.message)) throw e;
+    });
     /** Fertig gerechnet und fertig eingeblendet. Feste Pausen wären mal zu kurz und meistens zu lang. */
-    const ruhe = () => bis('Die Seite kommt zur Ruhe', () => werte(`(async () => {
+    const ruhe = () => bis('Die Seite kommt zur Ruhe', () => schon(`(async () => {
         await document.fonts.ready;
         await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
         const laeuft = a => a.playState === 'running' && a.effect.getComputedTiming().activeDuration < 1000;
         return !document.querySelector('.animate-spin') && !document.getAnimations().some(laeuft);
     })()`), 20000);
     return {
-        sende, bei, zu, werte, ruhe, unbehandelt, insNetz,
+        sende, bei, zu, werte, ruhe, unbehandelt, insNetz, unlesbar,
         async oeffne(url) {
             await sende('Page.navigate', { url });
             await bis('Die Seite ist geladen', () => werte('document.readyState === "complete" && location.href !== "about:blank"'));
@@ -139,9 +191,10 @@ async function seite({ sende, bei, zu }, speichere) {
         async schuss(name) {
             await ruhe();
             await speichere((await sende('Page.captureScreenshot', { format: 'png' })).data, name);
+            for (const fund of JSON.parse(await werte(UNLESBARES))) unlesbar.add(`${name}: ${fund}`);
         },
         /** Wartet, bis der Text irgendwo zu sehen ist. */
-        zeigt: (muster) => bis(`„${muster}“ ist zu sehen`, () => werte(`new RegExp(${JSON.stringify(muster)}).test(document.body.innerText)`)),
+        zeigt: (muster) => bis(`„${muster}“ ist zu sehen`, () => schon(`new RegExp(${JSON.stringify(muster)}).test(document.body.innerText)`)),
         /** Klickt das sichtbare Element mit dem kürzesten passenden Text, sobald es da ist. */
         async klick(muster) {
             await bis(`Knopf „${muster}“`, () => werte(`(() => {

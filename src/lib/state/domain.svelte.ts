@@ -25,14 +25,6 @@ const PROFILES = {
     J5: { id: 'j5', title: 'Jahrgang 5 (Gym/Fö)', tags: ['Bläserklasse', 'Singklasse', 'VM', 'THA'], showGS: true, defaultMaxGym: 30, defaultMaxFoe: 23 }
 };
 
-/** Behält von den Angaben aus dem Dialog nur, was sich gegenüber dem Stand beim Öffnen unterscheidet. */
-function nurGeaendertes(data: Partial<Student>, beimOeffnen: Partial<Student> | null): Partial<Student> {
-    const geaendert = (neu: object, alt: object = {}) =>
-        Object.fromEntries(Object.entries(neu).filter(([k, wert]) => wert !== (alt as Record<string, unknown>)[k]));
-    const { customTags, ...felder } = data;
-    return { ...geaendert(felder, beimOeffnen ?? {}), customTags: geaendert(customTags ?? {}, beimOeffnen?.customTags) };
-}
-
 export class DomainState {
     /** In der Serverfassung die Verbindung zu den anderen, in der Einzeldatei leer. */
     anschluss = $state.raw<Anschluss | null>(null);
@@ -429,18 +421,6 @@ export class DomainState {
         this.saveToLocalStorage();
     }
 
-    saveEditorData(data: Partial<Student>) {
-        // K3-Fix: != null statt truthy-Check, damit id=0 korrekt als Update erkannt wird
-        if (data.id != null) {
-            // Der Dialog schickt das ganze Formular, wie es beim Öffnen war. Was andere seither
-            // geändert haben, nähme das Speichern sonst unbemerkt zurück.
-            this.updateStudent(data.id, this.anschluss ? nurGeaendertes(data, uiState.editingStudent) : data);
-        } else {
-            this.addStudent(data);
-        }
-        uiState.closeEditor();
-    }
-
     addStudent(newStudent: Partial<Student>) {
         this.saveUndoState();
         const maxId = this.rawStudentsData.reduce((max, s) => Math.max(max, s.id), 0);
@@ -471,6 +451,7 @@ export class DomainState {
             isLocked: false,
             hasFSP: newStudent.hasFSP || false,
             grundschule: newStudent.grundschule ? cleanName(tryFixUTF8Garbage(newStudent.grundschule), false) : '',
+            schulzweigempfehlung: newStudent.schulzweigempfehlung ? cleanName(tryFixUTF8Garbage(newStudent.schulzweigempfehlung), false) : '',
             customTags: newStudent.customTags || {},
             rawData: {}
         };
@@ -532,7 +513,11 @@ export class DomainState {
         
         s.fullname = cleanName(s.nachname + " " + s.vorname, false);
         
-        if (data.geschlecht !== undefined) s.geschlecht = data.geschlecht;
+        if (data.geschlecht !== undefined) {
+            s.geschlecht = data.geschlecht;
+            // Jetzt hat es jemand eingetragen oder bestätigt. Nicht `undefined`: Leeren lässt der Server das Feld nicht.
+            if (s.geschlechtGeraten) s.geschlechtGeraten = false;
+        }
         if (data.alteKlasse !== undefined) s.alteKlasse = cleanName(tryFixUTF8Garbage(data.alteKlasse), false);
         if (data.w1 !== undefined) { s.rawW1 = cleanName(tryFixUTF8Garbage(data.w1)); s.w1 = ""; }
         if (data.w2 !== undefined) { s.rawW2 = cleanName(tryFixUTF8Garbage(data.w2)); s.w2 = ""; }
@@ -543,6 +528,7 @@ export class DomainState {
         if (data.spanisch !== undefined) s.spanisch = data.spanisch;
         if (data.hasFSP !== undefined) s.hasFSP = data.hasFSP;
         if (data.grundschule !== undefined) s.grundschule = cleanName(tryFixUTF8Garbage(data.grundschule), false);
+        if (data.schulzweigempfehlung !== undefined) s.schulzweigempfehlung = cleanName(tryFixUTF8Garbage(data.schulzweigempfehlung), false);
         if (data.customTags !== undefined) s.customTags = { ...s.customTags, ...data.customTags };
 
         if (oldFullname.toLowerCase() !== s.fullname.toLowerCase()) {
@@ -817,7 +803,7 @@ export class DomainState {
         if (isJ5) {
             const tags: string[] = ((this.selectedProfile?.tags as string[]) ?? [])
                 .filter(tag => target.customTags?.[tag]);
-            if (target.hasFSP) tags.push('FSP');
+            if (target.hasFSP) tags.push('IB');
             if (tags.length === 0) return '';
             return ` (${tags.join(', ')})`;
         }
@@ -826,7 +812,7 @@ export class DomainState {
         const isR = target.schulform === 'R';
         if (target.bku && isR) tags.push('BKU');
         if (target.spanisch && isR) tags.push('S');
-        if (target.hasFSP) tags.push('FSP');
+        if (target.hasFSP) tags.push('IB');
         
         if (tags.length === 0) return '';
         return ` (${tags.join(', ')})`;
@@ -1115,7 +1101,7 @@ export class DomainState {
                 console.error('Fehler beim Berechnen der Klassen:', e);
                 toastState.add(
                     'Die Klassen konnten nicht neu berechnet werden. Deine bisherige Einteilung ist noch da. ' +
-                    'Sichere sie über „Projekt speichern“, lade die Seite neu und versuche es noch einmal.',
+                    'Sichere sie im Menü über „Plan als Datei sichern“, lade die Seite neu und versuche es noch einmal.',
                     'error',
                     0
                 );
@@ -1316,7 +1302,8 @@ export class DomainState {
         this.saveUndoState();
         this.leere();
         loescheGespeichertenStand();
-        toastState.add('Alle Daten wurden zurückgesetzt. (Rückgängig machen mit Cmd+Z oder Button)', 'info');
+        // Auf der Startseite gibt es keine Werkzeugleiste, also gehört der Weg zurück an die Meldung.
+        toastState.add('Der Plan ist gelöscht.', 'info', 15000, { text: 'Rückgängig', tu: () => this.undo() });
     }
 
     leere() {

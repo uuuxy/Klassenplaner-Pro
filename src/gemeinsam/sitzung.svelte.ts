@@ -21,12 +21,17 @@ export const sitzung = $state({
     start: null as Start | null,
     ich: null as Ich | null,
     /** Was neben dem Plan offen ist. */
-    blatt: null as 'verlauf' | null
+    blatt: null as 'verlauf' | null,
+    /** Abgemeldet, die Seite lädt gleich neu. Was jetzt noch kommt, geht niemanden mehr an. */
+    geht: false
 });
 
 const angaben = new URLSearchParams(location.search);
 export const gewuenschterPlan = angaben.get('plan');
 export const zuDenRollen = angaben.has('rollen');
+/** Hier hat sich gerade jemand abgemeldet. Beim nächsten Laden soll das nicht noch einmal dastehen. */
+export const abgemeldet = angaben.has('abgemeldet');
+if (abgemeldet) history.replaceState(null, '', '/');
 
 export class Absage extends Error {
     constructor(readonly code: number, meldung: string) {
@@ -50,8 +55,10 @@ export async function frage<T>(pfad: string, inhalt?: object): Promise<T> {
     return daten;
 }
 
+/** Scheitert das, ist man noch angemeldet. Wer hier ruft, muss das sagen: Am Schulrechner sitzt gleich jemand anders. */
 export async function meldeAb() {
-    await frage('/api/abmelden', {}).catch(() => {});
+    await frage('/api/abmelden', {});
+    sitzung.geht = true;
     // Neu laden statt umschalten: Danach steht kein Name mehr im Speicher dieses Rechners.
-    location.assign('/');
+    location.assign('/?abgemeldet');
 }

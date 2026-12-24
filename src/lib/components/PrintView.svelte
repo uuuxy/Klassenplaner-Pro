@@ -167,7 +167,7 @@
     }
     .klassen-name {
         font-size: 14pt;
-        font-weight: 700;
+        font-weight: 500;
         margin-right: 8pt;
     }
     .klassen-meta {
@@ -179,7 +179,7 @@
     .spalten-kopf th {
         text-align: left;
         font-size: 8pt;
-        font-weight: 700;
+        font-weight: 500;
         text-transform: uppercase;
         letter-spacing: 0.03em;
         padding: 3pt 4pt;
@@ -213,7 +213,7 @@
     }
     /* Nur eine TATSÄCHLICH verletzte Trennung wird hervorgehoben. */
     .trennung-verletzt {
-        font-weight: 700;
+        font-weight: 500;
         color: #000;
     }
     .zeile-konflikt td {

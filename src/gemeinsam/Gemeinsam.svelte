@@ -56,6 +56,7 @@
             nachricht: n => mitarbeit.empfange(n),
             getrennt: () => mitarbeit.getrennt(),
             abgewiesen: grund => {
+                if (sitzung.geht) return;
                 hinweis = grund;
                 phase = 'ende';
             },
@@ -82,7 +83,7 @@
 
     // Die anderen sehen, welches Kind hier ausgewählt oder im Dialog offen ist.
     $effect(() => m?.markiere('waehlt', uiState.gewaehltId));
-    $effect(() => m?.markiere('bearbeitet', uiState.isEditorOpen ? uiState.editingStudent?.id : null));
+    $effect(() => m?.markiere('bearbeitet', uiState.isEditorOpen ? uiState.editingId : null));
     // Nach einer neuen Fassung auf dem Server lädt sich die Seite neu, sobald hier nichts mehr offen ist.
     $effect(() => {
         if (m?.veraltet && !m.unterwegs && !uiState.isEditorOpen) location.reload();
@@ -92,13 +93,12 @@
         const { erfundeneListe } = await import('./erfundeneKinder');
         domainState.importCSVFromBuffer(new TextEncoder().encode(erfundeneListe(plan, plan === 'j5' ? 130 : 110)).buffer as ArrayBuffer);
     }
-
 </script>
 
 <svelte:head><title>{m ? `${PLANNAME[plan]} · ` : ''}Klassenplaner Pro</title></svelte:head>
 <svelte:window
     ononline={() => leitung?.verbinde()}
-    onbeforeunload={(e) => { if (m?.unterwegs) e.preventDefault(); }}
+    onbeforeunload={(e) => { if (m?.unterwegs && !sitzung.geht) e.preventDefault(); }}
 />
 <!-- Beim Aufklappen des Rechners nicht erst den nächsten Versuch abwarten. -->
 <svelte:document onvisibilitychange={() => { if (!document.hidden) leitung?.verbinde(); }} />
@@ -112,9 +112,9 @@
     <div inert={m.unterbrochen} class={m.unterbrochen ? 'opacity-60' : ''}>
         <App />
         {#if sitzung.start?.probe && !domainState.isDataLoaded}
-            <div class="fixed bottom-0 inset-x-0 p-4 flex justify-center items-center gap-3 bg-md-surface-high text-sm text-md-on-surface">
+            <div class="fixed bottom-0 inset-x-0 p-4 flex flex-wrap justify-center items-center gap-3 bg-md-surface-high">
                 Zum Ausprobieren:
-                <button type="button" class="bg-md-primary text-md-on-primary font-semibold py-2 px-5 rounded-md-full cursor-pointer text-sm" onclick={erfinde}>Mit erfundenen Kindern füllen</button>
+                <button type="button" class="knopf ton" onclick={erfinde}>Mit erfundenen Kindern füllen</button>
             </div>
         {/if}
         {#if sitzung.blatt === 'verlauf'}<Verlauf {m} {plan} onZu={() => sitzung.blatt = null} />{/if}
@@ -130,7 +130,7 @@
     </div>
     {#if m.unterbrochen}
         <div class="fixed top-3 inset-x-0 z-4500 flex justify-center px-4 print:hidden" role="alert">
-            <p class="m-0 rounded-md-full bg-amber-50 text-amber-800 border border-amber-200 shadow-md px-5 py-2.5 text-sm font-semibold flex items-center gap-2">
+            <p class="flex items-center gap-3 px-5 py-3 rounded-md-large shadow-lg bg-md-warnung-container text-md-on-warnung-container text-label-large">
                 <span class="material-symbols-rounded text-[20px]">cloud_off</span>
                 Keine Verbindung zum Server. Es geht von selbst weiter, sobald sie wieder da ist.
             </p>

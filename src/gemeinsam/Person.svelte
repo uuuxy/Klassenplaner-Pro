@@ -4,7 +4,7 @@
 </script>
 
 <span
-    class="inline-flex items-center justify-center rounded-md-full font-bold shrink-0 select-none {klein ? 'w-6 h-6 text-[10px]' : 'w-8 h-8 text-[11px]'}"
+    class="inline-flex items-center justify-center rounded-md-full shrink-0 select-none text-label-small {klein ? 'w-6 h-6' : 'w-8 h-8'}"
     style="background: var(--person-{p % 8}); color: var(--person-schrift)"
     aria-hidden="true"
 >{text}</span>

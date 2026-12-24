@@ -5,27 +5,17 @@
 
 // Offline Fonts & Icons
 //
-// Bewusst nur die Subsets `latin` und `latin-ext` statt der Sammel-CSS: die
-// laedt zusaetzlich Kyrillisch, Griechisch und Vietnamesisch, was die fertige
-// Einzeldatei um ein Vielfaches aufblaeht. `latin-ext` bleibt drin, weil
-// Schuelernamen regelmaessig Zeichen wie c, s, z oder l tragen (U+0100-024F).
-// Gewicht 300 fehlt absichtlich: keine Stelle im Programm nutzt es.
-import '@fontsource/outfit/latin-400.css';
-import '@fontsource/outfit/latin-ext-400.css';
-import '@fontsource/outfit/latin-500.css';
-import '@fontsource/outfit/latin-ext-500.css';
-import '@fontsource/outfit/latin-600.css';
-import '@fontsource/outfit/latin-ext-600.css';
-import '@fontsource/outfit/latin-700.css';
-import '@fontsource/outfit/latin-ext-700.css';
-import '@fontsource/outfit/latin-800.css';
-import '@fontsource/outfit/latin-ext-800.css';
-import '@fontsource/roboto/latin-400.css';
-import '@fontsource/roboto/latin-ext-400.css';
-import '@fontsource/roboto/latin-500.css';
-import '@fontsource/roboto/latin-ext-500.css';
-import '@fontsource/roboto/latin-700.css';
-import '@fontsource/roboto/latin-ext-700.css';
+// Google Sans ist die Schrift, in der Google seine eigenen Programme setzt, seit 2025 frei (OFL).
+// Eine Familie für alles: Vorher waren es zwei in acht Schnitten, das Dreifache an Größe.
+//
+// Bewusst nur die Subsets `latin` und `latin-ext` statt der Sammel-CSS: Die lädt zusätzlich
+// Kyrillisch, Griechisch und Vietnamesisch. `latin-ext` bleibt drin, weil Schülernamen regelmäßig
+// Zeichen wie ć, š, ž oder ł tragen (U+0100-024F). Andere Gewichte als 400 und 500 nutzt
+// app.css nirgends.
+import '@fontsource/google-sans/latin-400.css';
+import '@fontsource/google-sans/latin-ext-400.css';
+import '@fontsource/google-sans/latin-500.css';
+import '@fontsource/google-sans/latin-ext-500.css';
 // Zugeschnitten von scripts/subset-icons.mjs, laeuft als prebuild/predev mit.
 // Die vollstaendige Schrift aus `material-symbols` waere 5,1 MB gross.
 import './assets/material-symbols-subset.css';

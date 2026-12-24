@@ -235,6 +235,25 @@ describe('Mitarbeit', () => {
         expect(m.unterwegs).toBe(true);
     });
 
+    it('sagt jederzeit, ob der Server alles hat', async () => {
+        const { ds, m, raus, stand } = fenster();
+        expect(m.speicherstand).toBe('fertig');
+        ds.updateStudent(1, { alteKlasse: '6b' });
+        await gleichDanach();
+        expect(m.speicherstand).toBe('laeuft');
+        const { kennung, teile } = raus.at(-1);
+        m.empfange({ typ: 'aenderung', nr: 2, kennung, fenster: m.fenster, p: ICH.p, art: '', zweig: '', teile, uebergangen: 0 });
+        expect(m.speicherstand).toBe('fertig');
+
+        // Ein Aussetzer von einem Augenblick ist keine Meldung wert.
+        m.getrennt();
+        expect(m.speicherstand).toBe('fertig');
+        vi.advanceTimersByTime(2000);
+        expect(m.speicherstand).toBe('getrennt');
+        m.empfange(stand());
+        expect(m.speicherstand).toBe('fertig');
+    });
+
     it('schließt nach einer neuen Liste den offenen Dialog: Dieselbe Nummer ist jetzt ein anderes Kind', () => {
         const { ds, m, kind } = fenster();
         uiState.openEditor(kind(1));

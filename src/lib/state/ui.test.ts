@@ -22,7 +22,7 @@ describe('UIState', () => {
         expect(uiState.currentView).toBe('board');
         expect(uiState.searchHighlightedStudentId).toBeNull();
         expect(uiState.isEditorOpen).toBe(false);
-        expect(uiState.editingStudent).toBeNull();
+        expect(uiState.editingId).toBeNull();
         expect(uiState.isLoading).toBe(false);
         expect(uiState.loadingMessage).toBe('');
     });
@@ -31,10 +31,10 @@ describe('UIState', () => {
         it('opens editor without a student', () => {
             uiState.openEditor();
             expect(uiState.isEditorOpen).toBe(true);
-            expect(uiState.editingStudent).toBeNull();
+            expect(uiState.editingId).toBeNull();
         });
 
-        it('opens editor with a student and copies data', () => {
+        it('opens editor with a student', () => {
             const student: Student = {
                 id: 1,
                 nachname: 'Doe',
@@ -58,20 +58,19 @@ describe('UIState', () => {
 
             uiState.openEditor(student);
             expect(uiState.isEditorOpen).toBe(true);
-            expect(uiState.editingStudent).toEqual(student);
-            expect(uiState.editingStudent).not.toBe(student); // Ensure it's a copy
+            expect(uiState.editingId).toBe(1);
         });
     });
 
     describe('closeEditor', () => {
         it('closes editor and clears student data', () => {
             uiState.isEditorOpen = true;
-            uiState.editingStudent = { id: 1, nachname: 'Doe' };
+            uiState.editingId = 1;
 
             uiState.closeEditor();
 
             expect(uiState.isEditorOpen).toBe(false);
-            expect(uiState.editingStudent).toBeNull();
+            expect(uiState.editingId).toBeNull();
         });
     });
 

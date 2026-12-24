@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { fade, fly } from 'svelte/transition';
     import { FELD_BESCHRIFTUNGEN, type SpaltenZuordnung } from '../parser/csvParser';
+    import Dialog from './Dialog.svelte';
 
     /**
      * Import-Assistent.
@@ -86,6 +86,12 @@
         entwurf.tags = { ...entwurf.tags };
     }
 
+    /** Die Überschriften, wie sie in der Auswahl stehen. Eine Nummer bekommt nur, was sich sonst nicht unterscheiden ließe. */
+    let spaltennamen = $derived.by(() => {
+        const namen = headers.map(h => h.trim().replace(/\s+/g, ' '));
+        return namen.map((n, i) => !n ? `Spalte ${i + 1}` : namen.indexOf(n) === namen.lastIndexOf(n) ? n : `${n} (Spalte ${i + 1})`);
+    });
+
     /** Beispielwerte einer Spalte für die Vorschau im Auswahlfeld. */
     function beispiele(spalte: number): string {
         if (spalte < 0) return '';
@@ -94,143 +100,69 @@
     }
 </script>
 
+{#snippet auswahl(beschriftung: string, wert: number, geraten: boolean, setze: (wert: string) => void)}
+    <label class="feld">
+        <span>{beschriftung}</span>
+        <select value={String(wert)} onchange={(e) => setze(e.currentTarget.value)}>
+            <option value="-1">nicht vorhanden</option>
+            {#each spaltennamen as n, i (i)}<option value={String(i)}>{n}</option>{/each}
+        </select>
+        {#if geraten}
+            <small class="text-md-warnung truncate">Nur geraten, bitte prüfen{beispiele(wert) ? `. Darin steht: ${beispiele(wert)}` : ''}</small>
+        {:else if beispiele(wert)}
+            <small class="truncate" title={beispiele(wert)}>{beispiele(wert)}</small>
+        {/if}
+    </label>
+{/snippet}
+
 {#if show && entwurf}
-    <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="fixed inset-0 bg-black/40 backdrop-blur-[2px] flex items-center justify-center z-3000 p-4"
-         transition:fade={{ duration: 150 }} onclick={onCancel}>
-        <div class="bg-md-surface-lowest rounded-md-large shadow-lg border border-md-outline-variant/30 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden"
-             transition:fly={{ y: 20, duration: 200 }} onclick={(e) => e.stopPropagation()}>
-
-            <div class="px-6 pt-5 pb-4 border-b border-md-outline-variant/20">
-                <h2 class="text-lg font-bold text-md-on-surface m-0 font-google flex items-center gap-2">
-                    <span class="material-symbols-rounded text-[22px] text-md-primary">table_view</span>
-                    Spalten zuordnen
-                </h2>
-                <p class="text-xs text-md-on-surface-variant mt-1.5 leading-relaxed">
-                    {zeilen} Datenzeilen mit {headers.length} Spalten gefunden.
-                    {#if fehlendePflicht.length > 0}
-                        <span class="text-md-error font-semibold">Nicht alle Pflichtfelder wurden erkannt – bitte unten zuordnen.</span>
-                    {:else if anzahlGeraten > 0}
-                        <span class="text-amber-800 font-semibold">
-                            {anzahlGeraten} {anzahlGeraten === 1 ? 'Feld wurde' : 'Felder wurden'} nur anhand der Spaltenposition geraten – bitte prüfen.
-                        </span>
-                    {:else}
-                        Alle Felder wurden anhand der Spaltenüberschriften erkannt.
-                    {/if}
-                </p>
-            </div>
-
-            <div class="px-6 py-4 overflow-y-auto flex-1">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
-                    {#each felder as feld (feld.schluessel)}
-                        {@const wert = spalte(feld.schluessel)}
-                        <label class="flex flex-col gap-1">
-                            <span class="text-[11px] font-bold uppercase tracking-wide text-md-on-surface-variant flex items-center gap-1.5">
-                                {feld.label}
-                                {#if feld.pflicht}<span class="text-md-error" title="Pflichtfeld">*</span>{/if}
-                                {#if istGeraten(feld.schluessel)}
-                                    <span class="text-[9px] font-bold px-1.5 py-0.5 rounded-md-full bg-amber-50 text-amber-800 border border-amber-200" title="Nur anhand der Spaltenposition geraten">geraten</span>
-                                {/if}
-                            </span>
-                            <select
-                                class="w-full px-3 py-2 rounded-md-small border bg-md-surface-low text-md-on-surface text-xs outline-none focus:border-md-primary focus:ring-1 focus:ring-md-primary {istGeraten(feld.schluessel) ? 'border-amber-300' : 'border-md-outline-variant'}"
-                                value={String(wert)}
-                                onchange={(e) => setzeFeld(feld.schluessel, e.currentTarget.value)}
-                            >
-                                <option value="-1">— nicht vorhanden —</option>
-                                {#each headers as h, i (i)}
-                                    <option value={String(i)}>{i + 1}. {h.trim().replace(/\s+/g, ' ') || '(ohne Überschrift)'}</option>
-                                {/each}
-                            </select>
-                            {#if wert >= 0 && beispiele(wert)}
-                                <span class="text-[10px] text-md-on-surface-variant/80 truncate" title={beispiele(wert)}>
-                                    Beispiele: {beispiele(wert)}
-                                </span>
-                            {/if}
-                        </label>
-                    {/each}
-
-                    {#each merkmale as tag (tag)}
-                        {@const wert = entwurf.tags[tag] ?? -1}
-                        <label class="flex flex-col gap-1">
-                            <span class="text-[11px] font-bold uppercase tracking-wide text-md-on-surface-variant">{tag}</span>
-                            <select
-                                class="w-full px-3 py-2 rounded-md-small border border-md-outline-variant bg-md-surface-low text-md-on-surface text-xs outline-none focus:border-md-primary focus:ring-1 focus:ring-md-primary"
-                                value={String(wert)}
-                                onchange={(e) => setzeTag(tag, e.currentTarget.value)}
-                            >
-                                <option value="-1">— nicht vorhanden —</option>
-                                {#each headers as h, i (i)}
-                                    <option value={String(i)}>{i + 1}. {h.trim().replace(/\s+/g, ' ') || '(ohne Überschrift)'}</option>
-                                {/each}
-                            </select>
-                            {#if wert >= 0 && beispiele(wert)}
-                                <span class="text-[10px] text-md-on-surface-variant/80 truncate">Beispiele: {beispiele(wert)}</span>
-                            {/if}
-                        </label>
-                    {/each}
-                </div>
-
-                <button
-                    class="mt-4 text-xs font-semibold text-md-primary hover:underline cursor-pointer flex items-center gap-1"
-                    onclick={() => zeigeAlle = !zeigeAlle}
-                >
-                    <span class="material-symbols-rounded text-[16px]">{zeigeAlle ? 'expand_less' : 'expand_more'}</span>
-                    {zeigeAlle ? 'Nur zugeordnete Felder zeigen' : 'Alle Felder zeigen (auch nicht zugeordnete)'}
-                </button>
-
-                {#if vorschau.length > 0}
-                    <div class="mt-5">
-                        <h3 class="text-[11px] uppercase tracking-wider font-bold text-md-on-surface-variant mb-2 font-google">Vorschau der ersten Zeilen</h3>
-                        <div class="overflow-x-auto border border-md-outline-variant/30 rounded-md-small">
-                            <table class="text-[11px] w-full border-collapse">
-                                <thead>
-                                    <tr class="bg-md-surface-low">
-                                        {#each headers as h, i (i)}
-                                            <th class="text-left px-2 py-1.5 font-bold text-md-on-surface-variant whitespace-nowrap border-b border-md-outline-variant/30">
-                                                {i + 1}. {h.trim().replace(/\s+/g, ' ') || '—'}
-                                            </th>
-                                        {/each}
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {#each vorschau as zeile, zi (zi)}
-                                        <tr class="border-b border-md-outline-variant/15">
-                                            {#each headers as _, i (i)}
-                                                <td class="px-2 py-1 text-md-on-surface whitespace-nowrap max-w-40 truncate" title={zeile[i] ?? ''}>{zeile[i] ?? ''}</td>
-                                            {/each}
-                                        </tr>
-                                    {/each}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                {/if}
-            </div>
-
-            <div class="px-6 py-4 border-t border-md-outline-variant/20 bg-md-surface-low flex items-center justify-between gap-3">
-                <span class="text-[11px] text-md-error font-semibold">
-                    {#if fehlendePflicht.length > 0}
-                        Pflichtfeld fehlt: {fehlendePflicht.join(', ')}
-                    {/if}
-                </span>
-                <div class="flex gap-2">
-                    <button
-                        class="px-4 py-2 rounded-md-full text-xs font-semibold text-md-primary hover:bg-md-primary/5 transition-colors cursor-pointer"
-                        onclick={onCancel}
-                    >
-                        Abbrechen
-                    </button>
-                    <button
-                        class="px-5 py-2 rounded-md-full text-xs font-semibold bg-md-primary text-md-on-primary hover:bg-md-primary/95 transition-all active:scale-95 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                        disabled={fehlendePflicht.length > 0}
-                        onclick={() => onConfirm(entwurf!)}
-                    >
-                        Import starten
-                    </button>
-                </div>
-            </div>
+    <Dialog titel="Stimmen diese Spalten?" breite="max-w-4xl" onZu={onCancel}>
+        <p>
+            Die Liste hat {zeilen} Zeilen.
+            {#if fehlendePflicht.length > 0}
+                <span class="text-md-error">Es fehlt noch: {fehlendePflicht.join(', ')}. Bitte wähl aus, in welcher Spalte das steht.</span>
+            {:else if anzahlGeraten > 0}
+                <span class="text-md-warnung">Bei {anzahlGeraten === 1 ? 'einer Spalte' : `${anzahlGeraten} Spalten`} gab die Überschrift keinen Aufschluss. Bitte sieh dort nach.</span>
+            {:else}
+                Alle Angaben wurden an ihrer Überschrift erkannt.
+            {/if}
+        </p>
+        <div class="mt-6 grid sm:grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-5">
+            {#each felder as feld (feld.schluessel)}
+                {@render auswahl(`${feld.label}${feld.pflicht ? ' *' : ''}`, spalte(feld.schluessel), istGeraten(feld.schluessel), wert => setzeFeld(feld.schluessel, wert))}
+            {/each}
+            {#each merkmale as tag (tag)}
+                {@render auswahl(tag, entwurf.tags[tag] ?? -1, false, wert => setzeTag(tag, wert))}
+            {/each}
         </div>
-    </div>
+        <button type="button" class="knopf klein mt-4 -ml-3" onclick={() => zeigeAlle = !zeigeAlle}>
+            <span class="material-symbols-rounded">{zeigeAlle ? 'expand_less' : 'expand_more'}</span>
+            {zeigeAlle ? 'Nur gefundene Angaben zeigen' : 'Alle möglichen Angaben zeigen'}
+        </button>
+
+        {#if vorschau.length > 0}
+            <h3 class="mt-4 mb-2 text-title-small text-md-on-surface">Die ersten Zeilen der Liste</h3>
+            <div class="overflow-x-auto rounded-md-small bg-md-surface">
+                <table class="w-full text-body-small text-left whitespace-nowrap">
+                    <thead>
+                        <tr class="border-b border-md-outline-variant">
+                            {#each spaltennamen as n, i (i)}<th class="px-3 py-2">{n}</th>{/each}
+                        </tr>
+                    </thead>
+                    <tbody class="text-md-on-surface">
+                        {#each vorschau as zeile, zi (zi)}
+                            <tr class="border-b border-md-outline-variant last:border-0">
+                                {#each headers as _, i (i)}<td class="px-3 py-1.5 max-w-40 truncate" title={zeile[i] ?? ''}>{zeile[i] ?? ''}</td>{/each}
+                            </tr>
+                        {/each}
+                    </tbody>
+                </table>
+            </div>
+        {/if}
+
+        {#snippet knoepfe()}
+            <button type="button" class="knopf" onclick={onCancel}>Abbrechen</button>
+            <button type="button" class="knopf voll" disabled={fehlendePflicht.length > 0} onclick={() => onConfirm(entwurf!)}>Liste einlesen</button>
+        {/snippet}
+    </Dialog>
 {/if}

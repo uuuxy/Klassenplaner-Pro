@@ -44,6 +44,7 @@ export class Mitarbeit implements Anschluss {
     kannWiederherstellen = $state(false);
     /** Eigene Änderungen, die der Server noch nicht bestätigt hat. */
     unterwegs = $state(false);
+    readonly speicherstand = $derived(this.unterbrochen ? 'getrennt' : this.unterwegs ? 'laeuft' : 'fertig');
     /** Zählt jede Änderung am Plan. Der offene Verlauf lädt danach nach. */
     nr = $state(0);
     frage = $state.raw<{ was: string; tu: () => void } | null>(null);
@@ -356,7 +357,7 @@ export class Mitarbeit implements Anschluss {
         uiState.hoveredStudent = null;
         uiState.searchHighlightedStudentId = null;
         this.eben = new Map();
-        if (uiState.isEditorOpen && uiState.editingStudent?.id != null) uiState.closeEditor();
+        if (uiState.isEditorOpen && uiState.editingId !== null) uiState.closeEditor();
     }
 
     private merkePersonen(personen: Person[]) {

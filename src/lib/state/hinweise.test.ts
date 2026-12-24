@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import type { Student } from '../types';
+import { domainState } from './domain.svelte';
+import { sammleHinweise } from './hinweise';
+import { sammleWarnungen } from './warnungen.svelte';
+
+function mk(id: number, name: string, zugewiesenZu: string | null, opts: Partial<Student> = {}): Student {
+    return {
+        id, nachname: name, vorname: '', fullname: name, geschlecht: 'M', alteKlasse: '6a',
+        w1: '', w2: '', w3: '', dn1: '', dn2: '', schulform: 'R', bku: false, spanisch: false, hasFSP: false,
+        zugewiesenZu, isLocked: false, rawData: {}, ...opts
+    };
+}
+
+function setze(alle: Student[], klassen: [name: string, max: number][]) {
+    domainState.selectProfile('j7');
+    domainState.rawStudentsData = alle;
+    domainState.allNamesInList = new Set(alle.map(s => s.fullname.toLowerCase()));
+    domainState.klassen = klassen.map(([name, max]) => ({ name, typ: name[2], max, targetSpan: 0, mitglieder: [] }));
+    domainState.klassen.forEach(k => k.mitglieder.push(...domainState.rawStudentsData.filter(s => s.zugewiesenZu === k.name)));
+}
+
+/** Eine Einteilung, an der alles auf einmal nicht stimmt. */
+function durcheinander() {
+    setze([
+        mk(1, 'Abel Anna', '07R1', { w1: 'Berg Bea', dn1: 'Berg Bea', geschlechtGeraten: true }),
+        mk(2, 'Berg Bea', '07R1', { w1: 'Berg Bea' }),
+        mk(3, 'Coban Cem', '07R1', { w1: 'Niemand Nie', w2: 'Haas Hugo' }),
+        mk(4, 'Dorn Lena', '07R1', { w1: 'Lena' }),
+        mk(5, 'Ebel Lena', '07R1'),
+        mk(6, 'Haas Hugo', '07H1', { schulform: 'H' }),
+        mk(7, 'Offen Olga', null, { schulform: 'schwebend' }),
+        ...Array.from({ length: 16 }, (_, i) => mk(20 + i, `Kind${i} K`, '07R1', { bku: true, spanisch: true }))
+    ], [['07R1', 10], ['07R2', 10], ['07H1', 20]]);
+}
+
+describe('sammleHinweise', () => {
+    it('sagt nichts, wo alles stimmt', () => {
+        setze([mk(1, 'Abel Anna', '07R1', { w1: 'Berg Bea' }), mk(2, 'Berg Bea', '07R1')], [['07R1', 10]]);
+        expect(sammleHinweise()).toEqual([]);
+    });
+
+    it('verschweigt nichts, was die Prüfung findet, und nennt das Falsche vor dem Auffälligen', () => {
+        durcheinander();
+        const { spanischSpanne, ...listen } = sammleWarnungen();
+        const gefunden = Object.entries(listen).filter(([, liste]) => liste.length > 0).map(([art]) => art);
+        // Musikprofile gibt es nur in Jahrgang 5. Alles andere kommt hier vor.
+        expect(Object.keys(listen).filter(art => !gefunden.includes(art))).toEqual(['profilWarnungen']);
+        expect(spanischSpanne).toBe(16);
+
+        const hinweise = sammleHinweise();
+        expect(hinweise).toHaveLength(gefunden.length + 1);
+        expect(hinweise.map(h => h.schwer)).toEqual(hinweise.map(h => h.schwer).sort((a, b) => Number(b) - Number(a)));
+        for (const h of hinweise) expect(h.anzahl, h.titel).toBeGreaterThan(0);
+    });
+
+    it('nennt zu jedem Hinweis über ein Kind auch das Kind, damit ein Klick dorthin führt', () => {
+        durcheinander();
+        const zu = (titel: string) => sammleHinweise().find(h => h.titel === titel)!.eintraege.map(e => e.kind?.id);
+        expect(zu('Trennungs-Konflikte')).toEqual([1]);
+        // „Lena“ passt auf zwei Kinder: Das ist nicht unbekannt, und es steht nur einmal da.
+        expect(zu('Unbekannte Namen')).toEqual([3]);
+        expect(zu('Mehrdeutige Namen')).toEqual([4]);
+        expect(zu('Zweig steht nicht fest')).toEqual([7]);
+        expect(zu('Geschlecht geschätzt')).toEqual([1]);
+        expect(zu('Überfüllte Klassen')).toEqual([undefined]);
+    });
+
+    it('nimmt den Hinweis zurück, sobald der Zweig eingetragen ist', () => {
+        setze([mk(1, 'Offen Olga', null, { schulform: 'schwebend', statusUngeklaert: true })], [['07R1', 10]]);
+        expect(sammleHinweise().map(h => h.titel)).toContain('Zweig steht nicht fest');
+        domainState.updateStudent(1, { schulform: 'R' });
+        expect(sammleHinweise()).toEqual([]);
+        expect(domainState.rawStudentsData[0].zugewiesenZu).toBe('07R1');
+    });
+});

@@ -5,6 +5,8 @@ export interface Toast {
     message: string;
     type: ToastType;
     duration?: number;
+    /** Ein Knopf an der Meldung, etwa „Rückgängig“. */
+    aktion?: { text: string; tu: () => void };
 }
 
 class ToastState {
@@ -12,11 +14,11 @@ class ToastState {
     private letzteNr = 0;
 
     /** duration 0 = bleibt stehen, bis jemand die Meldung schliesst. */
-    add(message: string, type: ToastType = 'info', duration: number = 5000) {
+    add(message: string, type: ToastType = 'info', duration: number = 5000, aktion?: Toast['aktion']) {
         // Fortlaufend statt crypto.randomUUID(): Das fehlt in manchen Umgebungen, und eine
         // Meldung darf nicht daran scheitern, dass der Browser ohnehin schon etwas verweigert.
         const id = String(++this.letzteNr);
-        this.toasts.push({ id, message, type, duration });
+        this.toasts.push({ id, message, type, duration, aktion });
         
         if (duration > 0) {
             setTimeout(() => {

@@ -3,8 +3,9 @@
  *
  * Startet den echten Server im Probebetrieb mit eigenem, leerem Datenordner und prüft, was erst im
  * Zusammenspiel zu sehen ist: Alle Fenster zeigen dasselbe, ein gezogenes Kind gehört einer Person,
- * vor dem Würfeln wird gefragt, Rückgängig nimmt nur Eigenes zurück, und nach einem Ausfall des
- * Servers geht es ohne Verlust weiter. Dazu Bildschirmfotos, hell und dunkel.
+ * vor dem Würfeln wird gefragt, Rückgängig nimmt nur Eigenes zurück, nach einem Ausfall des
+ * Servers geht es ohne Verlust weiter, und wer sich abmeldet, lässt nichts Ungespeichertes zurück.
+ * Dazu Bildschirmfotos, hell und dunkel, auf denen jeder Text gut zu lesen sein muss.
  *
  *   npm run build:server && npm run durchlauf:gemeinsam [-- ausgabeordner]
  *   docker build -t klassenplaner . && IMAGE=klassenplaner npm run durchlauf:gemeinsam
@@ -91,13 +92,19 @@ class Buehne {
         } else {
             this.server = spawn(PROGRAMM, ['-probe'], { env: { ...process.env, PORT: this.port, DATEN: this.daten }, stdio: 'ignore' });
         }
-        await bis('Der Server antwortet', () => fetch(this.hier + '/healthz').then(a => a.ok, () => false));
+        await bis('Der Server antwortet', () => fetch(this.hier + '/healthz', { signal: AbortSignal.timeout(1000) }).then(a => a.ok, () => false));
     }
 
     async halte() {
         const zu = new Promise(ok => this.server.once('exit', ok));
-        this.server.kill();
+        this.beende();
         await zu;
+    }
+
+    /** Ein angehaltener Server nähme das Ende sonst nicht wahr und hielte den Anschluss für immer besetzt. */
+    beende() {
+        this.server?.kill('SIGCONT');
+        this.server?.kill();
     }
 
     async oeffne(pfad) {
@@ -136,6 +143,8 @@ class Buehne {
         pruefe(`Kein Fehler blieb unbehandelt (${fehler.join(' | ')})`, fehler.length === 0);
         const fremd = this.fenster.flatMap(f => [...f.insNetz]).filter(z => new URL(z).host !== new URL(this.hier).host);
         pruefe(`Kein Zugriff auf andere Rechner (${fremd.join(', ')})`, fremd.length === 0);
+        const blass = this.fenster.flatMap(f => [...f.unlesbar]);
+        pruefe(`Jeder Text ist gut zu lesen (${blass.join(' | ')})`, blass.length === 0);
     }
 }
 
@@ -214,8 +223,45 @@ async function zusammen(buehne, melde) {
     await meier.klick('Übersicht');
     await gleich('Am Ende', meier, schulz);
 
-    const plan = JSON.parse(fs.readFileSync(path.join(buehne.daten, 'j7', 'plan.json'), 'utf8'));
-    pruefe('Auf der Platte steht, was zu sehen ist', plan.dokument.kind[anderes].zugewiesenZu === await klasseVon(meier, anderes));
+    const aufDerPlatte = () => JSON.parse(fs.readFileSync(path.join(buehne.daten, 'j7', 'plan.json'), 'utf8')).dokument.kind;
+    pruefe('Auf der Platte steht, was zu sehen ist', aufDerPlatte()[anderes].zugewiesenZu === await klasseVon(meier, anderes));
+
+    melde('Ein Kind ändern: Jede Angabe ist sofort beim anderen und auf dem Server');
+    await meier.werte(`document.getElementById('student-card-${kind}').click()`);
+    await meier.klick('Bearbeiten');
+    await bis('Der andere sieht, wer es offen hat', async () => (await zeichenAn(schulz, kind)) === 'K. Meier bearbeitet');
+    const schreibe = async (text) => {
+        await meier.werte(`(f => { f.focus(); f.select(); })([...document.querySelectorAll('.feld')].find(f => f.textContent.trim().startsWith('Bisherige Klasse')).querySelector('input'))`);
+        await meier.sende('Input.insertText', { text });
+    };
+    await schreibe('6x-eins');
+    await meier.werte('document.activeElement.blur()');
+    await bis('Auf dem Server', () => aufDerPlatte()[kind].alteKlasse === '6x-eins');
+    await meier.schuss('kind');
+    await schreibe('6x-zwei');
+    await meier.klick('^Fertig$');
+
+    melde('Abmelden: sichtbar, sofort, und nichts bleibt ungespeichert');
+    if (!IMAGE) {
+        // Der Server hängt: Jetzt wäre die letzte Änderung weg, also wird gefragt.
+        buehne.server.kill('SIGSTOP');
+        await meier.klick('(Fixieren|Lösen)$');
+        await meier.zeigt('Speichert …');
+        await meier.klick('Abmelden');
+        await meier.zeigt('Noch nicht alles gespeichert');
+        await meier.schuss('abmelden-ungespeichert');
+        await meier.klick('^Angemeldet bleiben$');
+        await meier.klick('Abmelden');
+        buehne.server.kill('SIGCONT');
+    } else await meier.klick('Abmelden');
+    // Sobald der Server antwortet, geht es von selbst weiter.
+    await meier.zeigt('Du bist abgemeldet. Alles ist gespeichert.');
+    await meier.schuss('abgemeldet');
+    pruefe('Auch die letzte Angabe steht auf dem Server', aufDerPlatte()[kind].alteKlasse === '6x-zwei');
+    await bis('Der andere sieht, dass niemand mehr da ist', () => schulz.werte(`!!document.querySelector('[aria-label^="Nur du arbeitest"]')`));
+    await meier.werte('location.reload()');
+    await meier.zeigt('Anmeldename');
+    pruefe('Der Satz steht nur einmal da', !(await meier.werte(`document.body.innerText.includes('abgemeldet')`)));
 }
 
 async function betrieb(buehne, melde) {
@@ -226,7 +272,7 @@ async function betrieb(buehne, melde) {
     execFileSync(process.execPath, [path.join(WURZEL, 'scripts', 'testdaten.mjs'), liste, '110', 'j7'], { stdio: 'ignore' });
     const feld = await buero.werte(`document.querySelector('input[type=file][accept*="csv"]')`, false);
     await buero.sende('DOM.setFileInputFiles', { files: [liste], objectId: feld });
-    await buero.klick('Import starten');
+    await buero.klick('Liste einlesen');
     await meier.zeigt('R. Winter hat eine neue Schülerliste geladen');
     await gleich('Nach dem Hochladen', buero, meier, schulz);
 
@@ -291,6 +337,15 @@ async function betrieb(buehne, melde) {
     await admin.werte(`fetch('/api/abmelden', { method: 'POST', headers: { 'X-Klassenplaner': '1' } }).then(() => { dispatchEvent(new Event('focus')); })`);
     await buehne.meldeAn(admin);
     await admin.zeigt('Person hinzufügen');
+
+    melde('Scheitert das Abmelden, steht es da');
+    await buehne.halte();
+    await admin.klick('Abmelden');
+    await admin.zeigt('Du bist noch angemeldet');
+    await admin.schuss('noch-angemeldet');
+    await buehne.starte();
+    await admin.klick('^Noch einmal versuchen$');
+    await admin.zeigt('Du bist abgemeldet');
 }
 
 // Beide Abläufe hängen nicht voneinander ab und laufen gleichzeitig, jeder mit seinem Server.
@@ -307,7 +362,7 @@ await Promise.all([['a', 8097, zusammen], ['b', 8098, betrieb]].map(async ([reih
         await Promise.all(buehne.fenster.map(f => f.schuss('abbruch').catch(() => {})));
         gescheitert = true;
     } finally {
-        buehne.server?.kill();
+        buehne.beende();
     }
 }));
 await browser.beende();

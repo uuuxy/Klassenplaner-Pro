@@ -15,6 +15,8 @@ export type Vorgang = 'wuerfeln' | 'wurf' | 'liste' | 'neue-liste' | 'projekt';
 export interface Anschluss {
     /** Das Sekretariat pflegt die Schülerliste und sieht die Einteilung nur an. */
     readonly darfEinteilen: boolean;
+    /** Ob der Server alles hat, was hier geändert wurde. Steht in der Kopfzeile. */
+    readonly speicherstand: 'fertig' | 'laeuft' | 'getrennt';
     readonly kannRueckgaengig: boolean;
     readonly kannWiederherstellen: boolean;
     rueckgaengig(): void;

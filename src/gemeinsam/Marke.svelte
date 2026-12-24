@@ -43,7 +43,7 @@
         background: var(--person);
         color: var(--person-schrift);
         font-size: 11px;
-        font-weight: 600;
+        font-weight: 500;
         line-height: 1.1;
     }
 
