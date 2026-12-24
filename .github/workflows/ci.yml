@@ -187,10 +187,10 @@ jobs:
           image=ghcr.io/${GITHUB_REPOSITORY,,}
           docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<<"$GH_TOKEN"
           docker build --push --platform linux/amd64,linux/arm64 -t "$image:$FASSUNG" -t "$image:latest" .
-          anleitung=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/v$FASSUNG/server/README.md
+          anleitung=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/main/server/README.md
           gh release create "v$FASSUNG" Klassenplaner-Pro.html \
             --target "$GITHUB_SHA" --title "Klassenplaner Pro $FASSUNG" --notes-file - <<ENDE
-          **Allein arbeiten:** unten \`Klassenplaner-Pro.html\` herunterladen und im Browser öffnen. Es gibt nichts zu installieren. Wer schon einen Plan in einer älteren Fassung hat, sichert ihn dort vorher im Menü als Datei und holt ihn hier mit „Plan aus Datei öffnen“ zurück.
+          **Allein arbeiten:** unten \`Klassenplaner-Pro.html\` herunterladen und im Browser öffnen. Es gibt nichts zu installieren. Wer schon einen Plan in einer älteren Fassung hat, sichert ihn dort vorher im Menü als Datei und holt ihn hier mit **Plan aus Datei öffnen** zurück.
 
           **Gemeinsam arbeiten:** Dafür läuft das Programm auf einem Rechner der Schule, siehe [Anleitung]($anleitung). Das Image heißt \`$image:$FASSUNG\`.
           ENDE
