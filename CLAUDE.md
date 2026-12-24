@@ -48,6 +48,9 @@ Zurückholen lässt sich nichts.
   hochgeladen wird. Vor dem Hochladen läuft außerdem `npm run verify`.
 - **GitHub** prüft dasselbe noch einmal (`.github/workflows/`), dazu den Durchlauf im Browser,
   die Größe der fertigen Datei, `npm audit` und CodeQL.
+- **Veröffentlicht wird von selbst.** Steht auf main eine neue Nummer in `package.json` und sind alle
+  Prüfungen grün, legt der Job `veroeffentlichen` in `ci.yml` die Einzeldatei unter Releases ab und das
+  Image auf ghcr.io. Wer am Programm etwas ändert, hebt deshalb die Nummer an, sonst bekommt es niemand.
 - **Dependabot** schlägt montags neue Paketfassungen vor. Ist die Prüfung grün, kann der
   Vorschlag übernommen werden.
 

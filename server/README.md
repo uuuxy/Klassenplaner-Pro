@@ -19,11 +19,10 @@ Die Einzeldatei bleibt, wie sie ist. Eine Projektdatei von dort lässt sich hier
 
 ## Ausprobieren
 
-Mit [Docker](https://docs.docker.com/get-started/get-docker/) genügt ein Befehl im Ordner des
-Programms:
+Mit [Docker](https://docs.docker.com/get-started/get-docker/) genügt ein Befehl:
 
 ```sh
-docker compose -f docker-compose.local.yml up -d --build
+docker run --rm -p 127.0.0.1:8095:8095 -e HOST=0.0.0.0 ghcr.io/uuuxy/klassenplaner-pro -probe
 ```
 
 Dann öffnest du <http://localhost:8095> und meldest dich mit dem Anmeldenamen `admin` und dem Passwort
@@ -33,11 +32,11 @@ Alles ist wie im Ernstfall, nur das Schulkonto ist nachgestellt: Jeder Anmeldena
 ist immer `probe`. Wer zu zweit ausprobieren will, meldet sich in einem anderen Browser oder einem
 privaten Fenster als `k.meier` an.
 
-Mit `docker compose -f docker-compose.local.yml down` hört er wieder auf, mit `down -v` sind auch die
-erfundenen Daten weg.
+Mit Strg+C hört er wieder auf, die erfundenen Daten sind dann weg. Wer sie behalten will, startet ihn aus
+dem Quelltext mit `docker compose -f docker-compose.local.yml up -d --build`.
 
-Ohne Docker geht es mit [Node.js](https://nodejs.org) und [Go](https://go.dev/dl/): `npm ci`, dann
-`npm run probe`. Die Daten liegen dann in `server/probedaten`.
+Ohne Docker geht es im Ordner des Quelltexts mit [Node.js](https://nodejs.org) und
+[Go](https://go.dev/dl/): `npm ci`, dann `npm run probe`. Die Daten liegen dann in `server/probedaten`.
 
 Der Probebetrieb ist nur auf diesem Rechner zu erreichen und startet nicht, wenn eine Anmeldung
 eingerichtet ist.
@@ -69,20 +68,20 @@ Auch das gehört in dieses Gespräch. Was dafür zu wissen und festzulegen ist, 
 
 ### Mit Docker
 
-Auf dem Server braucht es nur Docker und Git:
+Auf dem Server braucht es nur Docker, dazu einen Ordner mit zwei Dateien von hier:
 
 ```sh
-git clone https://github.com/uuuxy/Klassenplaner-Pro.git
-cd Klassenplaner-Pro
-cp .env.example .env && chmod 600 .env
-mkdir -p zertifikate
+mkdir -p klassenplaner/zertifikate && cd klassenplaner
+curl -fLO https://github.com/uuuxy/Klassenplaner-Pro/raw/main/docker-compose.yml
+curl -fLo .env https://github.com/uuuxy/Klassenplaner-Pro/raw/main/.env.example
+chmod 600 .env
 ```
 
-In der `.env` trägst du die [Einstellungen](#einstellungen) ein. Dann baut und startet ein Befehl
-alles, und nach einem Neustart des Rechners kommt der Klassenplaner von selbst wieder:
+In der `.env` trägst du die [Einstellungen](#einstellungen) ein. Dann holt und startet ein Befehl das
+fertige Programm, und nach einem Neustart des Rechners kommt der Klassenplaner von selbst wieder:
 
 ```sh
-docker compose up -d --build
+docker compose up -d
 docker compose logs
 ```
 
@@ -90,6 +89,8 @@ Er ist danach nur auf dem Server selbst zu erreichen, unter `127.0.0.1:8095`. F�
 [HTTPS](#https) davor.
 
 ### Ohne Docker
+
+Im Ordner des Quelltexts, mit [Node.js](https://nodejs.org) und [Go](https://go.dev/dl/):
 
 ```sh
 npm ci
@@ -177,7 +178,7 @@ location / {
 - **Neustart:** Der Plan ist danach wieder da, aber alle melden sich neu an.
 - **Einstellung ändern:** die `.env` anpassen und `docker compose up -d` noch einmal ausführen. Ein
   `restart` genügt nicht, es liest die `.env` nicht neu. Danach melden sich alle neu an.
-- **Neue Fassung:** `git pull && docker compose up -d --build`, ohne Docker die Datei ersetzen und neu
+- **Neue Fassung:** `docker compose pull && docker compose up -d`, ohne Docker die Datei ersetzen und neu
   starten. Mit der nächsten Anmeldung haben sie alle.
 - **Protokoll:** Der Server meldet Störungen auf der Konsole, mit Docker zeigt sie `docker compose logs`.
   Namen von Kindern und Anmeldenamen schreibt er nicht dazu.

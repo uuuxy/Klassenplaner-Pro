@@ -18,6 +18,15 @@ Gespeichert wird von selbst, jede Änderung in dem Augenblick, in dem sie geschi
 bedient wird, steht in der [Bedienungsanleitung](docs/bedienungsanleitung_icons.md), auch
 [als PDF mit Bildern](docs/bedienungsanleitung_icons.pdf).
 
+## Herunterladen
+
+**[Klassenplaner-Pro.html herunterladen](https://github.com/uuuxy/Klassenplaner-Pro/releases/latest/download/Klassenplaner-Pro.html)**
+und im Browser öffnen, fertig. Es gibt nichts zu installieren.
+
+Der Link führt immer zur neuesten Fassung. Du kannst ihn oder die Datei weitergeben, zum Beispiel per
+Mail: In der Datei steckt nur das Programm, keine Schülerliste. Bevor du eine ältere Fassung ersetzt,
+sichere deinen Plan dort im Menü als Datei. In der neuen holst du ihn mit „Plan aus Datei öffnen“ zurück.
+
 ## Für welche Schulen
 
 Die Regeln stecken in zwei Profilen:
@@ -43,17 +52,17 @@ Was die Serverfassung speichert, wer es sieht und was die Schule vorher festlegt
 [Blatt für Schulleitung, Datenschutz und Personalrat](docs/datenschutz.md), auch
 [als PDF](docs/datenschutz.pdf).
 
-## Programm erstellen
+## Selbst bauen
 
-Dafür brauchst du [Node.js](https://nodejs.org), geprüft wird mit Version 26.
+Nötig ist das nur, wenn du am Quelltext etwas ändern willst. Dafür brauchst du
+[Node.js](https://nodejs.org), geprüft wird mit Version 26.
 
 ```sh
 npm ci
 npm run build
 ```
 
-Danach öffnest du `dist/Klassenplaner-Pro.html` im Browser. Diese eine Datei kannst du so weitergeben, zum
-Beispiel per Mail.
+Danach öffnest du `dist/Klassenplaner-Pro.html` im Browser.
 
 Zum Ausprobieren ohne echte Daten erzeugt `npm run testdaten` einen erfundenen Jahrgang als CSV.
 
@@ -65,10 +74,10 @@ Verzeichnisdienst. Zum Ausprobieren mit erfundenen Personen und Kindern genügt
 [Docker](https://docs.docker.com/get-started/get-docker/):
 
 ```sh
-docker compose -f docker-compose.local.yml up -d --build
+docker run --rm -p 127.0.0.1:8095:8095 -e HOST=0.0.0.0 ghcr.io/uuuxy/klassenplaner-pro -probe
 ```
 
-Danach öffnest du <http://localhost:8095>. Alles Weitere steht in der
+Danach öffnest du <http://localhost:8095>, Anmeldename `admin`, Passwort `probe`. Alles Weitere steht in der
 [Anleitung zum Server](server/README.md), auch was vor dem Einsatz mit echten Daten zu klären ist.
 
 ## Mitarbeiten
