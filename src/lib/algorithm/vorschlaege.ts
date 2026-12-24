@@ -34,12 +34,12 @@ export function schlageVor(id: number, klassen: Klasse[], rahmen: Bewertungsrahm
     const kind = [...rahmen.nameMap.values()].flat().find(s => s.id === id);
     if (!kind) return [];
     const quelle = klassen.find(k => k.mitglieder.includes(kind)) ?? null;
-    const werte = klassen.map(k => verbundwerte(k, rahmen.profile));
+    const werte = klassen.map(k => verbundwerte(k, rahmen));
 
     const punkte = (geaendert: Klasse[]) => bewerteVerbund(
         klassen.map((k, i) => {
             const neu = geaendert.find(g => g.name === k.name);
-            return neu ? verbundwerte(neu, rahmen.profile) : werte[i];
+            return neu ? verbundwerte(neu, rahmen) : werte[i];
         }), rahmen
     ) + geaendert.reduce((summe, k) => summe + bewerteKlasse(k, rahmen), 0);
 

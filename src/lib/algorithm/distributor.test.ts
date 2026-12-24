@@ -136,7 +136,7 @@ describe('distributor.ts algorithm tests', () => {
         const nameMap = new Map<string, Student[]>();
 
         // Singklasse gehört in 05G2 (k2). Weicher Überlauf: Strafen unter der
-        // Kapazitätsstrafe (1.000.000); gemischte Klasse (k3) günstiger als die
+        // Kapazitätsstrafe (10 Milliarden); gemischte Klasse (k3) günstiger als die
         // fremde Profilklasse 05G1 (k1).
         const scoreSingK1 = scoreKlasseForStudent(sSing, k1, '', settings, false, false, nameMap, 'j5');
         const scoreSingK2 = scoreKlasseForStudent(sSing, k2, '', settings, false, false, nameMap, 'j5');
@@ -145,8 +145,8 @@ describe('distributor.ts algorithm tests', () => {
         expect(scoreSingK2).toBeLessThan(10000);              // eigene Klasse quasi gratis
         expect(scoreSingK2).toBeLessThan(scoreSingK3);        // eigene Klasse < gemischt
         expect(scoreSingK3).toBeLessThan(scoreSingK1);        // gemischt < fremde Profilklasse
-        expect(scoreSingK3).toBeGreaterThan(100000);          // aber spürbare Strafe
-        expect(scoreSingK1).toBeLessThan(1000000);            // weich: unter Kapazitätsstrafe
+        expect(scoreSingK3).toBeGreaterThan(100_000_000);     // aber mehr als eine Trennung
+        expect(scoreSingK1).toBeLessThan(10_000_000_000);     // weich: unter Kapazitätsstrafe
 
         // Bläserklasse gehört in 05G1 (k1). Analog weicher Überlauf.
         const scoreBlaeserK1 = scoreKlasseForStudent(sBlaeser, k1, '', settings, false, false, nameMap, 'j5');
@@ -156,8 +156,8 @@ describe('distributor.ts algorithm tests', () => {
         expect(scoreBlaeserK1).toBeLessThan(10000);           // eigene Klasse quasi gratis
         expect(scoreBlaeserK1).toBeLessThan(scoreBlaeserK3);  // eigene Klasse < gemischt
         expect(scoreBlaeserK3).toBeLessThan(scoreBlaeserK2);  // gemischt < fremde Profilklasse (05G2)
-        expect(scoreBlaeserK3).toBeGreaterThan(100000);       // aber spürbare Strafe
-        expect(scoreBlaeserK2).toBeLessThan(1000000);         // weich: unter Kapazitätsstrafe
+        expect(scoreBlaeserK3).toBeGreaterThan(100_000_000);  // aber mehr als eine Trennung
+        expect(scoreBlaeserK2).toBeLessThan(10_000_000_000);  // weich: unter Kapazitätsstrafe
     });
 
     it('keeps an IB/FSP Bläserklasse student in 05G1 even when IB students cluster elsewhere (J5)', () => {
@@ -201,8 +201,8 @@ describe('distributor.ts algorithm tests', () => {
         const scoreK1 = scoreKlasseForStudent(s2, k1, '', settings, false, false, nameMap, 'j5', grundschuleGroups);
         const scoreK2 = scoreKlasseForStudent(s2, k2, '', settings, false, false, nameMap, 'j5', grundschuleGroups);
 
-        expect(scoreK1).toBe(499010); // 500000 (soft penalty) - 1000 (bonus) + 10 (variance diff)
-        expect(scoreK2).toBe(500000); // 500000 soft penalty for entering G2 without profile
+        expect(scoreK1).toBe(499_999_010); // 500 Millionen (soft penalty) - 1000 (bonus) + 10 (variance diff)
+        expect(scoreK2).toBe(500_000_000); // soft penalty for entering G2 without profile
     });
 
     it('shuffleAndDistribute correctly respects J5 profile rules', () => {
@@ -297,9 +297,9 @@ describe('distributor.ts algorithm tests', () => {
         const nameMap = new Map<string, Student[]>();
 
         // 1. BKU Limit: k already has 15 BKU students. Adding sBKU (who is BKU) makes it 16 (> 15).
-        // Since it would exceed 15, scoreKlasseForStudent must apply the penalty of 50000.
+        // Since it would exceed 15, scoreKlasseForStudent must apply the strict penalty.
         const scoreBKU = scoreKlasseForStudent(sBKU, k, '', settings, false, false, nameMap);
-        expect(scoreBKU).toBeGreaterThanOrEqual(50000);
+        expect(scoreBKU).toBeGreaterThanOrEqual(10_000_000);
 
         // 2. Spanish: k has 0 Spanish students, targetSpan is 2.
         // Adding sSpanisch makes Spanish count 1.
@@ -413,7 +413,7 @@ describe('distributor.ts algorithm tests', () => {
                 { name: '05R1', typ: 'R', max: 10, targetSpan: 0, mitglieder: Array.from({length: 12}, (_, i) => ({ id: i, fullname: `s${i}`, geschlecht: 'M', hasFSP: false } as unknown as Student)) }
             ];
             const score = calculateGlobalScore(klassen, defaultSettingsR, defaultSettingsH, false, false, 'j7');
-            expect(score).toBe(2040000); // zwei Plätze zu viel, jeder zählt voll
+            expect(score).toBe(20_400_000_000); // zwei Plätze zu viel, jeder zählt voll
         });
 
         it('applies strict and non-strict BKU limit penalty correctly', () => {
@@ -427,7 +427,7 @@ describe('distributor.ts algorithm tests', () => {
 
             const strictSettingsR = { ...defaultSettingsR, strengesBkuLimit: true };
             const scoreStrict = calculateGlobalScore(klassen, strictSettingsR, defaultSettingsH, false, false, 'j7');
-            expect(scoreStrict).toBe(100000);
+            expect(scoreStrict).toBe(10_000_000);
         });
 
         it('applies spanish balance penalty correctly', () => {
@@ -469,7 +469,7 @@ describe('distributor.ts algorithm tests', () => {
                 { name: '05H2', typ: 'H', max: 30, targetSpan: 0, mitglieder: [{ id: 2, fullname: 's2', geschlecht: 'M', hasFSP: true } as unknown as Student] }
             ];
             const score = calculateGlobalScore(klassen, defaultSettingsR, defaultSettingsH, false, false, 'j7');
-            expect(score).toBe(101000); // eine Klasse zu viel (100.000), ein Kind ausserhalb (1.000)
+            expect(score).toBe(10_001_000); // eine Klasse zu viel (10 Millionen), ein Kind ausserhalb (1.000)
         });
 
         it('applies separation penalty (dn1/dn2)', () => {
@@ -479,7 +479,7 @@ describe('distributor.ts algorithm tests', () => {
                 { name: '05R1', typ: 'R', max: 30, targetSpan: 0, mitglieder: [s1, s2] }
             ];
             const score = calculateGlobalScore(klassen, defaultSettingsR, defaultSettingsH, false, false, 'j7');
-            expect(score).toBe(200000);
+            expect(score).toBe(100_000_000);
         });
 
         it('applies wish bonuses', () => {
@@ -499,18 +499,18 @@ describe('distributor.ts algorithm tests', () => {
 
         it('applies profile constraints (Singklasse, Bläserklasse)', () => {
             const s1 = { id: 1, fullname: 'Alice', schulform: 'R', geschlecht: 'W', hasFSP: false, customTags: { 'Singklasse': true } } as unknown as Student;
-            // Singklasse-Schülerin in 05G1 (Bläser-Klasse) → fremde Profilklasse (WRONG = 900000),
+            // Singklasse-Schülerin in 05G1 (Bläser-Klasse) → fremde Profilklasse (WRONG = 900 Millionen),
             // weicher Überlauf unter der Kapazitätsstrafe (1.000.000).
             const klassenWrong: Klasse[] = [
                 { name: '05G1', typ: 'R', max: 30, targetSpan: 0, mitglieder: [s1] }
             ];
-            expect(calculateGlobalScore(klassenWrong, defaultSettingsR, defaultSettingsH, false, false, 'j5')).toBe(900000);
+            expect(calculateGlobalScore(klassenWrong, defaultSettingsR, defaultSettingsH, false, false, 'j5')).toBe(900_000_000);
 
-            // In einer gemischten Restklasse (05G3) günstiger (MIXED = 600000)
+            // In einer gemischten Restklasse (05G3) günstiger (MIXED = 600 Millionen)
             const klassenMixed: Klasse[] = [
                 { name: '05G3', typ: 'R', max: 30, targetSpan: 0, mitglieder: [s1] }
             ];
-            expect(calculateGlobalScore(klassenMixed, defaultSettingsR, defaultSettingsH, false, false, 'j5')).toBe(600000);
+            expect(calculateGlobalScore(klassenMixed, defaultSettingsR, defaultSettingsH, false, false, 'j5')).toBe(600_000_000);
 
             // In der eigenen Klasse (05G2) keine Profil-Strafe
             const klassenOwn: Klasse[] = [

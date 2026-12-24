@@ -5,6 +5,7 @@
     let geschlechtActive = $derived(uiState.activeTab === 'R' ? domainState.settingsR.geschlechtAusgleichen : domainState.settingsH.geschlechtAusgleichen);
     let spanischActive = $derived(domainState.settingsR.spanischAusgleichen);
     let isJ5 = $derived(domainState.selectedProfile?.id === 'j5');
+    const ibHinweis = 'Aus: Alle IB-Kinder kommen in eine gemeinsame Klasse, soweit die Plätze reichen, auch wenn dafür Wünsche offen bleiben.';
 
     /** Jede Einstellung verteilt die Kinder gleich neu. */
     function stelleUm(aendere: () => void, zweig = uiState.activeTab) {
@@ -69,7 +70,7 @@
             <div class="gruppe" role="group" aria-label="Gewicht der Wünsche">
                 {@render gewicht('Ausgewogen', 'ausgewogen', 'Wünsche und eine gute Mischung der Klassen zählen gleich viel.')}
                 {@render gewicht('Bevorzugt', 'hoch', 'Wünsche wiegen schwerer als die Mischung. Kleine Abweichungen dort sind erlaubt.')}
-                {@render gewicht('Absolut', 'absolut', 'Wünsche gehen über alles. Die Mischung der Klassen ist Nebensache.')}
+                {@render gewicht('Absolut', 'absolut', 'Wünsche gehen vor, die Mischung der Klassen ist Nebensache. Trennungen, Plätze und die gemeinsame IB-Klasse gelten trotzdem.')}
             </div>
         </section>
 
@@ -94,9 +95,9 @@
         <section>
             {@render abschnitt('IB-Kinder auf mehrere Klassen verteilen')}
             <div class="flex flex-col gap-3">
-                {@render schalter(isJ5 ? 'Gymnasium' : 'Realschule', 'Aus: Alle IB-Kinder kommen in eine gemeinsame Klasse.',
+                {@render schalter(isJ5 ? 'Gymnasium' : 'Realschule', ibHinweis,
                     domainState.fspSplitModeR, () => stelleUm(() => { domainState.fspSplitModeR = !domainState.fspSplitModeR; }, 'R'))}
-                {@render schalter(isJ5 ? 'Förderklasse' : 'Hauptschule', 'Aus: Alle IB-Kinder kommen in eine gemeinsame Klasse.',
+                {@render schalter(isJ5 ? 'Förderklasse' : 'Hauptschule', ibHinweis,
                     domainState.fspSplitModeH, () => stelleUm(() => { domainState.fspSplitModeH = !domainState.fspSplitModeH; }, 'H'))}
             </div>
         </section>

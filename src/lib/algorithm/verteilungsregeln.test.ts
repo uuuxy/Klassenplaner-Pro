@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { shuffleAndDistribute } from './distributor';
+import { assignUnassignedWithScoring, shuffleAndDistribute } from './distributor';
 import { calculateGlobalScore } from './bewertung';
 
 /**
@@ -92,6 +92,35 @@ describe('Trennungen', () => {
 
         expect(k.get(s[0].fullname)).not.toBe(k.get(s[1].fullname));
     });
+
+    it.each([4, 12, 24])('halten auch bei "absolut", wenn dort %i Fixierte nur dieses eine Kind als Freund haben', warten => {
+        // Jedes wartende Kind bringt 48.000 Punkte. Eine Trennung wog 200.000, ab vier Kindern
+        // saß das beliebte also neben dem, von dem es getrennt sein soll.
+        const s = Array.from({ length: 90 }, (_, i) => mk(i + 1));
+        const [beliebt, feind, ...rest] = s;
+        beliebt.dn1 = feind.fullname;
+        for (const wartend of [feind, ...rest.slice(0, warten)]) Object.assign(wartend, { isLocked: true, zugewiesenZu: '07R1' });
+        for (const wartend of rest.slice(0, warten)) wartend.w1 = beliebt.fullname;
+        beliebt.w1 = rest[0].fullname;
+
+        const k = klasseVon(verteile(s, { numR: 3, einstellungen: { prioritaetWuensche: 'absolut' } }).students);
+        expect(k.get(beliebt.fullname)).not.toBe('07R1');
+    });
+
+    it('werden dort verletzt, wo es die wenigsten sind, wenn überall eine im Weg steht', () => {
+        // Drei Kinder in 07R1, eines in 07R2 und zwei in 07R3 sollen nicht mit N1 zusammensitzen.
+        const s = Array.from({ length: 30 }, (_, i) => mk(i + 1, i ? { isLocked: true, zugewiesenZu: `07R${i % 3 + 1}` } : {}));
+        for (const nr of [3, 6, 9, 1, 2, 5]) s[nr].dn1 = s[0].fullname;
+        s[0].w1 = s[3].fullname;
+        expect(klasseVon(verteile(s, { numR: 3 }).students).get(s[0].fullname)).toBe('07R2');
+
+        // Ein einzelnes neues Kind geht denselben Weg, ohne dass die anderen neu verteilt werden.
+        const klassen = ['07R1', '07R2', '07R3'].map((name): Klasse =>
+            ({ name, typ: 'R', max: 15, targetSpan: 0, mitglieder: s.filter(m => m.isLocked && m.zugewiesenZu === name) }));
+        const neues = { ...s[0] };
+        assignUnassignedWithScoring([neues], klassen, einstellungen(), einstellungen(), false, false, 'j7');
+        expect(neues.zugewiesenZu).toBe('07R2');
+    });
 });
 
 describe('Trennungen unter Förderkindern', () => {
@@ -116,6 +145,40 @@ describe('Trennungen unter Förderkindern', () => {
             // Gebündelt bleibt, was gebündelt werden darf: höchstens das getrennte Kind sitzt woanders.
             const jeKlasse = klassen.filter(k => k.typ === 'H').map(k => k.mitglieder.filter(m => m.hasFSP).length);
             expect(Math.max(...jeKlasse)).toBe(7);
+        }
+    });
+});
+
+describe('Bündelung der Förderkinder', () => {
+    /** Alle haben Freunde quer durch den Jahrgang, auch über die Förderung hinweg: Das zieht die Gruppe auseinander. */
+    const jahrgang = (anzahl: number, jedes: number, schulform: string) => {
+        const s = Array.from({ length: anzahl }, (_, i) => mk(i + 1, { schulform, hasFSP: i % jedes === 0 }));
+        s.forEach((kind, i) => {
+            kind.w1 = s[(i * 7 + 3) % anzahl].fullname;
+            kind.w2 = s[(i * 5 + 11) % anzahl].fullname;
+        });
+        return s;
+    };
+    const jeKlasse = (klassen: Klasse[], typ: string) =>
+        klassen.filter(k => k.typ === typ).map(k => k.mitglieder.filter(m => m.hasFSP).length);
+
+    it.each(['ausgewogen', 'hoch', 'absolut'])('braucht so wenige Klassen, wie die Plätze erlauben (Wünsche: %s)', prioritaetWuensche => {
+        // Zwölf Förderkinder, höchstens elf passen in eine Klasse. Bei "absolut" saßen sie in
+        // allen vier, obwohl das Aufteilen ausgeschaltet war.
+        for (let lauf = 0; lauf < 4; lauf++) {
+            const { klassen } = verteile(jahrgang(72, 6, 'R'), { numR: 4, einstellungen: { prioritaetWuensche } });
+            expect(jeKlasse(klassen, 'R').filter(n => n > 0)).toHaveLength(2);
+        }
+    });
+
+    it.each(['ausgewogen', 'hoch', 'absolut'])('sammelt in der Förderstufe in der 05F1 (Wünsche: %s)', prioritaetWuensche => {
+        for (let lauf = 0; lauf < 4; lauf++) {
+            const o = { numH: 4, profile: 'j5', maxFoe: 23, einstellungen: { prioritaetWuensche } };
+            expect(jeKlasse(verteile(jahrgang(72, 8, 'H'), o).klassen, 'H')).toEqual([9, 0, 0, 0]);
+            // Fünfzehn passen nicht hinein, dann nimmt genau eine weitere Klasse den Rest auf.
+            const [sammelklasse, ...andere] = jeKlasse(verteile(jahrgang(60, 4, 'H'), o).klassen, 'H');
+            expect(sammelklasse).toBeGreaterThan(0);
+            expect(andere.filter(n => n > 0)).toHaveLength(1);
         }
     });
 });

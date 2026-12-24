@@ -111,9 +111,9 @@ Programm ihn gleich neu. Fixierte Kinder bleiben dabei, wo sie sind.
 | --- | --- |
 | Anzahl Klassen | wie viele Klassen der Zweig bekommt |
 | Plätze je Klasse | nur Jahrgang 5; in Jahrgang 7 richtet sie sich nach der Zahl der Kinder |
-| Gewicht der Wünsche | **Ausgewogen:** Wünsche und eine gute Mischung zählen gleich viel. **Bevorzugt:** Wünsche wiegen schwerer. **Absolut:** Wünsche gehen über alles. |
+| Gewicht der Wünsche | **Ausgewogen:** Wünsche und eine gute Mischung zählen gleich viel. **Bevorzugt:** Wünsche wiegen schwerer. **Absolut:** Wünsche gehen vor, die Mischung ist Nebensache. Trennungen, Plätze und die gemeinsame IB-Klasse gelten immer. |
 | Mischung der Klassen | verteilt Jungen und Mädchen und die Spanisch-Kinder gleichmäßig, dazu höchstens 15 Kinder mit Bekenntnisunterricht je Klasse |
-| IB-Kinder auf mehrere Klassen verteilen | ausgeschaltet kommen alle Kinder mit Förderschwerpunkt in eine gemeinsame Klasse |
+| IB-Kinder auf mehrere Klassen verteilen | ausgeschaltet kommen alle Kinder mit Förderschwerpunkt in eine gemeinsame Klasse, soweit die Plätze reichen. Jedes belegt zwei Plätze, für Freunde bleibt dort also wenig Raum. Sitzen dadurch zu viele Kinder ohne Wunschkind da, schalte es ein. |
 
 ## Drucken und ausgeben
 

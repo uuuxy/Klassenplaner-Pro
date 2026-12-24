@@ -30,7 +30,7 @@ J5-Profil. Für die Anzeige werden daraus „Gymnasium" und „Förderklasse".
 | `npm run test:server` | nur `go vet` und die Tests des Servers |
 | `npm run build:server` | baut die Oberfläche der Serverfassung nach `server/oberflaeche/bau` |
 | `npm run durchlauf:gemeinsam` | fährt sie mit mehreren Personen zugleich durch |
-| `npm run anleitungen` | macht aus Bedienungsanleitung und Datenschutzblatt die PDF daneben, mit frischen Bildern |
+| `npm run anleitungen` | macht aus Bedienungsanleitung, Datenschutzblatt und Sortierprinzipien die PDF daneben, mit frischen Bildern |
 | `npm run testdaten` | erzeugt einen erfundenen Jahrgang als CSV |
 | `npm run hooks` | richtet die Git-Haken ein, einmal je Rechner |
 
@@ -158,11 +158,11 @@ sind voneinander abhängig und nicht frei wählbar:
 
 | Größenordnung | wofür |
 | --- | --- |
-| ≥ 1.000.000 | Kapazitätsüberlauf, je Platz – die härteste Schranke |
-| 900.000 / 600.000 | falsche bzw. gemischte Profilklasse (J5) |
-| 500.000 | Reservierung der Musikklassen für ihr Profil |
-| 200.000 | Trennung verletzt – faktisch ein Ausschluss |
-| 100.000 | IB-Bündelung, strenges BKU-Limit |
+| ≥ 10 Milliarden | Kapazitätsüberlauf, je Platz – die härteste Schranke |
+| 900 / 600 Millionen | falsche bzw. gemischte Profilklasse (J5) |
+| 500 Millionen | Reservierung der Musikklassen für ihr Profil |
+| 100 Millionen | Trennung verletzt – faktisch ein Ausschluss |
+| 10 Millionen | IB-Bündelung, strenges BKU-Limit |
 | bis 28.000 | Wunsch-Boni und der Aufschlag für ein Kind ohne jedes Wunschkind |
 | 10 – 50 | Größe, Geschlecht, Spanisch – die weiche Mischung |
 
@@ -170,6 +170,11 @@ Wer einen Wert ändert, muss die Ordnung im Blick behalten: Läge die Bündelung
 der Kapazitätsstrafe, liefen Sammelklassen über. Genau das ist schon passiert. Später
 lag sie über der Trennung, und zwei IB-Kinder, die getrennt werden sollten, saßen
 immer zusammen.
+
+Der Abstand zwischen zwei Stufen richtet sich nach der ganzen Klasse, nicht nach einem
+Kind: Auf ein einziges können dreißig warten. Als eine Trennung noch 200.000 wog,
+genügten bei „absolut“ vier Fixierte mit demselben einzigen Freund, und er saß neben dem
+Kind, von dem er getrennt sein sollte.
 
 Harte Strafen zählen je Kind oder je Platz, nie je Klasse. Mit einer Pauschale ist jeder
 weitere Verstoß umsonst, und eine gute Suche findet das: 54 BKU-Kinder saßen 20/19/15 statt
@@ -179,6 +184,9 @@ die mit der Häufung wächst: Bei gleichem Betrag je Kind ist 9/5/3/3 so gut wie
 
 `scoreOracle.test.ts` ist ein Differentialtest gegen eine unabhängig gebaute
 Referenzbewertung – er schlägt an, wenn die Bewertung sich ungewollt verschiebt.
+`vollstaendigeSuche.test.ts` probiert an winzigen Jahrgängen jede mögliche Einteilung durch
+und schlägt an, wenn das Programm eine harte Regel verletzt, die einzuhalten wäre. Wer an
+Gewichten oder Suche dreht, lässt dort einmal 500 Fälle laufen, der Befehl steht in der Datei.
 
 **Profil geht vor Wunsch (J5).** Eine Wunschkette wird nur dann als unteilbarer
 Block gesetzt, wenn alle Beteiligten in dieselbe Profilklasse gehören. Sonst zöge

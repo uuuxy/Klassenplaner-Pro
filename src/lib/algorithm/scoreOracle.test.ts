@@ -85,9 +85,9 @@ const heisst = (s: Student, name: string | undefined) => !!name && s.fullname.to
 const refMusik = (s: Student) => s.schulform !== 'R' ? '-' : s.customTags?.['Bläserklasse'] ? 'B' : s.customTags?.['Singklasse'] ? 'S' : '-';
 /** Zeile: Profil des Kindes, Spalte: Profil der Klasse. 05G1 bläst, 05G2 singt, der Rest ist gemischt. */
 const MUSIKSTRAFE: Record<string, Record<string, number>> = {
-    'B': { 'B': 0, 'S': 900000, '-': 600000 },
-    'S': { 'B': 900000, 'S': 0, '-': 600000 },
-    '-': { 'B': 500000, 'S': 500000, '-': 0 }
+    'B': { 'B': 0, 'S': 900e6, '-': 600e6 },
+    'S': { 'B': 900e6, 'S': 0, '-': 600e6 },
+    '-': { 'B': 500e6, 'S': 500e6, '-': 0 }
 };
 const refMusikstrafe = (s: Student, k: Klasse) =>
     MUSIKSTRAFE[refMusik(s)][k.typ === 'R' ? ({ '1': 'B', '2': 'S' }[k.name.replace(/^.*?(\d+)$/, '$1')] ?? '-') : '-'];
@@ -106,6 +106,9 @@ function wunschBoni(settings: SchoolFormSettings): [number, number, number, numb
     return [400, 150, 60, 550];
 }
 
+/** Was eine Klasse mit so vielen belegten Plätzen kostet: 10 Milliarden je Platz zu viel, dazu ein Hundertstel im Quadrat. */
+const refUeberlauf = (belegt: number, max: number) => belegt > max ? (belegt - max) * 10e9 + (belegt - max) * (belegt - max) * 100e6 : 0;
+
 /** Naive Referenz von scoreKlasseForStudent: jede Kennzahl als eigener Filter-Pass. */
 function refScoreKlasseForStudent(
     s: Student, k: Klasse, designatedFspClass: string, settings: SchoolFormSettings,
@@ -116,20 +119,11 @@ function refScoreKlasseForStudent(
     const added = s.hasFSP ? 2 : 1;
     let sc = eff * 10;
 
-    if (eff + added > k.max) {
-        const o = eff + added - k.max;
-        sc += 1000000 + o * 50000 + o * o * 10000;
-    }
+    sc += refUeberlauf(eff + added, k.max) - refUeberlauf(eff, k.max);
 
-    const sTrenn = [s.dn1, s.dn2].filter(Boolean).map(x => x.toLowerCase());
-    const sVoll = s.fullname.toLowerCase();
-    if (k.mitglieder.some(m =>
-        (sTrenn.length > 0 && sTrenn.includes(m.fullname.toLowerCase())) ||
-        (!!m.dn1 && m.dn1.toLowerCase() === sVoll) ||
-        (!!m.dn2 && m.dn2.toLowerCase() === sVoll)
-    )) {
-        sc += 200000;
-    }
+    // Jede eingetragene Trennung einzeln, gleich wer von beiden sie eingetragen hat.
+    [s.dn1, s.dn2].forEach(name => { if (k.mitglieder.some(m => heisst(m, name))) sc += 100e6; });
+    k.mitglieder.forEach(m => [m.dn1, m.dn2].forEach(name => { if (heisst(s, name)) sc += 100e6; }));
 
     const [w1B, w2B, w3B] = wunschBoni(settings);
     const w1Unmoeglich = !!s.w1 && !refErfuellbar(s, s.w1, [...nameMap.values()].flat(), profile);
@@ -139,7 +133,7 @@ function refScoreKlasseForStudent(
     if (s.w3 && k.mitglieder.some(m => m.fullname.toLowerCase() === s.w3!.toLowerCase())) sc -= w3B;
 
     if (s.bku && k.typ === 'R' && k.mitglieder.filter(m => m.bku).length + 1 > 15) {
-        sc += settings.strengesBkuLimit ? 100000 : 1000;
+        sc += settings.strengesBkuLimit ? 10e6 : 1000;
     }
 
     if (s.spanisch && k.typ === 'R' && settings.spanischAusgleichen) {
@@ -161,8 +155,8 @@ function refScoreKlasseForStudent(
         const fsp = k.mitglieder.filter(m => m.hasFSP).length;
         const split = s.schulform === 'R' ? fspSplitModeR : fspSplitModeH;
         if (split) sc += fsp * 1000;
-        else if (designatedFspClass) { if (k.name !== designatedFspClass) sc += 100000; }
-        else if (fsp > 0) sc -= 100000;
+        else if (designatedFspClass) { if (k.name !== designatedFspClass) sc += 10e6; }
+        else if (fsp > 0) sc -= 10e6;
     }
 
     if (profile === 'j5') {
@@ -198,14 +192,10 @@ function refGlobalScore(
 
     klassen.forEach((k, i) => {
         const settings = k.typ === 'R' ? sR : sH;
-        const groesse = groessen[i];
-        if (groesse > k.max) {
-            const o = groesse - k.max;
-            score += o * 1000000 + o * o * 10000;
-        }
+        score += refUeberlauf(groessen[i], k.max);
         const bkuZuViel = k.mitglieder.filter(m => m.bku).length - 15;
         if (k.typ === 'R' && bkuZuViel > 0) {
-            score += bkuZuViel * (settings.strengesBkuLimit ? 100000 : 1000) + bkuZuViel * (bkuZuViel - 1) * 500;
+            score += bkuZuViel * (settings.strengesBkuLimit ? 10e6 : 1000) + bkuZuViel * (bkuZuViel - 1) * 500;
         }
         if (k.typ === 'R' && settings.spanischAusgleichen) {
             const c = k.mitglieder.filter(m => m.spanisch).length;
@@ -221,7 +211,7 @@ function refGlobalScore(
 
         k.mitglieder.forEach(s => {
             const dabei = (name: string | undefined) => k.mitglieder.some(m => m.id !== s.id && heisst(m, name));
-            [s.dn1, s.dn2].forEach(t => { if (dabei(t)) score += 200000; });
+            [s.dn1, s.dn2].forEach(t => { if (dabei(t)) score += 100e6; });
 
             const [w1B, w2B, w3B, leer] = wunschBoni(settings);
             if (dabei(s.w1)) score -= w1B;
@@ -248,13 +238,14 @@ function refGlobalScore(
     for (const [typ, split] of [['R', splitR], ['H', splitH]] as const) {
         if (split) continue;
         // Musikkinder der 5 folgen ihrer Profilklasse, nicht der Bündelung.
-        const ibJeKlasse = klassen.filter(k => k.typ === typ)
-            .map(k => k.mitglieder.filter(m => m.hasFSP && !(profile === 'j5' && refMusik(m) !== '-')).length)
-            .filter(n => n > 0);
-        if (ibJeKlasse.length > 1) {
-            score += 100000 * (ibJeKlasse.length - 1);
-            score += 1000 * (ibJeKlasse.reduce((a, b) => a + b, 0) - Math.max(...ibJeKlasse));
-        }
+        const ib = (k: Klasse) => k.mitglieder.filter(m => m.hasFSP && !(profile === 'j5' && refMusik(m) !== '-')).length;
+        const imZweig = klassen.filter(k => k.typ === typ);
+        const gesamt = imZweig.reduce((a, k) => a + ib(k), 0);
+        if (gesamt === 0) continue;
+        // In der Förderstufe ist die 05F1 die Sammelklasse. Sie zählt mit, auch wenn sie leer bleibt.
+        const sammel = imZweig.filter(k => profile === 'j5' && typ === 'H' && /\D1$/.test(k.name));
+        score += 10e6 * (imZweig.filter(k => ib(k) > 0 || sammel.includes(k)).length - 1);
+        score += 1000 * (gesamt - Math.max(...(sammel.length > 0 ? sammel.slice(-1) : imZweig).map(ib)));
     }
     return score;
 }
@@ -343,8 +334,9 @@ describe('Score-Orakel: optimierte Funktionen gegen naive Referenz', () => {
 
                 const optimiert = calculateGlobalScore(klassen, sR, sH, splitR, splitH, profil, gruppen);
                 const referenz = refGlobalScore(klassen, sR, sH, splitR, splitH, profil, gruppen);
-                // Varianzterm ist Gleitkomma mit anderem Rechenweg -> enge Toleranz.
-                expect(optimiert, `Abweichung bei Seed ${seed}, Fall ${fall}`).toBeCloseTo(referenz, 6);
+                // Varianzterm ist Gleitkomma mit anderem Rechenweg -> enge Toleranz. Bei Milliarden
+                // stimmt die sechste Nachkommastelle nicht mehr, echte Unterschiede sind ab 1.
+                expect(optimiert, `Abweichung bei Seed ${seed}, Fall ${fall}`).toBeCloseTo(referenz, 3);
 
                 // Der optionale vorberechnete nameMap-Parameter darf das Ergebnis nie ändern.
                 const map = baueNameMap(klassen.flatMap(k => k.mitglieder));
