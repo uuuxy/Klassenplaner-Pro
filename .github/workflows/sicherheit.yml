@@ -42,6 +42,19 @@ jobs:
           done
           echo "::warning::npm audit war dreimal nicht erreichbar: kein Befund, nur kein Ergebnis."
 
+  serverpakete:
+    name: Pakete des Servers (govulncheck)
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      # Rot wird es nur bei Lücken in Funktionen, die der Server wirklich aufruft.
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+        working-directory: server
+
   # Als eigener Job statt über GitHubs Standard-Einrichtung. Beides zugleich geht nicht: Wer die
   # Standard-Einrichtung einschaltet, muss diesen Job entfernen.
   quelltext:
@@ -53,13 +66,30 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sprache: [javascript-typescript, actions]
+        include:
+          - sprache: javascript-typescript
+            bau: none
+          - sprache: actions
+            bau: none
+          # Go untersucht CodeQL nur, während es gebaut wird.
+          - sprache: go
+            bau: manual
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: matrix.sprache == 'go'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: ${{ matrix.sprache }}
-          build-mode: none
+          build-mode: ${{ matrix.bau }}
+      # Nicht „go -C server build“: CodeQL erkennt den Bau nur, wenn „build“ gleich hinter „go“ steht, und
+      # fände sonst keine Zeile Go.
+      - if: matrix.sprache == 'go'
+        run: go build ./...
+        working-directory: server
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: "/language:${{ matrix.sprache }}"

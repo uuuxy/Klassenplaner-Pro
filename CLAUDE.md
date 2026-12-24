@@ -21,10 +21,15 @@ J5-Profil. Für die Anzeige werden daraus „Gymnasium" und „Förderklasse".
 | Befehl | Wirkung |
 | --- | --- |
 | `npm run dev` | Entwicklungsserver |
-| `npm run verify` | Typprüfung, Tests und Build – **vor jedem Commit** |
-| `npm test` | nur die Tests |
+| `npm run verify` | Typprüfung, Tests und Bau beider Fassungen, braucht Go – **vor jedem Commit** |
+| `npm test` | nur die Tests der Oberfläche |
 | `npm run build` | erzeugt `dist/Klassenplaner-Pro.html` |
 | `npm run durchlauf` | fährt die gebaute App im Browser durch und prüft die Icons |
+| `npm run probe` | startet die Serverfassung zum Ausprobieren auf <http://localhost:8095>, Anmeldename `admin`, Passwort `probe` |
+| `docker compose -f docker-compose.local.yml up -d --build` | dasselbe im Container, ohne Node und Go auf dem Rechner |
+| `npm run test:server` | nur `go vet` und die Tests des Servers |
+| `npm run build:server` | baut die Oberfläche der Serverfassung nach `server/oberflaeche/bau` |
+| `npm run durchlauf:gemeinsam` | fährt sie mit mehreren Personen zugleich durch |
 | `npm run testdaten` | erzeugt einen erfundenen Jahrgang als CSV |
 | `npm run hooks` | richtet die Git-Haken ein, einmal je Rechner |
 
@@ -48,8 +53,9 @@ Zurückholen lässt sich nichts.
 ## Auslieferung als eine Datei
 
 `vite-plugin-singlefile` packt alles in eine einzige Datei, `dist/Klassenplaner-Pro.html`,
-die per Mail weitergegeben und lokal geöffnet wird. Es gibt keinen Server und keine
-Netzverbindung zur Laufzeit; gespeichert wird im `localStorage` des Browsers.
+die per Mail weitergegeben und lokal geöffnet wird. Sie braucht keinen Server und keine
+Netzverbindung; gespeichert wird im `localStorage` des Browsers. Für das gleichzeitige Arbeiten gibt
+es daneben die Serverfassung, siehe unten.
 
 Daraus folgt: **Jedes Kilobyte zählt.** Die Datei lag einmal bei 10 MB, fast
 ausschließlich wegen eingebetteter Schriften. Vier Vorkehrungen halten sie klein,
@@ -96,8 +102,15 @@ src/
       warnungen.svelte.ts alle Hinweise in einem Durchlauf
       schuelerSync.ts     Verschmelzen einer neu eingelesenen Liste
       ziehen.ts           Ziehen und Ablegen, für alle Ansichten gleich
+      anschluss.ts        die Stelle, an der sich die Serverfassung einklinkt
     components/           Oberfläche; Klassenuebersicht.svelte ist die Standardansicht
+  gemeinsam/              nur Serverfassung
+    zustand.ts            übersetzt zwischen Zustand und gemeinsamem Dokument
+    abgleich.ts           eigene und fremde Änderungen, Rückgängig
+    mitarbeit.svelte.ts   verbindet beides mit dem Programm: wer da ist, wer was hält, Rückfragen
+    Gemeinsam.svelte      Rahmen um App.svelte: Anmeldung, Jahrgang, Verbindung
   test/                   Umgebung der Tests
+server/                   der Server (Go); README.md dort für Betrieb und Einstellungen
 scripts/                  Werkzeuge (Icon-Zuschnitt, Testdaten, Durchlauf, Git-Haken)
 docs/Sortierprinzipien.md ausführliche Beschreibung der Verteilungsregeln
 ```
@@ -141,6 +154,36 @@ gemischte Klasse – und damit sich selbst aus der Bläserklasse heraus. Eine
 Bläserklasse ist aber ein ganzer Klassenverband mit Instrumentalunterricht, kein
 Merkmal einzelner Kinder. Aufgelöste Ketten werden in Phase 2 einzeln bewertet,
 die Wunsch-Boni gelten dort weiter. `profilklassen.test.ts` sichert das ab.
+
+## Serverfassung
+
+Mehrere Personen bearbeiten gleichzeitig denselben Plan. Der Server legt für alle dieselbe
+Reihenfolge fest und schreibt jede Änderung auf die Platte. Der Plan ist ein Dokument aus Bereich,
+Eintrag und Feld (`kind`/`17`/`zugewiesenZu`); geschickt werden nur geänderte Felder. Deshalb stören
+sich zwei Personen nur, wenn sie dasselbe Feld desselben Kindes ändern, und dann gilt die letzte
+Änderung. Rückgängig und Würfeln gehen `sanft` hinaus: Sie gelten nur dort, wo noch der Wert steht,
+von dem das Fenster ausging. So macht niemand die Arbeit anderer zunichte.
+
+- **Die Einzeldatei bleibt, wie sie ist.** `src/lib` und `App.svelte` kennen nur die Schnittstelle in
+  `anschluss.ts`, dort ist sie `null`. Eine Einfuhr aus `src/gemeinsam` holte den ganzen Netzwerkteil
+  in die Einzeldatei.
+- **Ein neues Feld am Schüler oder am Plan** gehört in `zustand.ts` und in `felder` in
+  `server/dokument.go`. Fehlt es in der ersten Datei, sehen es die anderen nie. Fehlt es in der
+  zweiten, lehnt der Server die Änderung ab.
+- **Nichts Abgeleitetes ins Dokument.** Wer in welcher Klasse sitzt, steht beim Kind, nirgends sonst.
+  Zwei Angaben zur selben Sache widersprechen sich, sobald zwei Personen sie gleichzeitig ändern.
+- **Jede Änderung muss über `saveToLocalStorage` gehen**, auch wenn der Name nach der Einzeldatei
+  klingt: Dort erfährt `mitarbeit.svelte.ts` davon.
+- **Rechte prüft der Server.** `darfEinteilen` in der Oberfläche blendet nur aus, was er ablehnte.
+- **Image** (`Dockerfile`, `docker-compose.yml`): Der Server schreibt nur nach `/daten`, alles andere ist
+  gesperrt. Was der Bau neu braucht, muss in `.dockerignore` freigegeben werden. Nach Änderungen daran
+  prüft `IMAGE=… npm run durchlauf:gemeinsam` das fertige Image.
+- **Ohne HTTPS** fehlen dem Browser Teile von `crypto`, etwa `randomUUID`. Unter `localhost` fällt das
+  nicht auf, beim Zugriff von einem anderen Rechner schon.
+
+`server.test.ts` lässt vier Fenster gegen den echten Server durcheinander arbeiten und vergleicht am
+Ende alle mit der Datei auf der Platte. Es schlägt an, wenn beide Seiten eine Regel verschieden
+auslegen.
 
 ## Was leicht schiefgeht
 

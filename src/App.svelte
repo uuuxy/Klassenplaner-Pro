@@ -144,7 +144,10 @@
         <h1 class="text-2xl font-bold text-md-primary tracking-tight m-0 font-google">
           Klassenplaner <span class="text-md-secondary font-medium">Pro</span>
         </h1>
-        <ThemeSchalter />
+        <div class="flex items-center gap-1">
+          {#if domainState.anschluss}<domainState.anschluss.Kopf />{/if}
+          <ThemeSchalter />
+        </div>
       </header>
     {/if}
 
@@ -179,7 +182,9 @@
           <span class="material-symbols-rounded text-[64px] text-md-primary mb-4">school</span>
           <h2 class="text-2xl font-bold text-md-on-surface mb-2 font-google">Willkommen im Klassenplaner Pro</h2>
           <p class="text-md-on-surface-variant mb-8 max-w-md text-sm leading-relaxed">
-              Öffne eine Schülerliste (Excel oder CSV) oder eine gespeicherte Projektdatei. Alle Daten bleiben auf diesem Rechner.
+              {domainState.anschluss
+                  ? `Noch liegt hier kein Plan für ${domainState.selectedProfile.title}. Lädt eine Person die Schülerliste (Excel oder CSV) hoch, steht er sofort für alle bereit.`
+                  : 'Öffne eine Schülerliste (Excel oder CSV) oder eine gespeicherte Projektdatei. Alle Daten bleiben auf diesem Rechner.'}
           </p>
           <div class="flex gap-4">
               <input type="file" accept=".csv,.xlsx,.xls" class="hidden" bind:this={emptyFileInput} onchange={handleFile}>
@@ -192,6 +197,7 @@
               </button>
               
               <input type="file" accept=".json" class="hidden" bind:this={emptyProjectInput} onchange={handleProjectImport}>
+              {#if domainState.darfEinteilen}
               <button 
                   class="border border-md-outline hover:bg-md-primary/5 text-md-primary font-semibold py-3 px-6 rounded-md-full transition-all active:scale-95 cursor-pointer flex items-center gap-2 text-sm"
                   onclick={() => emptyProjectInput?.click()}
@@ -199,8 +205,10 @@
                   <span class="material-symbols-rounded text-[20px]">folder_open</span>
                   Projekt laden
               </button>
+              {/if}
           </div>
           <div class="mt-8 pt-6 border-t border-md-outline-variant/30 w-full text-center">
+              {#if !domainState.anschluss}
               <button 
                   onclick={() => domainState.selectProfile(null)}
                   class="text-md-on-surface-variant hover:text-md-primary text-sm font-medium transition-colors flex items-center gap-1.5 justify-center mx-auto cursor-pointer"
@@ -208,6 +216,7 @@
                   <span class="material-symbols-rounded text-[18px]">arrow_back</span>
                   Falsches Profil? Zurück zur Auswahl
               </button>
+              {/if}
               <div class="mt-6"><Herkunft /></div>
           </div>
       </div>
@@ -215,8 +224,9 @@
   </main>
 {/if}
 
+<!-- In der Serverfassung kann jemand anders schneller sein: Dann liegt schon eine Liste da, und diese hier wischte sie weg. -->
 <ImportAssistent
-  show={showAssistent}
+  show={showAssistent && !domainState.isDataLoaded}
   headers={analyse?.headers ?? []}
   vorschau={analyse?.vorschau ?? []}
   zeilen={analyse?.zeilen ?? 0}

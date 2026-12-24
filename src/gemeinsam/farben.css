@@ -1,0 +1,29 @@
+/*
+ * Jede Person bekommt eine von acht Farben, für ihr Zeichen in der Kopfzeile und den Rahmen am Kind.
+ * Weit auseinander auf dem Farbkreis, und nie allein: Der Name steht immer dabei, denn nicht jeder
+ * unterscheidet Farben. Gemessen ist die Schrift darauf (mindestens 6,2 : 1) und der Rahmen auf den
+ * Flächen des Boards (mindestens 5,6 : 1).
+ */
+:root {
+  --person-0: #00696e;
+  --person-1: #7a3fc4;
+  --person-2: #984700;
+  --person-3: #a3168f;
+  --person-4: #4f6300;
+  --person-5: #3558c9;
+  --person-6: #a8174b;
+  --person-7: #00703c;
+  --person-schrift: #ffffff;
+}
+
+:root.dark {
+  --person-0: #5cd6dc;
+  --person-1: #d3b8ff;
+  --person-2: #ffb787;
+  --person-3: #ffa9ee;
+  --person-4: #c0d468;
+  --person-5: #b4c5ff;
+  --person-6: #ffb1c1;
+  --person-7: #74db99;
+  --person-schrift: #101418;
+}

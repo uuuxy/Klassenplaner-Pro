@@ -113,7 +113,7 @@
                     <input type="text" id="alteKlasse" bind:value={formData.alteKlasse} />
                 </div>
 
-                {#if domainState.klassen.length > 0}
+                {#if domainState.klassen.length > 0 && domainState.darfEinteilen}
                     <div class="form-group">
                         <label for="zugewiesenZu">Neue Klasse</label>
                         <select id="zugewiesenZu" bind:value={formData.zugewiesenZu} disabled={formData.schulform === 'schwebend'}>

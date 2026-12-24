@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Plugin } from 'vite'
@@ -28,6 +29,10 @@ function ohneWoffRueckfall(): Plugin {
       const neu = code.replace(/\s*,\s*url\([^)]*\)\s*format\((['"]?)woff\1\)/g, '')
       return neu === code ? null : { code: neu, map: null }
     },
+    // Die Serverfassung bettet Schriften nicht ein, dort lägen die Dateien dazu noch herum.
+    generateBundle(_, dateien) {
+      for (const name in dateien) if (name.endsWith('.woff')) delete dateien[name]
+    },
   }
 }
 
@@ -39,8 +44,11 @@ function ohneWoffRueckfall(): Plugin {
  *
  * Ans Ende, nicht an den Anfang: Die Angabe der Zeichenkodierung muss in den ersten 1024 Bytes
  * stehen, sonst rät der Browser und zeigt Umlaute falsch an.
+ *
+ * In der Serverfassung kommen die Go-Pakete dazu, aus denen der Server besteht: Diese Seite steckt
+ * im fertigen Programm und ist die einzige Stelle, die es überallhin begleitet.
  */
-function lizenztexte(): Plugin {
+function lizenztexte(server: boolean): Plugin {
   const lies = (...teile: string[]) => readFileSync(join(...teile), 'utf8').trim()
   // Diese beiden tauchen unter den Modulen nicht auf: Tailwind liefert nur sein CSS, und von
   // Material Symbols steckt der Zuschnitt aus src/assets in der Datei.
@@ -61,13 +69,17 @@ function lizenztexte(): Plugin {
         const { version, author, homepage } = JSON.parse(lies('package.json'))
         // Gleiche Texte erscheinen nur einmal, mit allen Paketen darüber.
         const texte = new Map<string, string[]>()
-        for (const o of [...ordner].sort()) {
+        const nimm = (o: string, name: string) => {
           const datei = readdirSync(o).find(d => /^licen[cs]e/i.test(d))
           if (!datei) throw new Error(`Kein Lizenztext in ${o}, so darf die Datei nicht weitergegeben werden.`)
-          const paket = JSON.parse(lies(o, 'package.json'))
           const text = lies(o, datei)
-          texte.set(text, [...(texte.get(text) ?? []), `${paket.name} ${paket.version}`])
+          texte.set(text, [...(texte.get(text) ?? []), name])
         }
+        for (const o of [...ordner].sort()) {
+          const paket = JSON.parse(lies(o, 'package.json'))
+          nimm(o, `${paket.name} ${paket.version}`)
+        }
+        if (server) for (const [o, name] of goPakete()) nimm(o, name)
         const strich = '='.repeat(80)
         const kommentar = [
           `Klassenplaner Pro ${version}\nCopyright © 2026 ${author}\nLicensed under the EUPL\n\n` +
@@ -83,23 +95,44 @@ function lizenztexte(): Plugin {
   }
 }
 
-export default defineConfig({
-  plugins: [
-    svelte(),
-    tailwindcss(),
-    ohneWoffRueckfall(),
-    lizenztexte(),
-    // Beim Empfänger liegt die Datei in den Downloads, „index.html“ sagte dort nichts.
-    viteSingleFile({ outputFileName: 'Klassenplaner-Pro.html' })
-  ],
-  build: {
-    target: 'esnext',
-    assetsInlineLimit: 100000000,
-    chunkSizeWarningLimit: 100000000,
-    cssCodeSplit: false,
-  },
-  test: {
-    // Zustandsmodule in der Browser-Fassung prüfen – Begründung in der Datei selbst.
-    environment: './src/test/browserFassung.ts',
+/** Ordner und Name jedes Go-Pakets, das im Server steckt, dazu Go selbst. */
+function goPakete(): Map<string, string> {
+  const go = (...angaben: string[]) => execFileSync('go', angaben, { cwd: 'server', encoding: 'utf8' }).trim()
+  const zeilen = go('list', '-deps', '-f', '{{with .Module}}{{if not .Main}}{{.Dir}}\t{{.Path}} {{.Version}}{{end}}{{end}}', '.')
+  const pakete = new Map(zeilen.split('\n').filter(Boolean).map(z => z.split('\t') as [string, string]))
+  return pakete.set(go('env', 'GOROOT'), `Go ${go('env', 'GOVERSION')}`)
+}
+
+export default defineConfig(({ mode }) => {
+  // npm run build:server baut die Serverfassung. Sie kommt vom Server, nicht per Mail: Dort dürfen
+  // Skript, Schriften und Seite eigene Dateien sein, die der Browser behält.
+  const server = mode === 'server'
+  return {
+    plugins: [
+      svelte(),
+      tailwindcss(),
+      ohneWoffRueckfall(),
+      lizenztexte(server),
+      // Beim Empfänger liegt die Datei in den Downloads, „index.html“ sagte dort nichts.
+      ...(server ? [] : [viteSingleFile({ outputFileName: 'Klassenplaner-Pro.html' })])
+    ],
+    build: server
+      ? {
+          target: 'esnext',
+          outDir: 'server/oberflaeche/bau',
+          emptyOutDir: true,
+          chunkSizeWarningLimit: 1500,
+          rolldownOptions: { input: 'gemeinsam.html' },
+        }
+      : {
+          target: 'esnext',
+          assetsInlineLimit: 100000000,
+          chunkSizeWarningLimit: 100000000,
+          cssCodeSplit: false,
+        },
+    test: {
+      // Zustandsmodule in der Browser-Fassung prüfen – Begründung in der Datei selbst.
+      environment: './src/test/browserFassung.ts',
+    }
   }
 })

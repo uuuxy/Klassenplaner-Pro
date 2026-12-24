@@ -50,10 +50,35 @@ jobs:
         with:
           node-version: 26
           cache: npm
+      # Für server.test.ts: Dort spricht die Oberfläche mit dem echten Server.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
       - run: npm ci
       - run: npm run check
       # Die zufällige Reihenfolge deckt Tests auf, die nur nach einem bestimmten anderen bestehen.
       - run: npm test -- --sequence.shuffle
+
+  server:
+    name: Server (Go)
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: gofmt
+        run: |
+          krumm=$(gofmt -l server)
+          if [ -n "$krumm" ]; then
+            echo "::error::Mit gofmt -w zu ordnen: $krumm"
+            exit 1
+          fi
+      - run: go -C server vet ./...
+      # -race findet Zugriffe, die sich nur bei ungünstigem Zeitpunkt in die Quere kommen.
+      - run: go -C server test -race ./...
 
   browser:
     name: Bau und Durchlauf im Browser
@@ -82,5 +107,36 @@ jobs:
         with:
           name: durchlauf
           path: durchlauf/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+
+  gemeinsam:
+    name: Serverfassung mit mehreren Fenstern
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - run: npm ci
+      - run: npm run build:server
+      - run: npm run durchlauf:gemeinsam
+      # Dasselbe noch einmal mit dem Image: Dort läuft der Server ohne Shell, ohne Rechte und unter
+      # einem anderen Konto.
+      - run: docker build -t klassenplaner .
+      - run: npm run durchlauf:gemeinsam
+        env:
+          IMAGE: klassenplaner
+      - name: Bildschirmfotos nach einem Fehler
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: durchlauf-gemeinsam
+          path: durchlauf/gemeinsam/*.png
           if-no-files-found: ignore
           retention-days: 7

@@ -42,11 +42,11 @@
     id="student-card-{student.id}"
     role="button"
     tabindex="0"
-    draggable="true"
+    draggable={domainState.darfEinteilen}
     aria-pressed={gewaehlt}
     aria-label="{student.nachname}, {student.vorname}. {merkmale.join('. ')}"
     title={merkmale.join('\n')}
-    class="zeile px-1 flex items-center gap-1 leading-none rounded-sm border-l-3 cursor-pointer select-none text-md-on-surface hover:bg-md-surface-high outline-offset-[-2px] {ohneWunsch ? 'border-amber-600' : 'border-transparent'} {beziehung ? TON[beziehung] : ''} {passtZurSuche ? '' : 'opacity-25'} {uiState.searchHighlightedStudentId === student.id ? 'ring-2 ring-inset ring-md-primary' : ''}"
+    class="zeile relative px-1 flex items-center gap-1 leading-none rounded-sm border-l-3 cursor-pointer select-none text-md-on-surface hover:bg-md-surface-high outline-offset-[-2px] {ohneWunsch ? 'border-amber-600' : 'border-transparent'} {beziehung ? TON[beziehung] : ''} {passtZurSuche ? '' : 'opacity-25'} {uiState.searchHighlightedStudentId === student.id ? 'ring-2 ring-inset ring-md-primary' : ''}"
     onclick={waehle}
     onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); waehle(); } }}
     ondragstart={(e) => beginneZiehen(e, student)}
@@ -64,6 +64,7 @@
     <span class="flex items-center justify-end gap-0.75 shrink-0 min-w-4.25">
         {#each staende as stand}{#if stand}<Wunschmarke {stand} />{/if}{/each}
     </span>
+    {#if domainState.anschluss}<domainState.anschluss.Marke kind={student.id} />{/if}
 </div>
 
 <style>

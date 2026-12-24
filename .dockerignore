@@ -1,0 +1,17 @@
+# Nur was der Bau braucht. Pläne, Schülerlisten und .env kommen gar nicht erst in seine Nähe: Was
+# einmal in einem Image steckt, geht mit jeder Kopie hinaus.
+*
+!package.json
+!package-lock.json
+!LICENSE
+!gemeinsam.html
+!vite.config.ts
+!svelte.config.js
+!tsconfig*.json
+!scripts/subset-icons.mjs
+!scripts/icon-namen.mjs
+!src
+!server/go.mod
+!server/go.sum
+!server/*.go
+!server/oberflaeche/.gitkeep

@@ -13,6 +13,11 @@ const DATENTYP = 'application/x-klassenplaner-student';
 export function beginneZiehen(e: DragEvent, student: Student) {
     uiState.hoveredStudent = null;
     if (!e.dataTransfer) return;
+    const { anschluss } = domainState;
+    if (anschluss) {
+        if (!anschluss.greife(student)) return e.preventDefault();
+        e.target?.addEventListener('dragend', () => anschluss.lassLos(), { once: true });
+    }
     e.dataTransfer.setData(DATENTYP, student.id.toString());
     e.dataTransfer.effectAllowed = 'move';
 }
@@ -43,6 +48,8 @@ export function ablageziel(klasse: () => string, markiere: (an: boolean) => void
             markiere(false);
             const id = parseInt(e.dataTransfer!.getData(DATENTYP), 10);
             if (!isNaN(id)) domainState.moveStudent(id, klasse());
+            // Die Zeile ist mit dem Kind umgezogen, ihr dragend bliebe aus.
+            domainState.anschluss?.lassLos();
         }
     };
 }

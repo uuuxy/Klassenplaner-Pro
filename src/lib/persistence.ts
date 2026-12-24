@@ -175,6 +175,9 @@ export function loescheGespeichertenStand() {
 // `window.localStorage` steht hier und beim Laden bewusst IM try: Verbietet der Browser das
 // Speichern, wirft schon dieser Zugriff. Davor stehend verhinderte er den Start des Programms.
 export function saveStateToLocalStorage(domainState: DomainState, uiState: UIState) {
+    // In der Serverfassung liegt der Plan beim Server. Auf den Rechnern im Lehrerzimmer soll keine
+    // Schülerliste zurückbleiben.
+    if (domainState.anschluss) return;
     if (typeof window === 'undefined' || laedtGerade || pruefeAnderesFenster(uiState)) return;
     try {
         // JSON.stringify serialisiert Svelte-Proxies direkt korrekt; ein zusätzlicher

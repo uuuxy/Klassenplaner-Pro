@@ -18,13 +18,25 @@ import {
     importProjectData, exportProjectData
 } from '../persistence';
 import { uiState } from './ui.svelte';
+import type { Anschluss } from './anschluss';
 
 const PROFILES = {
     J7: { id: 'j7', title: 'Jahrgang 7 (R/H)', tags: ['BKU', 'Spanisch'], showGS: false, defaultMaxGym: null, defaultMaxFoe: null },
     J5: { id: 'j5', title: 'Jahrgang 5 (Gym/Fö)', tags: ['Bläserklasse', 'Singklasse', 'VM', 'THA'], showGS: true, defaultMaxGym: 30, defaultMaxFoe: 23 }
 };
 
+/** Behält von den Angaben aus dem Dialog nur, was sich gegenüber dem Stand beim Öffnen unterscheidet. */
+function nurGeaendertes(data: Partial<Student>, beimOeffnen: Partial<Student> | null): Partial<Student> {
+    const geaendert = (neu: object, alt: object = {}) =>
+        Object.fromEntries(Object.entries(neu).filter(([k, wert]) => wert !== (alt as Record<string, unknown>)[k]));
+    const { customTags, ...felder } = data;
+    return { ...geaendert(felder, beimOeffnen ?? {}), customTags: geaendert(customTags ?? {}, beimOeffnen?.customTags) };
+}
+
 export class DomainState {
+    /** In der Serverfassung die Verbindung zu den anderen, in der Einzeldatei leer. */
+    anschluss = $state.raw<Anschluss | null>(null);
+
     rawStudentsData = $state<Student[]>([]);
     klassen = $state<Klasse[]>([]);
     allNamesInList = $state<Set<string>>(new Set());
@@ -42,11 +54,21 @@ export class DomainState {
     defaultMaxFoe = $state(23);
 
     get canUndo() {
-        return this.undoStack.length > 0;
+        return this.anschluss?.kannRueckgaengig ?? this.undoStack.length > 0;
     }
 
     get canRedo() {
-        return this.redoStack.length > 0;
+        return this.anschluss?.kannWiederherstellen ?? this.redoStack.length > 0;
+    }
+
+    get darfEinteilen() {
+        return this.anschluss?.darfEinteilen ?? true;
+    }
+
+    /** Für alles, was viele Kinder auf einmal bewegt, siehe Anschluss. */
+    nachRueckfrage(was: string, tu: () => void) {
+        if (this.anschluss) this.anschluss.nachRueckfrage(was, tu);
+        else tu();
     }
     
     numR = $state(3);
@@ -95,7 +117,7 @@ export class DomainState {
      * Zählt die geladenen Listen. Rückgängig kann in die vorherige zurückführen; die Würfe
      * gelten dort nicht, denn dieselben laufenden Nummern tragen dann andere Kinder.
      */
-    private datenbestand = 0;
+    datenbestand = 0;
 
     /** Was der Benutzer für eine Klasse sieht: vergebener Name, sonst der Schlüssel. */
     anzeigeName(klassenName: string): string {
@@ -252,7 +274,8 @@ export class DomainState {
     }
 
     saveToLocalStorage() {
-        saveStateToLocalStorage(this, uiState);
+        if (this.anschluss) this.anschluss.geaendert();
+        else saveStateToLocalStorage(this, uiState);
     }
 
     loadFromLocalStorage() {
@@ -296,7 +319,7 @@ export class DomainState {
      * "Klasse fixieren" zeigte so dreissig Schlösser, speicherte keines, und das nächste
      * Würfeln mischte die Klasse durch.
      */
-    private verknuepfeKlassenMitSchuelern() {
+    verknuepfeKlassenMitSchuelern() {
         const klasseNachName = new Map(this.klassen.map(k => [k.name, k]));
         for (const k of this.klassen) k.mitglieder = [];
         for (const s of this.rawStudentsData) {
@@ -334,6 +357,11 @@ export class DomainState {
         }));
 
         this.rawStudentsData = zustand.rawStudentsData.map((s) => ({ ...s }));
+        this.baueAbgeleitetes();
+    }
+
+    /** Nach einem Eingriff in Schülerliste oder Klassen alles neu ableiten, was daran hängt. */
+    baueAbgeleitetes() {
         this.verknuepfeKlassenMitSchuelern();
 
         this.allNamesInList = new Set(this.rawStudentsData.map(s => s.fullname.toLowerCase()));
@@ -342,6 +370,7 @@ export class DomainState {
     }
 
     saveUndoState() {
+        if (this.anschluss) return;
         try {
             if (this.undoStack.length >= 20) {
                 this.undoStack.shift();
@@ -356,6 +385,7 @@ export class DomainState {
     }
 
     undo() {
+        if (this.anschluss) return this.anschluss.rueckgaengig();
         if (this.undoStack.length === 0) return;
         const vorheriger = this.undoStack.pop();
         if (!vorheriger) return;
@@ -372,6 +402,7 @@ export class DomainState {
     }
 
     redo() {
+        if (this.anschluss) return this.anschluss.wiederherstellen();
         if (this.redoStack.length === 0) return;
         const naechster = this.redoStack.pop();
         if (!naechster) return;
@@ -401,7 +432,9 @@ export class DomainState {
     saveEditorData(data: Partial<Student>) {
         // K3-Fix: != null statt truthy-Check, damit id=0 korrekt als Update erkannt wird
         if (data.id != null) {
-            this.updateStudent(data.id, data);
+            // Der Dialog schickt das ganze Formular, wie es beim Öffnen war. Was andere seither
+            // geändert haben, nähme das Speichern sonst unbemerkt zurück.
+            this.updateStudent(data.id, this.anschluss ? nurGeaendertes(data, uiState.editingStudent) : data);
         } else {
             this.addStudent(data);
         }
@@ -415,7 +448,7 @@ export class DomainState {
         const fullname = cleanName(tryFixUTF8Garbage((newStudent.nachname || "") + " " + (newStudent.vorname || "")), false);
         
         const angaben: Student = {
-            id: maxId + 1,
+            id: this.anschluss?.neueId() ?? maxId + 1,
             nachname: cleanName(tryFixUTF8Garbage(newStudent.nachname || ""), false),
             vorname: cleanName(tryFixUTF8Garbage(newStudent.vorname || ""), false),
             fullname: fullname,
@@ -461,7 +494,7 @@ export class DomainState {
         }
 
         const matchingKlassen = this.klassen.filter(k => k.typ === student.schulform);
-        if (!wunschKlasse && matchingKlassen.length > 0 && student.schulform !== 'schwebend') {
+        if (!wunschKlasse && matchingKlassen.length > 0 && student.schulform !== 'schwebend' && this.darfEinteilen) {
             assignUnassignedWithScoring(
                 [student],
                 this.klassen,
@@ -483,8 +516,12 @@ export class DomainState {
 
     updateStudent(id: number, data: Partial<Student>) {
         const index = this.rawStudentsData.findIndex(s => s.id === id);
-        if (index === -1) return;
-        
+        if (index === -1) {
+            // In der Serverfassung kann das Kind verschwinden, während der Dialog offen ist.
+            toastState.add('Dieses Kind steht nicht mehr in der Liste.', 'warning');
+            return;
+        }
+
         this.saveUndoState();
         
         const s = this.rawStudentsData[index];
@@ -575,7 +612,7 @@ export class DomainState {
         }
 
         // Automatische Einzel-Zuweisung (Instant Allocation)
-        if (s.zugewiesenZu === null && s.schulform !== 'schwebend') {
+        if (s.zugewiesenZu === null && s.schulform !== 'schwebend' && this.darfEinteilen) {
             const matchingKlassen = this.klassen.filter(k => k.typ === s.schulform);
             if (matchingKlassen.length > 0) {
                 assignUnassignedWithScoring(
@@ -801,6 +838,7 @@ export class DomainState {
     }
 
     importProject(data: ProjectData) {
+        this.anschluss?.benenne('projekt');
         importProjectData(this, uiState, data);
         this.verwirfWuerfe();
     }
@@ -820,6 +858,7 @@ export class DomainState {
 
         result.warnings.forEach(w => toastState.add(w, 'warning', 10000));
 
+        this.anschluss?.benenne('neue-liste');
         // Ein Erstimport verwirft die Vorgeschichte – beide Richtungen.
         this.undoStack = [];
         this.redoStack = [];
@@ -855,9 +894,10 @@ export class DomainState {
 
         this.saveUndoState();
 
+        this.anschluss?.benenne('liste');
         const { neu, fehlen } = vergleicheListen(this.rawStudentsData, result.students);
         // Die Verschmelzungsregeln stehen in schuelerSync.ts.
-        this.rawStudentsData = verschmelzeSchueler(this.rawStudentsData, result.students);
+        this.rawStudentsData = verschmelzeSchueler(this.rawStudentsData, result.students, this.anschluss?.neueId);
         this.csvHeaders = result.csvHeaders;
         this.csvSeparator = result.csvSeparator;
 
@@ -895,7 +935,7 @@ export class DomainState {
             const unassigned = this.rawStudentsData.filter(
                 s => !s.zugewiesenZu && s.schulform !== 'schwebend' && this.klassen.some(k => k.typ === s.schulform)
             );
-            if (unassigned.length > 0) {
+            if (unassigned.length > 0 && this.darfEinteilen) {
                 assignUnassignedWithScoring(
                     unassigned,
                     this.klassen,
@@ -1038,6 +1078,7 @@ export class DomainState {
                     }
                 }
 
+                this.anschluss?.benenne('wuerfeln', scope);
                 const zweige = (['R', 'H'] as const).filter(typ => scope === 'ALL' || scope === typ);
                 zweige.forEach(typ => this.merkeAktivenWurf(typ));
 
@@ -1078,6 +1119,8 @@ export class DomainState {
                     'error',
                     0
                 );
+                // Was bis dahin schon anders war, etwa die Klassenzahl, erfahren die anderen trotzdem.
+                this.anschluss?.geaendert();
             } finally {
                 uiState.isLoading = false;
             }
@@ -1135,7 +1178,7 @@ export class DomainState {
 
         let targetKlasse = this.klassen.find(k => k.name === targetKlasseName);
 
-        if (!targetKlasse) return;
+        if (!targetKlasse || this.anschluss?.istFrei(student) === false) return;
 
         let classTypeMatches = student.schulform === targetKlasse.typ;
         if (!classTypeMatches) {
@@ -1167,6 +1210,7 @@ export class DomainState {
         const klasseA = this.klassen.find(k => k.name === a?.zugewiesenZu);
         const klasseB = this.klassen.find(k => k.name === b?.zugewiesenZu);
         if (!a || !b || !klasseA || !klasseB || klasseA === klasseB || klasseA.typ !== klasseB.typ) return;
+        if (this.anschluss && !(this.anschluss.istFrei(a) && this.anschluss.istFrei(b))) return;
 
         this.saveUndoState();
         this.setzeVonHand(a, klasseB);
@@ -1238,6 +1282,7 @@ export class DomainState {
         const wurf = this.wuerfeVon(typ).find(w => w.nr === nr);
         if (!wurf || this.aktiverWurf[typ] === nr) return;
 
+        this.anschluss?.benenne('wurf', typ);
         this.merkeAktivenWurf(typ);
         this.saveUndoState();
         for (const s of this.rawStudentsData) {
@@ -1265,9 +1310,16 @@ export class DomainState {
     }
 
     resetData() {
+        if (this.anschluss) return this.anschluss.loescheFuerAlle();
         // Sonst löschte das Zurücksetzen hier, was in einem anderen Fenster entstanden ist.
         if (pruefeAnderesFenster(uiState)) return;
         this.saveUndoState();
+        this.leere();
+        loescheGespeichertenStand();
+        toastState.add('Alle Daten wurden zurückgesetzt. (Rückgängig machen mit Cmd+Z oder Button)', 'info');
+    }
+
+    leere() {
         this.rawStudentsData = [];
         this.klassen = [];
         this.allNamesInList = new Set();
@@ -1282,8 +1334,6 @@ export class DomainState {
         this.customCapacities = {};
         this.klassenNamen = {};
         this.verwirfWuerfe();
-        loescheGespeichertenStand();
-        toastState.add('Alle Daten wurden zurückgesetzt. (Rückgängig machen mit Cmd+Z oder Button)', 'info');
     }
 }
 
