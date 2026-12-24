@@ -1,10 +1,14 @@
 /**
- * Macht aus der Bedienungsanleitung und dem Blatt zum Datenschutz je eine PDF zum Weitergeben. Die Bilder
- * entstehen dabei frisch aus dem gebauten Programm, mit erfundenen Kindern aus testdaten.mjs.
+ * Macht aus der Bedienungsanleitung, dem Blatt zum Datenschutz und den Sortierprinzipien je eine PDF zum
+ * Weitergeben. Die Bilder entstehen dabei frisch aus dem gebauten Programm, mit erfundenen Kindern aus
+ * testdaten.mjs.
  *
  *   npm run build && npm run anleitungen
  *
  * Nötig, sobald sich einer der Texte oder die Oberfläche sichtbar ändert. Braucht Chrome, siehe browser.mjs.
+ *
+ * Hält der Git-Haken die Bedienungsanleitung für eine Schülerliste, waren es zufällige Zeichen in den
+ * gepackten Bildern. Der Haken bleibt, wie er ist: Noch einmal erzeugen genügt.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,7 +29,7 @@ const fein = (text) => text
     // Verweise auf andere Dateien des Projekts führen aus einer weitergegebenen PDF nirgendwohin.
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, t, ziel) => (ziel.startsWith('https:') ? `<a href="${ziel}">${t}</a>` : t));
 
-/** Versteht, was in den beiden Texten vorkommt: Überschriften, Listen, Tabellen und Absätze. */
+/** Versteht, was in den Texten vorkommt: Überschriften, Tabellen, Absätze und Listen ohne Unterpunkte. */
 function alsHtml(text, bilder) {
     const zeilen = text.split('\n');
     const teile = [];
@@ -132,7 +136,7 @@ try {
         'Ein Kind': { daten: kind, text: '„Bearbeiten“: Jede Angabe gilt sofort.', breite: '62%' },
         'Hinweise': { daten: auswertung, text: 'Die Auswertung mit den Zahlen beider Zweige' }
     };
-    for (const name of ['bedienungsanleitung_icons', 'datenschutz']) {
+    for (const [name, pdf = name] of [['bedienungsanleitung_icons'], ['datenschutz'], ['Sortierprinzipien', 'Prinzipien der Klasseneinteilung']]) {
         const text = fs.readFileSync(path.join(WURZEL, 'docs', name + '.md'), 'utf8');
         const seite = path.join(AUSGABE, name + '.html');
         const titel = text.match(/^# (.*)/m)[1];
@@ -143,8 +147,8 @@ try {
             preferCSSPageSize: true, printBackground: true, displayHeaderFooter: true, headerTemplate: '<span></span>',
             footerTemplate: '<div style="width:100%;font:8px sans-serif;color:#444746;text-align:center">Klassenplaner Pro · Seite <span class="pageNumber"></span> von <span class="totalPages"></span></div>'
         });
-        fs.writeFileSync(path.join(WURZEL, 'docs', name + '.pdf'), Buffer.from(data, 'base64'));
-        console.log(`docs/${name}.pdf, ${Math.round(data.length * 0.75 / 1024)} KB`);
+        fs.writeFileSync(path.join(WURZEL, 'docs', pdf + '.pdf'), Buffer.from(data, 'base64'));
+        console.log(`docs/${pdf}.pdf, ${Math.round(data.length * 0.75 / 1024)} KB`);
     }
 } finally {
     await browser.beende();
