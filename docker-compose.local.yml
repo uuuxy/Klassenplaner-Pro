@@ -6,9 +6,11 @@ services:
   klassenplaner:
     build: .
     command: ["-probe"]
+    # Nach einem Neustart des Rechners ist die Probe wieder da, sobald Docker läuft.
+    restart: unless-stopped
     environment:
       HOST: 0.0.0.0
-    # 127.0.0.1 muss stehen bleiben: Hier kommt jeder ohne Passwort herein.
+    # 127.0.0.1 muss stehen bleiben: Das Passwort der Probe steht hier für jeden lesbar.
     ports:
       - "127.0.0.1:8095:8095"
     volumes:

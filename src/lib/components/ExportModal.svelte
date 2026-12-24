@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { untrack } from 'svelte';
     import { domainState } from '../state/index';
     import { sanitizeCSVField } from '../utils/stringUtils';
 
@@ -23,17 +24,11 @@
     // klassischen Namensspalten zurück.
     let baseKeys = $derived(rawKeys.length === 0 ? ['Nachname', 'Vorname', 'Klasse_neu'] : ['Klasse_neu']);
 
-    // Zustand für die Checkboxen (alle Keys anfangs true)
-    let selectedKeys = $state<Record<string, boolean>>({});
-
-    $effect(() => {
-        if (Object.keys(selectedKeys).length === 0) {
-            const initial: Record<string, boolean> = {};
-            baseKeys.forEach(k => initial[k] = true);
-            rawKeys.forEach(k => initial[k] = true);
-            selectedKeys = initial;
-        }
-    });
+    // Anfangs ist alles gewählt. Das muss schon vor dem ersten Zeichnen feststehen: Findet
+    // `bind:checked` keinen Wert vor, trägt es überall „nicht gewählt“ ein.
+    let selectedKeys = $state<Record<string, boolean>>(
+        untrack(() => Object.fromEntries([...baseKeys, ...rawKeys].map(k => [k, true])))
+    );
 
     function handleConfirm() {
         const activeBaseKeys = baseKeys.filter(k => selectedKeys[k]);
