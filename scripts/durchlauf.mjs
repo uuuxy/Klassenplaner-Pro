@@ -94,6 +94,10 @@ try {
     await bis('Esc schließt das Fenster', () => werte(`!document.querySelector('.dialog')`));
     if (!await gespeichert('4x-esc')) throw new Error('Esc verwirft, was im Feld steht');
     await klick('Bearbeiten');
+    // Safari meldet beim Schließen nur `pagehide` und lässt dann kein Feld mehr verlassen.
+    await schreibe('Bisherige Klasse', '4x-halb');
+    await werte(`window.dispatchEvent(new Event('pagehide'))`);
+    if (!await gespeichert('4x-halb') || !await werte(`document.activeElement.matches('input')`)) throw new Error('Halb Getipptes ist erst gespeichert, wenn das Feld verlassen ist');
     await schreibe('Bisherige Klasse', '4x-letzte');
     await oeffne('about:blank#zu');
     await oeffne('file://' + DATEI);

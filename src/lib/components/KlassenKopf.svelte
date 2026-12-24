@@ -43,11 +43,11 @@
     let ueberfuellt = $derived(istUeberfuellt(klasse));
     let alleFixiert = $derived(klasse.mitglieder.every(s => s.isLocked));
 
-    // "Eff" stand einmal unerklärt auf der Karte. Wer nicht weiss, dass FSP-Schüler
-    // doppelt zählen, kann die Zahl nicht deuten.
+    // "Eff" stand einmal unerklärt auf der Karte. Wer nicht weiss, dass ein Kind mit
+    // Förderschwerpunkt zwei Plätze braucht, kann die Zahl nicht deuten.
     let belegung = $derived(
         `${plaetze} von ${klasse.max} Plätzen belegt`
-        + (plaetze !== anzahl ? ` (${anzahl} Kinder; FSP-Schüler zählen doppelt)` : '')
+        + (plaetze !== anzahl ? ` von ${anzahl} Kindern, mit Förderschwerpunkt braucht eines zwei` : '')
         + (ueberfuellt ? ' – überfüllt' : '')
     );
 
@@ -92,6 +92,7 @@
                 autofocus
                 bind:value={namensEntwurf}
                 onblur={nameUebernehmen}
+                onchange={nameUebernehmen}
                 onkeydown={nameTastatur}
             />
         {:else}
@@ -119,6 +120,7 @@
                     disabled={!aenderbar}
                     onchange={(e) => {
                         const val = parseInt(e.currentTarget.value, 10);
+                        if (val === klasse.max) return;
                         if (!isNaN(val) && val > 0) {
                             domainState.updateClassCapacity(klasse.name, val);
                         } else {

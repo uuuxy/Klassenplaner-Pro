@@ -59,10 +59,17 @@
       if (projekt) domainState.importProject(projekt);
   }
 
-  // Wer mitten im Tippen schliesst, soll auch das letzte Feld gespeichert haben. Vor allen anderen
-  // (capture), damit die Serverfassung danach weiss, dass noch etwas unterwegs ist.
-  const verlasseFeld = () => (document.activeElement as HTMLElement | null)?.blur();
-  $effect(() => on(window, 'beforeunload', verlasseFeld, { capture: true }));
+  /**
+   * Wer mitten im Tippen schliesst, soll auch das letzte Feld gespeichert haben. Das Feld nur zu
+   * verlassen (`blur`) reicht nicht: Beim Schliessen nimmt Safari das nicht mehr an, und das iPad
+   * kennt kein `beforeunload`. Dort endet ein Fenster oft schon, wenn es in den Hintergrund geht.
+   */
+  function sichereEingabe() {
+      const feld = document.activeElement;
+      if (feld?.matches('input:not([type=checkbox], [type=file])')) feld.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  // Vor allen anderen (capture), damit die Serverfassung danach weiss, dass noch etwas unterwegs ist.
+  $effect(() => on(window, 'beforeunload', sichereEingabe, { capture: true }));
 
   function handleKeyDown(e: KeyboardEvent) {
       if (!(e.metaKey || e.ctrlKey) || uiState.angehalten) return;
@@ -71,7 +78,7 @@
       // Aus Gewohnheit gedrückt. Der Browser legte sonst die ganze Seite als Datei ab.
       if (taste === 's' && domainState.isDataLoaded) {
           e.preventDefault();
-          verlasseFeld();
+          sichereEingabe();
           if (uiState.speicherGestoert) domainState.exportProject();
           else toastState.add('Alles ist gespeichert. Das geschieht bei jeder Änderung von selbst.', 'success');
           return;
@@ -103,11 +110,12 @@
 -->
 <svelte:window
   onkeydown={handleKeyDown}
-  onpagehide={verlasseFeld}
+  onpagehide={sichereEingabe}
   onstorage={() => pruefeAnderesFenster(uiState)}
   onfocus={() => pruefeAnderesFenster(uiState)}
   onbeforeunload={(e) => { if (uiState.speicherGestoert && domainState.isDataLoaded) e.preventDefault(); }}
 />
+<svelte:document onvisibilitychange={() => { if (document.hidden) sichereEingabe(); }} />
 
 <Toast />
 
