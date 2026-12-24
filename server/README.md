@@ -74,6 +74,7 @@ Auf dem Server braucht es nur Docker und Git:
 git clone https://github.com/uuuxy/Klassenplaner-Pro.git
 cd Klassenplaner-Pro
 cp .env.example .env && chmod 600 .env
+mkdir -p zertifikate
 ```
 
 In der `.env` trägst du die [Einstellungen](#einstellungen) ein. Dann baut und startet ein Befehl
@@ -140,7 +141,10 @@ planer.schule.example:8443 {
 ```
 
 Läuft Caddy selbst in einem Container, heißt das Ziel `klassenplaner:8095`. Dazu kommen die beiden
-letzten Zeilen aus `.env.example`, und der Container von Caddy muss den Port 8443 freigeben.
+letzten Zeilen aus `.env.example`, und der Container von Caddy muss den Port 8443 freigeben. Prüfe dann
+von zwei Rechnern aus, welche Adresse in der Absage steht. Ist es beide Male dieselbe, meist `172.…`,
+kann Caddy die Rechner nicht unterscheiden, und `ERLAUBTE_NETZE` ließe entweder alle herein oder
+niemanden. Dann gehört Caddy direkt auf den Server oder bekommt `network_mode: host`.
 
 Mit nginx:
 
@@ -170,6 +174,8 @@ location / {
 - **Anmeldung:** Sie gilt, bis jemand auf „Abmelden“ klickt oder den Browser beendet, höchstens zwölf
   Stunden. An Rechnern, die mehrere benutzen, gehört das Abmelden dazu.
 - **Neustart:** Der Plan ist danach wieder da, aber alle melden sich neu an.
+- **Einstellung ändern:** die `.env` anpassen und `docker compose up -d` noch einmal ausführen. Ein
+  `restart` genügt nicht, es liest die `.env` nicht neu. Danach melden sich alle neu an.
 - **Neue Fassung:** `git pull && docker compose up -d --build`, ohne Docker die Datei ersetzen und neu
   starten. Mit der nächsten Anmeldung haben sie alle.
 - **Protokoll:** Der Server meldet Störungen auf der Konsole, mit Docker zeigt sie `docker compose logs`.
