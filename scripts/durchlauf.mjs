@@ -82,7 +82,7 @@ try {
     await schuss('board-dunkel');
     await klick('light_mode');
 
-    console.log('7/7 Jahrgang 7: Spalten zuordnen, Listen ausgeben');
+    console.log('7/7 Jahrgang 7: Spalten zuordnen, drucken, Listen ausgeben');
     const sieben = await browser.neueSeite();
     await sieben.oeffne('file://' + DATEI);
     await sieben.klick('Jahrgang 7 Planer');
@@ -93,6 +93,13 @@ try {
     const doppelt = spalten.filter((s, i) => spalten.indexOf(s) !== i);
     if (doppelt.length > 0) throw new Error(`Zwei Felder zeigen dieselbe Spalte, eines davon bleibt ohne Wirkung: ${doppelt.join(', ')}`);
     await sieben.klick('Import starten');
+    // Eine Klasse, ein Blatt: Ohne die Anpassung in PrintView.svelte endete ein Blatt nach 26 Kindern.
+    await sieben.zeigt('Neu würfeln');
+    const { data } = await sieben.sende('Page.printToPDF', { landscape: true, paperWidth: 8.27, paperHeight: 11.69 });
+    const blaetter = Buffer.from(data, 'base64').toString('latin1').match(/\/Type\s*\/Page\b/g).length;
+    const groessen = JSON.parse(await sieben.werte(`JSON.stringify([...document.querySelectorAll('.druck-tabelle tbody')].map(t => t.rows.length))`));
+    if (Math.max(...groessen) < 27) throw new Error(`Zu kleine Klassen, um den Druck zu prüfen: ${groessen.join('/')}`);
+    if (blaetter !== groessen.length) throw new Error(`Gedruckt brauchen ${groessen.length} Klassen (${groessen.join('/')} Kinder) ${blaetter} Blätter`);
     // Ohne gewählte Spalte käme beim Ausgeben nur eine Meldung, und an ihr bliebe der Durchlauf hängen.
     await sieben.werte('window.alert = () => {}');
     await sieben.sende('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: AUSGABE });

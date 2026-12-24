@@ -12,9 +12,9 @@
      * Seite 2 und 3 war nicht mehr erkennbar, zu welcher Klasse die Schüler
      * gehören. Ausserdem passten nur 2-4 Schüler pro Blatt.
      *
-     * Lösung: eine Tabelle je Klasse. Browser wiederholen <thead> auf jeder
-     * Folgeseite automatisch - damit steht der Klassenname immer oben, und es
-     * passen rund 25 Zeilen auf ein Querformat-Blatt.
+     * Lösung: eine Tabelle je Klasse, die sich an ein Querformat-Blatt anpasst.
+     * Reicht es doch einmal nicht, wiederholen Browser <thead> auf der Folgeseite
+     * automatisch - damit steht der Klassenname immer oben.
      */
 
     let isJ5 = $derived(domainState.selectedProfile?.id === 'j5');
@@ -50,9 +50,34 @@
 
     /** Unerfüllbares bekommt kein Kreuz: Daran hat die Verteilung nichts versäumt. */
     const ZEICHEN: Record<Wunschstand, string> = { erfuellt: ' ✓', offen: ' ✗', unmoeglich: ' –', unbekannt: ' ?' };
+
+    /** A4 quer ohne den Rand aus app.css, in der Höhe mit etwas Reserve. */
+    const BLATT = { breite: '281mm', hoehe: (190 * 96) / 25.4 };
+    /** Zeilenabstand (1 luftig, 0 eng) und Schriftgröße in Punkt, vom Bequemsten zum Engsten. */
+    const STUFEN = [[1, 9], [0.75, 9], [0.5, 9], [0.25, 9], [0, 9], [0, 8.5], [0, 8], [0, 7.5], [0, 7], [0, 6.5]];
+    let ansicht: HTMLDivElement;
+
+    /**
+     * Eine Klasse, ein Blatt: Es gilt die erste Stufe, mit der sie darauf passt. Gemessen wird an der
+     * echten Tabelle. Aus der Zahl der Kinder allein ginge es nicht auf, weil lange Namen umbrechen.
+     * Passt keine, bringt Verkleinern nichts, und die Klasse geht wie gewohnt über zwei Blätter.
+     */
+    function passeAnsBlattAn() {
+        ansicht.style.cssText = `display: block; position: absolute; visibility: hidden; width: ${BLATT.breite}`;
+        for (const tabelle of ansicht.querySelectorAll('table')) {
+            const passt = ([luft, schrift]: number[]) => {
+                tabelle.style.cssText = `--luft: ${luft}; --schrift: ${schrift}pt`;
+                return tabelle.offsetHeight <= BLATT.hoehe;
+            };
+            if (!STUFEN.some(passt)) passt(STUFEN[0]);
+        }
+        ansicht.style.cssText = '';
+    }
 </script>
 
-<div class="hidden print:block">
+<svelte:window onbeforeprint={passeAnsBlattAn} />
+
+<div class="hidden print:block" bind:this={ansicht}>
     {#each klassen as k (k.name)}
         {@const schueler = sortiert(k)}
         {#if schueler.length > 0}
@@ -112,89 +137,89 @@
 </div>
 
 <style>
-    @media print {
-        .druck-tabelle {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 9pt;
-            /* Jede Klasse startet auf einem neuen Blatt. */
-            break-after: page;
-            page-break-after: always;
-        }
-        .druck-tabelle:last-of-type {
-            break-after: auto;
-            page-break-after: auto;
-        }
+    /* Ohne @media print: Zu sehen ist die Ansicht nur dort, ausgemessen wird sie vorher am Bildschirm. */
+    .druck-tabelle {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: var(--schrift, 9pt);
+        /* Jede Klasse startet auf einem neuen Blatt. */
+        break-after: page;
+        page-break-after: always;
+    }
+    .druck-tabelle:last-of-type {
+        break-after: auto;
+        page-break-after: auto;
+    }
 
-        /* Der Kern des Fixes: Browser wiederholen thead auf jeder Folgeseite. */
-        .druck-tabelle thead {
-            display: table-header-group;
-        }
-        .druck-tabelle tbody tr {
-            break-inside: avoid;
-            page-break-inside: avoid;
-        }
+    /* Der Kern des Fixes: Browser wiederholen thead auf jeder Folgeseite. */
+    .druck-tabelle thead {
+        display: table-header-group;
+    }
+    .druck-tabelle tbody tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
 
-        .klassen-kopf {
-            text-align: left;
-            padding: 6pt 4pt 3pt;
-            border-bottom: 1.5pt solid #000;
-        }
-        .klassen-name {
-            font-size: 14pt;
-            font-weight: 700;
-            margin-right: 8pt;
-        }
-        .klassen-meta {
-            font-size: 8.5pt;
-            font-weight: 400;
-            color: #333;
-        }
+    .klassen-kopf {
+        text-align: left;
+        padding: 6pt 4pt 3pt;
+        border-bottom: 1.5pt solid #000;
+    }
+    .klassen-name {
+        font-size: 14pt;
+        font-weight: 700;
+        margin-right: 8pt;
+    }
+    .klassen-meta {
+        font-size: 8.5pt;
+        font-weight: 400;
+        color: #333;
+    }
 
-        .spalten-kopf th {
-            text-align: left;
-            font-size: 8pt;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.03em;
-            padding: 3pt 4pt;
-            border-bottom: 0.75pt solid #666;
-            background: #f0f0f0;
-        }
+    .spalten-kopf th {
+        text-align: left;
+        font-size: 8pt;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        padding: 3pt 4pt;
+        border-bottom: 0.75pt solid #666;
+        background: #f0f0f0;
+    }
 
-        .druck-tabelle td {
-            padding: 2.5pt 4pt;
-            border-bottom: 0.5pt solid #ccc;
-            vertical-align: top;
-        }
+    .druck-tabelle td {
+        padding: calc(1pt + 1.5pt * var(--luft, 1)) 4pt;
+        line-height: calc(1.2 + 0.3 * var(--luft, 1));
+        border-bottom: 0.5pt solid #ccc;
+        vertical-align: top;
+    }
 
-        .sp-nr { width: 5%; color: #666; }
-        .sp-name { width: 26%; }
-        .sp-klasse { width: 8%; }
-        .sp-g { width: 4%; }
-        .sp-merkmale { width: 17%; }
-        .sp-wuensche { width: 40%; }
+    .sp-nr { width: 5%; color: #666; }
+    .sp-name { width: 26%; }
+    .sp-klasse { width: 8%; }
+    .sp-g { width: 4%; }
+    .sp-merkmale { width: 17%; }
+    .sp-wuensche { width: 40%; }
 
-        .wunsch {
-            display: inline-block;
-            margin-right: 8pt;
-            white-space: nowrap;
-        }
-        .trennung {
-            display: inline-block;
-            white-space: nowrap;
-            color: #444;
-        }
-        /* Nur eine TATSÄCHLICH verletzte Trennung wird hervorgehoben. */
-        .trennung-verletzt {
-            font-weight: 700;
-            color: #000;
-        }
-        .zeile-konflikt td {
-            background: #f2f2f2;
-        }
-        .zeile-konflikt .sp-name::after {
-            content: ' ⚠';
-        }
+    .wunsch {
+        display: inline-block;
+        margin-right: 8pt;
+        white-space: nowrap;
+    }
+    .trennung {
+        display: inline-block;
+        white-space: nowrap;
+        color: #444;
+    }
+    /* Nur eine TATSÄCHLICH verletzte Trennung wird hervorgehoben. */
+    .trennung-verletzt {
+        font-weight: 700;
+        color: #000;
+    }
+    .zeile-konflikt td {
+        background: #f2f2f2;
+    }
+    .zeile-konflikt .sp-name::after {
+        content: ' ⚠';
     }
 </style>
