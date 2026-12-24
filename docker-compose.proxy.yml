@@ -1,5 +1,5 @@
 # Zusatz für einen Proxy, der selbst als Container läuft, etwa Caddy: hängt den Klassenplaner an dessen
-# Netz. Eingeschaltet wird er in der .env (siehe .env.example), damit hier niemand etwas ändern muss.
+# Netz. Eingeschaltet wird er mit den letzten Zeilen der .env, damit hier niemand etwas ändern muss.
 services:
   klassenplaner:
     networks: [default, proxy]

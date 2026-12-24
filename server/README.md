@@ -68,11 +68,12 @@ Auch das gehört in dieses Gespräch. Was dafür zu wissen und festzulegen ist, 
 
 ### Mit Docker
 
-Auf dem Server braucht es nur Docker, dazu einen Ordner mit zwei Dateien von hier:
+Auf dem Server braucht es nur Docker, dazu einen Ordner mit drei Dateien von hier:
 
 ```sh
 mkdir -p klassenplaner/zertifikate && cd klassenplaner
 curl -fLO https://github.com/uuuxy/Klassenplaner-Pro/raw/main/docker-compose.yml
+curl -fLO https://github.com/uuuxy/Klassenplaner-Pro/raw/main/docker-compose.proxy.yml
 curl -fLo .env https://github.com/uuuxy/Klassenplaner-Pro/raw/main/.env.example
 chmod 600 .env
 ```
@@ -142,8 +143,8 @@ planer.schule.example:8443 {
 }
 ```
 
-Läuft Caddy selbst in einem Container, heißt das Ziel `klassenplaner:8095`. Dazu kommen die beiden
-letzten Zeilen aus `.env.example`, und der Container von Caddy muss den Port 8443 freigeben. Prüfe dann
+Läuft Caddy selbst in einem Container, heißt das Ziel `klassenplaner:8095`. In der `.env` nimmst du dafür
+bei den beiden letzten Zeilen das `#` weg, und der Container von Caddy muss den Port 8443 freigeben. Prüfe dann
 von zwei Rechnern aus, welche Adresse in der Absage steht. Ist es beide Male dieselbe, meist `172.…`,
 kann Caddy die Rechner nicht unterscheiden, und `ERLAUBTE_NETZE` ließe entweder alle herein oder
 niemanden. Dann gehört Caddy direkt auf den Server oder bekommt `network_mode: host`.
