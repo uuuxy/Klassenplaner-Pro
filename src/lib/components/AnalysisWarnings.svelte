@@ -12,9 +12,9 @@
         .filter(h => h.eintraege.length > 0));
 </script>
 
-<section id="hinweise" class="scroll-mt-4" aria-label="Hinweise">
-    <h2 class="px-2 py-3 text-title-large">Hinweise</h2>
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
+<section id="hinweise" class="scroll-mt-4 print:break-before-page" aria-label="Hinweise">
+    <h2 class="px-2 py-3 text-title-large print:px-0 print:pt-0">Hinweise</h2>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start print:block">
         {#each gefiltert as h (h.titel)}
             <div class="flaeche p-6 max-sm:p-4">
                 <h3 class="flex items-center gap-2 text-title-medium">
@@ -23,9 +23,9 @@
                 </h3>
                 <p class="mt-1 text-md-on-surface-variant">{h.text}</p>
                 {#if h.eintraege.length > 0}
-                    <ul class="mt-3 -mx-3 max-h-72 overflow-y-auto">
+                    <ul class="mt-3 -mx-3 max-h-72 overflow-y-auto print:max-h-none print:overflow-visible">
                         {#each h.eintraege as { kind, titel, text }}
-                            <li>
+                            <li class="break-inside-avoid">
                                 {#snippet inhalt()}
                                     <span class="min-w-0 flex-1">
                                         <span class="block text-md-on-surface">{titel}</span>
@@ -34,7 +34,7 @@
                                 {/snippet}
                                 {#if kind}
                                     <button type="button" class="antippbar w-full flex items-center gap-3 px-3 py-2 rounded-md-small text-left -outline-offset-3" title="Bei den Klassen zeigen" onclick={() => uiState.scrollToStudent(kind)}>
-                                        {@render inhalt()}<span class="material-symbols-rounded text-[20px] text-md-on-surface-variant">chevron_right</span>
+                                        {@render inhalt()}<span class="material-symbols-rounded text-[20px] text-md-on-surface-variant print:hidden">chevron_right</span>
                                     </button>
                                 {:else}
                                     <div class="px-3 py-2">{@render inhalt()}</div>

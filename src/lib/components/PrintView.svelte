@@ -13,8 +13,8 @@
      * gehören. Ausserdem passten nur 2-4 Schüler pro Blatt.
      *
      * Lösung: eine Tabelle je Klasse, die sich an ein Querformat-Blatt anpasst.
-     * Reicht es doch einmal nicht, wiederholen Browser <thead> auf der Folgeseite
-     * automatisch - damit steht der Klassenname immer oben.
+     * Reicht es doch einmal nicht, wiederholen Chrome und Firefox <thead> auf der
+     * Folgeseite automatisch - damit steht der Klassenname immer oben.
      */
 
     let isJ5 = $derived(domainState.selectedProfile?.id === 'j5');
@@ -43,7 +43,7 @@
             if (s.bku && s.schulform === 'R') teile.push('BKU');
             if (s.spanisch && s.schulform === 'R') teile.push('Span');
         }
-        if (s.hasFSP) teile.push('FSP');
+        if (s.hasFSP) teile.push('IB');
         if (s.isLocked) teile.push('fix');
         return teile.join(', ');
     }
@@ -51,8 +51,16 @@
     /** Unerfüllbares bekommt kein Kreuz: Daran hat die Verteilung nichts versäumt. */
     const ZEICHEN: Record<Wunschstand, string> = { erfuellt: ' ✓', offen: ' ✗', unmoeglich: ' –', unbekannt: ' ?' };
 
-    /** A4 quer ohne den Rand aus app.css, in der Höhe mit etwas Reserve. */
-    const BLATT = { breite: '281mm', hoehe: (190 * 96) / 25.4 };
+    /**
+     * Was auf ein Blatt A4 quer passt, in Millimetern: ohne den Rand aus app.css, in der Höhe mit etwas Reserve.
+     *
+     * Safari druckt alles um ein Fünfzehntel größer und setzt von sich aus eine Kopf- und eine Fußzeile
+     * dazu. Mit dem Maß der anderen rutschten dort ein bis drei Kinder auf ein zweites Blatt, und das
+     * ohne Klassennamen, weil Safari den Tabellenkopf nicht wiederholt.
+     */
+    const BLATT = /Apple/.test(navigator.vendor)
+        ? { breite: (281 * 15) / 16, hoehe: 169, schrift: 15 / 16 }
+        : { breite: 281, hoehe: 190, schrift: 1 };
     /** Zeilenabstand (1 luftig, 0 eng) und Schriftgröße in Punkt, vom Bequemsten zum Engsten. */
     const STUFEN = [[1, 9], [0.75, 9], [0.5, 9], [0.25, 9], [0, 9], [0, 8.5], [0, 8], [0, 7.5], [0, 7], [0, 6.5]];
     let ansicht: HTMLDivElement;
@@ -63,11 +71,11 @@
      * Passt keine, bringt Verkleinern nichts, und die Klasse geht wie gewohnt über zwei Blätter.
      */
     function passeAnsBlattAn() {
-        ansicht.style.cssText = `display: block; position: absolute; visibility: hidden; width: ${BLATT.breite}`;
+        ansicht.style.cssText = `display: block; position: absolute; visibility: hidden; width: ${BLATT.breite}mm`;
         for (const tabelle of ansicht.querySelectorAll('table')) {
             const passt = ([luft, schrift]: number[]) => {
-                tabelle.style.cssText = `--luft: ${luft}; --schrift: ${schrift}pt`;
-                return tabelle.offsetHeight <= BLATT.hoehe;
+                tabelle.style.cssText = `--luft: ${luft}; --schrift: ${schrift * BLATT.schrift}pt`;
+                return tabelle.offsetHeight <= (BLATT.hoehe * 96) / 25.4;
             };
             if (!STUFEN.some(passt)) passt(STUFEN[0]);
         }
@@ -87,13 +95,13 @@
                         <th colspan="6" class="klassen-kopf">
                             <span class="klassen-name">{domainState.anzeigeName(k.name)}</span>
                             <span class="klassen-meta">
-                                {branchLabel} · {k.mitglieder.length} Schüler{#if getEffectiveSize(k) !== k.mitglieder.length}&nbsp;(effektiv {getEffectiveSize(k)}){/if}
-                                · {k.mitglieder.filter(m => m.geschlecht === 'M').length} m / {k.mitglieder.filter(m => m.geschlecht === 'W').length} w
+                                {branchLabel} · {k.mitglieder.length} Kinder{#if getEffectiveSize(k) !== k.mitglieder.length}&nbsp;auf {getEffectiveSize(k)} Plätzen{/if}
+                                · {k.mitglieder.filter(m => m.geschlecht === 'M').length} Jungen, {k.mitglieder.filter(m => m.geschlecht === 'W').length} Mädchen
                                 {#if k.typ === 'R' && !isJ5}
                                     · BKU {k.mitglieder.filter(m => m.bku).length} · Spanisch {k.mitglieder.filter(m => m.spanisch).length}
                                 {/if}
                                 {#if k.mitglieder.some(m => m.hasFSP)}
-                                    · FSP {k.mitglieder.filter(m => m.hasFSP).length}
+                                    · IB {k.mitglieder.filter(m => m.hasFSP).length}
                                 {/if}
                             </span>
                         </th>
@@ -101,7 +109,7 @@
                     <tr class="spalten-kopf">
                         <th class="sp-nr">Nr.</th>
                         <th class="sp-name">Nachname, Vorname</th>
-                        <th class="sp-klasse">Alte Kl.</th>
+                        <th class="sp-klasse">Bisher</th>
                         <th class="sp-g">G</th>
                         <th class="sp-merkmale">Merkmale</th>
                         <th class="sp-wuensche">Wünsche / Trennungen</th>
@@ -115,7 +123,7 @@
                             <td class="sp-nr">{i + 1}</td>
                             <td class="sp-name"><strong>{s.nachname}</strong>, {s.vorname}</td>
                             <td class="sp-klasse">{s.alteKlasse}</td>
-                            <td class="sp-g">{s.geschlecht}</td>
+                            <td class="sp-g">{s.geschlecht === 'W' ? 'w' : 'm'}</td>
                             <td class="sp-merkmale">{merkmale(s)}</td>
                             <td class="sp-wuensche">
                                 {#each [s.w1, s.w2, s.w3] as wunsch, nr}
@@ -151,7 +159,7 @@
         page-break-after: auto;
     }
 
-    /* Der Kern des Fixes: Browser wiederholen thead auf jeder Folgeseite. */
+    /* Der Kern des Fixes: So steht der Tabellenkopf auf jeder Folgeseite. */
     .druck-tabelle thead {
         display: table-header-group;
     }
@@ -180,8 +188,6 @@
         text-align: left;
         font-size: 8pt;
         font-weight: 500;
-        text-transform: uppercase;
-        letter-spacing: 0.03em;
         padding: 3pt 4pt;
         border-bottom: 0.75pt solid #666;
         background: #f0f0f0;

@@ -153,6 +153,11 @@ try {
         await sieben.klick('^Exportieren$');
         await bis(name, () => fs.existsSync(datei) && fs.statSync(datei).size > 1000);
     }
+    // Aus der Auswertung heraus druckt dieselbe Stelle im Menü die Zahlen. Auf Papier war dort schon einmal nichts.
+    await sieben.klick('Auswertung');
+    await sieben.sende('Emulation.setEmulatedMedia', { media: 'print' });
+    const papier = await sieben.werte('document.body.innerText');
+    if (!papier.includes('Auswertung für Jahrgang 7') || !papier.includes('Hauptschule')) throw new Error('Gedruckt fehlt die Auswertung');
     for (const f of sieben.unbehandelt) unbehandelt.add(f);
 
     // Die eigentliche Kontrolle: ein Icon, das die Schrift nicht kennt, wird als

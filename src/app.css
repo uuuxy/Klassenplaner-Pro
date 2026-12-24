@@ -491,10 +491,18 @@
     print-color-adjust: exact !important;
   }
 
-  /* Am Bildschirm hebt sich Weiß vom grauen Grund ab. Auf Papier braucht es dafür einen Rand. */
+  /* Am Bildschirm hebt sich Weiß vom grauen Grund ab. Auf Papier braucht es dafür einen Rand.
+     Die Kästen stehen dort untereinander und nicht im Raster: Darin legt Firefox sie beim Wechsel
+     des Blattes übereinander, und Safari schneidet sie durch. */
   .flaeche {
+    margin-bottom: 3mm;
     border: 1px solid var(--color-md-outline-variant);
+    padding: 4mm;
     break-inside: avoid;
+  }
+
+  .overflow-x-auto {
+    overflow: visible;
   }
 
   * {
