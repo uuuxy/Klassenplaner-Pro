@@ -252,9 +252,9 @@
             const classRow: string[] = [];
             targetKlassen.forEach((k, idx) => {
                 const startIdx = idx * colsPerClass;
+                // Daneben bleibt frei: Neben einer Zelle mit leerem Text schnitte Excel einen langen Namen ab.
                 classRow[startIdx] = domainState.anzeigeName(k.name);
-                for (let i = 1; i < colsPerClass; i++) classRow[startIdx + i] = '';
-                styles.push({ cell: encodeCell(0, startIdx), style: { font: { bold: true } } });
+                styles.push({ cell: encodeCell(0, startIdx), style: { font: { bold: true, sz: 14 } } });
             });
             rows.push(classRow);
 
@@ -334,7 +334,8 @@
             return {
                 name: config.name,
                 rows: rows,
-                styles: styles
+                styles: styles,
+                spaltenJeKlasse: colsPerClass
             };
         });
 
