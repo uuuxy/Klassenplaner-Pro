@@ -42,12 +42,21 @@
         }
     });
 
+    /**
+     * BKU und Spanisch sind im Jahrgang 7 feste Felder und zugleich Merkmale des Profils. Beim Einlesen
+     * geht das Merkmal vor: Stünde hier beides zur Wahl, bliebe die Wahl im Feld ohne Wirkung.
+     */
+    const ALS_MERKMAL: Partial<Record<keyof SpaltenZuordnung, string>> = { bku: 'BKU', spanisch: 'Spanisch' };
+    let merkmale = $derived(profileTags.filter(t => !Object.values(ALS_MERKMAL).includes(t)));
+    let spalte = (schluessel: keyof SpaltenZuordnung) =>
+        entwurf!.tags[ALS_MERKMAL[schluessel] ?? ''] ?? (entwurf![schluessel] as number);
+
     let felder = $derived(
         FELD_BESCHRIFTUNGEN.filter(f => {
             if (!entwurf) return false;
             if (zeigeAlle) return true;
             // Standardmässig nur zeigen, was zugeordnet ist oder Aufmerksamkeit braucht.
-            return (entwurf[f.schluessel] as number) >= 0 || f.pflicht;
+            return spalte(f.schluessel) >= 0 || f.pflicht;
         })
     );
 
@@ -65,6 +74,8 @@
         (entwurf as any)[schluessel] = idx;
         // Eine bewusst gesetzte Spalte gilt nicht mehr als geraten.
         entwurf.geraten = entwurf.geraten.filter(g => g !== schluessel);
+        const merkmal = ALS_MERKMAL[schluessel];
+        if (merkmal && profileTags.includes(merkmal)) setzeTag(merkmal, wert);
     }
 
     function setzeTag(tag: string, wert: string) {
@@ -113,7 +124,7 @@
             <div class="px-6 py-4 overflow-y-auto flex-1">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
                     {#each felder as feld (feld.schluessel)}
-                        {@const wert = entwurf[feld.schluessel] as number}
+                        {@const wert = spalte(feld.schluessel)}
                         <label class="flex flex-col gap-1">
                             <span class="text-[11px] font-bold uppercase tracking-wide text-md-on-surface-variant flex items-center gap-1.5">
                                 {feld.label}
@@ -140,7 +151,7 @@
                         </label>
                     {/each}
 
-                    {#each profileTags as tag (tag)}
+                    {#each merkmale as tag (tag)}
                         {@const wert = entwurf.tags[tag] ?? -1}
                         <label class="flex flex-col gap-1">
                             <span class="text-[11px] font-bold uppercase tracking-wide text-md-on-surface-variant">{tag}</span>

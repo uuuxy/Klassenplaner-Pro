@@ -5,6 +5,7 @@
  * startet, dass der Import-Assistent eine echte Datei annimmt, dass die Verteilung
  * läuft und dass alle Icons als Symbol und nicht als Klartext ankommen. Genau der
  * letzte Fall ist schon zweimal aufgetreten und in keinem Unit-Test sichtbar.
+ * Ebenso unbemerkt war beim Ausgeben der Klassenlisten lange keine Spalte gewählt.
  * Dazu zwei Dinge, die ein Paketwechsel still brechen könnte: Die App greift nie
  * auf das Netz zu, und kein Fehler bleibt unbehandelt. Und ohne Urhebervermerk und
  * Lizenztexte darf die Datei nicht weitergegeben werden.
@@ -17,13 +18,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { starteBrowser } from './browser.mjs';
+import { bis, starteBrowser } from './browser.mjs';
 import { sichereIconVerwendungen } from './icon-namen.mjs';
 
 const WURZEL = path.resolve(import.meta.dirname, '..');
 const AUSGABE = path.resolve(process.argv[2] ?? path.join(WURZEL, 'durchlauf'));
 const DATEI = path.join(WURZEL, 'dist', 'Klassenplaner-Pro.html');
 const CSV = path.join(AUSGABE, 'testdaten.csv');
+const CSV7 = path.join(AUSGABE, 'testdaten-j7.csv');
 
 if (!fs.existsSync(DATEI)) {
     console.error('dist/Klassenplaner-Pro.html fehlt — bitte zuerst "npm run build" ausführen.');
@@ -32,10 +34,11 @@ if (!fs.existsSync(DATEI)) {
 fs.mkdirSync(AUSGABE, { recursive: true });
 
 // Testdaten frisch erzeugen, damit der Durchlauf ohne Vorbereitung startet.
-await new Promise((fertig, fehler) => {
-    const p = spawn(process.execPath, [path.join(WURZEL, 'scripts/testdaten.mjs'), CSV], { stdio: 'inherit' });
+const erzeuge = (...angaben) => new Promise((fertig, fehler) => {
+    const p = spawn(process.execPath, [path.join(WURZEL, 'scripts/testdaten.mjs'), ...angaben], { stdio: 'inherit' });
     p.on('exit', c => (c === 0 ? fertig() : fehler(new Error('testdaten.mjs fehlgeschlagen'))));
 });
+await Promise.all([erzeuge(CSV), erzeuge(CSV7, '110', 'j7')]);
 
 const browser = await starteBrowser(AUSGABE, 9333);
 let fehlgeschlagen = false;
@@ -46,38 +49,68 @@ try {
     await werte('localStorage.clear()');
     await oeffne('file://' + DATEI);
 
-    console.log('1/6 Profil wählen');
+    console.log('1/7 Profil wählen');
     await klick('Jahrgang 5 Planer');
     await schuss('startbildschirm');
 
-    console.log('2/6 Datei einspielen');
+    console.log('2/7 Datei einspielen');
     const feld = await werte(`document.querySelector('input[type=file][accept*="csv"]')`, false);
     await sende('DOM.setFileInputFiles', { files: [CSV], objectId: feld });
     await zeigt('Import starten');
     await schuss('import-assistent');
 
-    console.log('3/6 Import bestätigen');
+    console.log('3/7 Import bestätigen');
     await klick('Import starten');
     await schuss('board');
 
-    console.log('4/6 Verteilung würfeln');
+    console.log('4/7 Verteilung würfeln');
     await klick('Neu würfeln');
     await schuss('uebersicht');
     await klick('Ausführlich');
     await schuss('karten');
     await klick('Übersicht');
 
-    console.log('5/6 Auswertung öffnen');
+    console.log('5/7 Auswertung öffnen');
     await klick('Analyse');
     await schuss('auswertung');
 
     // Der Schalter trägt nur sein Icon als Text; die Ligatur heißt dark_mode.
-    console.log('6/6 Dunkles Schema');
+    console.log('6/7 Dunkles Schema');
     await klick('dark_mode');
     await schuss('auswertung-dunkel');
     await klick('Board');
     await schuss('board-dunkel');
     await klick('light_mode');
+
+    console.log('7/7 Jahrgang 7: Spalten zuordnen, Listen ausgeben');
+    const sieben = await browser.neueSeite();
+    await sieben.oeffne('file://' + DATEI);
+    await sieben.klick('Jahrgang 7 Planer');
+    const feld7 = await sieben.werte(`document.querySelector('input[type=file][accept*="csv"]')`, false);
+    await sieben.sende('DOM.setFileInputFiles', { files: [CSV7], objectId: feld7 });
+    await sieben.zeigt('Import starten');
+    const spalten = JSON.parse(await sieben.werte(`JSON.stringify([...document.querySelectorAll('label select')].map(s => s.selectedOptions[0].textContent))`));
+    const doppelt = spalten.filter((s, i) => spalten.indexOf(s) !== i);
+    if (doppelt.length > 0) throw new Error(`Zwei Felder zeigen dieselbe Spalte, eines davon bleibt ohne Wirkung: ${doppelt.join(', ')}`);
+    await sieben.klick('Import starten');
+    // Ohne gewählte Spalte käme beim Ausgeben nur eine Meldung, und an ihr bliebe der Durchlauf hängen.
+    await sieben.werte('window.alert = () => {}');
+    await sieben.sende('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: AUSGABE });
+    for (const [liste, name] of [
+        ['Druckfertige Klassenlisten', 'klassenlisten_druckversion_07.xlsx'],
+        ['LUSD / LANIS', 'Klassenliste_Export.csv']
+    ]) {
+        const datei = path.join(AUSGABE, name);
+        fs.rmSync(datei, { force: true });
+        await sieben.klick('more_vert');
+        await sieben.klick(liste);
+        await sieben.zeigt('Klasse_neu');
+        const gewaehlt = JSON.parse(await sieben.werte(`JSON.stringify([...document.querySelectorAll('.checkbox-item input')].map(k => k.checked))`));
+        if (gewaehlt.length < 10 || gewaehlt.includes(false)) throw new Error(`${liste}: Anfangs sind nicht alle Spalten gewählt`);
+        await sieben.klick('^Exportieren$');
+        await bis(name, () => fs.existsSync(datei) && fs.statSync(datei).size > 1000);
+    }
+    for (const f of sieben.unbehandelt) unbehandelt.add(f);
 
     // Die eigentliche Kontrolle: ein Icon, das die Schrift nicht kennt, wird als
     // Wort gerendert und ist dann viel breiter als hoch.
