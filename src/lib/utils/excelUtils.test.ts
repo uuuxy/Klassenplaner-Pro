@@ -38,6 +38,24 @@ describe('excelUtils.ts tests', () => {
         expect(csv).toContain('"Eigenschaft1; Eigenschaft2"');
     });
 
+    // CVE-2023-30533, siehe liesErstesBlatt. Ohne das Aufräumen dort trägt danach jedes Objekt ein Feld „c“.
+    it('lässt sich von einer präparierten Datei nichts unterschieben', () => {
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.aoa_to_sheet([['Nachname'], ['Aumann']]);
+        ws.A2.c = [{ a: 'x', t: 'y' }];
+        XLSX.utils.book_append_sheet(wb, ws, 'Liste');
+        const datei = XLSX.CFB.read(new Uint8Array(XLSX.write(wb, { bookType: 'xlsx', type: 'array' })), { type: 'array' });
+        const kommentare = datei.FileIndex.find((f: { name: string }) => f.name.startsWith('comments'));
+        const xml = new TextDecoder().decode(new Uint8Array(kommentare.content));
+        expect(xml).toContain('ref="A2"');
+        kommentare.content = new TextEncoder().encode(xml.replace('ref="A2"', 'ref="__proto__"'));
+        kommentare.size = kommentare.content.length;
+
+        const inhalt = new Uint8Array(XLSX.CFB.write(datei, { type: 'array', fileType: 'zip' })).buffer;
+        expect(xlsxBufferToCSV(inhalt)).toBe('Nachname\nAumann');
+        expect(Object.keys(Object.prototype)).toEqual([]);
+    });
+
     describe('Klassenlisten zum Drucken', () => {
         // Zwei Spalten je Klasse und eine leere bis zur nächsten.
         const klassen = (kinder: number[], bemerkung = 'x') => [

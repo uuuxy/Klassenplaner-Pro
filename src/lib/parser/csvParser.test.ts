@@ -139,6 +139,14 @@ describe('csvParser.ts tests', () => {
             expect(decodeCSVBuffer(buffer)).toBe(text);
         });
 
+        // Die Bytes von ć, č, đ, ğ und ı fangen an wie ein Ä in Windows-1252. Bei einer kurzen Liste ohne Umlaute gab das
+        // den Ausschlag, und aus Kovač wurde KovaÄ.
+        it.each(['Kovač', 'Petrović', 'Đukić', 'Doğan', 'Yıldız', 'Kowalczyk-Łęcka', 'Şahin', 'Müller-Horváth'])('liest %s richtig, auch ohne Umlaut in der Liste', (name) => {
+            const text = `Nachname;Vorname\n${name};Mia`;
+            expect(decodeCSVBuffer(new TextEncoder().encode(text).buffer)).toBe(text);
+            expect(decodeCSVBuffer(new TextEncoder().encode('\uFEFF' + text).buffer)).toBe(text);
+        });
+
         it('decodes UTF-16LE with BOM correctly', () => {
             const text = 'Nachname;Vorname\nMüller;Max';
             // Construct UTF-16LE with BOM (0xFF, 0xFE)

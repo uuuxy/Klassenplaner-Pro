@@ -1,13 +1,26 @@
 import * as XLSX from 'xlsx-js-style';
 
 /**
+ * Das Paket hat eine bekannte Lücke (CVE-2023-30533): Ein Kommentar an der „Zelle“ `__proto__` hängt sich an
+ * den Prototyp, und danach trägt ihn jedes Objekt im Programm. Repariert gibt es das Paket nur ohne die
+ * Formatierung, die unsere Klassenlisten brauchen. Deshalb kommt hier weg, was dabei hängen blieb.
+ */
+function liesErstesBlatt(buffer: ArrayBuffer): XLSX.WorkSheet {
+    try {
+        const wb = XLSX.read(buffer, { type: 'array', raw: false });
+        return wb.Sheets[wb.SheetNames[0]];
+    } finally {
+        for (const feld of Object.keys(Object.prototype)) delete (Object.prototype as Record<string, unknown>)[feld];
+    }
+}
+
+/**
  * Liest eine .xlsx/.xls-Datei (als ArrayBuffer) und gibt den Inhalt
  * des ersten Tabellenblatts als Semikolon-getrennten CSV-String zurück.
  * Wird vom CSVParser weiterverarbeitet (encoding-safe, da reiner UTF-16-String).
  */
 export function xlsxBufferToCSV(buffer: ArrayBuffer): string {
-    const wb = XLSX.read(buffer, { type: 'array', raw: false });
-    const ws = wb.Sheets[wb.SheetNames[0]];
+    const ws = liesErstesBlatt(buffer);
     const rows: unknown[][] = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
 
     return rows

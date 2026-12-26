@@ -82,6 +82,13 @@ export function decodeCSVBuffer(buffer: ArrayBuffer): string {
         }
     }
 
+    // Was sich ohne Fehler als UTF-8 lesen lässt, ist UTF-8: In den alten Kodierungen kommen solche Folgen nicht vor.
+    // Das Raten darunter hielt ć, č und ğ für ein Ä. Nullbytes sprechen für UTF-16, dann entscheidet weiter das Raten.
+    try {
+        const text = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+        if (!text.includes('\0')) return text;
+    } catch (e) {}
+
     for (const enc of encodings) {
         try {
             const decoder = new TextDecoder(enc);
