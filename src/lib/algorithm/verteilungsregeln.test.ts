@@ -361,7 +361,7 @@ describe('Musikklassen bei Platzmangel', () => {
             expect(fremd.map(f => f.length).sort()).toEqual([0, 4]);
             for (const k of klassen) expect(effektiv(k), k.name).toBeLessThanOrEqual(30);
         }
-    }, 30000); // reichlich, auch wenn der Rechner nebenher beschäftigt ist
+    });
 });
 
 describe('Wünsche', () => {

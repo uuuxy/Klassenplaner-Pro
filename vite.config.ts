@@ -161,6 +161,9 @@ export default defineConfig(({ mode }) => {
     test: {
       // Zustandsmodule in der Browser-Fassung prüfen – Begründung in der Datei selbst.
       environment: './src/test/browserFassung.ts',
+      // Die Verteilung rechnet lange, bei GitHub mehrfach so lang wie hier. Die Grenze soll nur abfangen, was gar
+      // nicht mehr endet: An den üblichen 5 Sekunden scheiterte dort schon eine Fassung, an der nichts falsch war.
+      testTimeout: 30_000,
     }
   }
 })

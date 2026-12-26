@@ -147,7 +147,7 @@ describe.skipIf(!mitGo)('Mit dem echten Server', () => {
             if (zufall(3) === 0) await pause(zufall(4));
         }
         await erwarteGleichstand();
-    }, 30_000);
+    });
 
     it('macht nach einem Neustart des Servers ohne Verlust weiter', async () => {
         const zufall = wuerfel(7);
@@ -158,5 +158,5 @@ describe.skipIf(!mitGo)('Mit dem echten Server', () => {
         await starte();
         await Promise.all(alle.map(f => f.meldeAn()));
         await erwarteGleichstand();
-    }, 30_000);
+    });
 });
