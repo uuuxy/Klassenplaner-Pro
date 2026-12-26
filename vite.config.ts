@@ -37,6 +37,28 @@ function ohneWoffRueckfall(): Plugin {
 }
 
 /**
+ * Nimmt dem Excel-Paket die Zeichentabellen für Chinesisch, Japanisch und Koreanisch.
+ *
+ * Mit 416 KB waren sie fast ein Drittel der fertigen Datei. Gebraucht werden Tabellen nur für Excel-Dateien
+ * von vor 1997, alles Neuere speichert Unicode. Die für europäische Schriften bleiben deshalb drin, sie sind
+ * klein. Eine Datei mit einer fehlenden Tabelle lehnt das Paket ab, statt Zeichensalat zu liefern. Die Tests
+ * laufen mit dem unveränderten Paket, das verkleinerte prüft `npm run durchlauf`.
+ */
+function ohneOstasiatischeTabellen(): Plugin {
+  return {
+    name: 'ohne-ostasiatische-tabellen',
+    transform(code, id) {
+      if (!id.includes('xlsx-js-style/dist/cpexcel')) return null
+      // Nur diese fünf bauen sich aus vielen Zeilen zusammen, jede andere steht in einer einzigen.
+      const tabellen = /^cptable\[\d+\] = \(function\(\)\{ var d = \[\][^]*?^return .*$/gm
+      const anzahl = code.match(tabellen)?.length ?? 0
+      if (anzahl !== 5) throw new Error(`${id}: ${anzahl} statt fünf großer Zeichentabellen gefunden. Das Paket ist anders aufgebaut als bisher.`)
+      return { code: code.replace(tabellen, ''), map: null }
+    },
+  }
+}
+
+/**
  * Hängt Urhebervermerk und Lizenztexte als Kommentar an die fertige Datei.
  *
  * Die EUPL, MIT, Apache und OFL verlangen, dass beides jede Kopie begleitet. Das Programm geht als
@@ -53,6 +75,11 @@ function lizenztexte(server: boolean): Plugin {
   // Diese beiden tauchen unter den Modulen nicht auf: Tailwind liefert nur sein CSS, und von
   // Material Symbols steckt der Zuschnitt aus src/assets in der Datei.
   const ordner = new Set(['tailwindcss', 'material-symbols'].map(p => join('node_modules', p)))
+  // Apache 2.0, Abschnitt 4b: Wer Dateien verändert weitergibt, muss es dazuschreiben.
+  const veraendert: Record<string, string> = {
+    'material-symbols': ' (verändert: zugeschnitten auf die benutzten Zeichen)',
+    'xlsx-js-style': ' (verändert: ohne die ostasiatischen Zeichentabellen)',
+  }
 
   return {
     name: 'lizenztexte',
@@ -77,7 +104,7 @@ function lizenztexte(server: boolean): Plugin {
         }
         for (const o of [...ordner].sort()) {
           const paket = JSON.parse(lies(o, 'package.json'))
-          nimm(o, `${paket.name} ${paket.version}`)
+          nimm(o, `${paket.name} ${paket.version}${veraendert[paket.name] ?? ''}`)
         }
         if (server) for (const [o, name] of goPakete()) nimm(o, name)
         const strich = '='.repeat(80)
@@ -112,6 +139,7 @@ export default defineConfig(({ mode }) => {
       svelte(),
       tailwindcss(),
       ohneWoffRueckfall(),
+      ohneOstasiatischeTabellen(),
       lizenztexte(server),
       // Beim Empfänger liegt die Datei in den Downloads, „index.html“ sagte dort nichts.
       ...(server ? [] : [viteSingleFile({ outputFileName: 'Klassenplaner-Pro.html' })])

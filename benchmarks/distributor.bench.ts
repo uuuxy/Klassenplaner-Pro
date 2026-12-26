@@ -1,4 +1,4 @@
-import { describe, bench } from 'vitest';
+import { describe, test } from 'vitest';
 import { calculateGlobalScore } from '../src/lib/algorithm/bewertung';
 import type { Klasse, Student } from '../src/lib/types';
 
@@ -34,7 +34,9 @@ describe('calculateGlobalScore benchmark', () => {
     mitglieder: generateStudents(30, `Klasse ${i}`)
   }));
 
-  bench('calculateGlobalScore with 30 classes, 30 students each', () => {
-    calculateGlobalScore(klassen, settings, settings, false);
+  test('30 classes, 30 students each', async ({ bench }) => {
+    await bench('calculateGlobalScore', () => {
+      calculateGlobalScore(klassen, settings, settings, false);
+    }).run();
   });
 });

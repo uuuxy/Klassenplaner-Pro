@@ -62,7 +62,7 @@ Netzverbindung; gespeichert wird im `localStorage` des Browsers. Für das gleich
 es daneben die Serverfassung, siehe unten.
 
 Daraus folgt: **Jedes Kilobyte zählt.** Die Datei lag einmal bei 10 MB, fast
-ausschließlich wegen eingebetteter Schriften. Vier Vorkehrungen halten sie klein,
+ausschließlich wegen eingebetteter Schriften. Fünf Vorkehrungen halten sie bei 0,95 MB,
 und wer an ihnen dreht, sollte die Größe nachmessen:
 
 - `src/grundlagen.ts` lädt eine einzige Schrift, Google Sans, in zwei Stärken und nur mit den
@@ -72,6 +72,9 @@ und wer an ihnen dreht, sollte die Größe nachmessen:
   die tatsächlich benutzten Icons zu (5,1 MB → 13 KB). Läuft als `prebuild`
   und `predev` automatisch mit.
 - Ein kleines Zusatzstück in `vite.config.ts` wirft die `woff`-Rückfallebene raus.
+- Ein zweites nimmt dem Excel-Paket die Zeichentabellen für Chinesisch, Japanisch und Koreanisch, 416 KB.
+  Es greift nur beim Bauen: Die Tests laufen mit dem ganzen Paket, das verkleinerte prüft
+  `npm run durchlauf` mit alten Excel-Dateien.
 - `projectValidation.ts` nutzt `zod/mini`. Das ganze `zod` bringt 100 KB mit, die
   schlanke Fassung 26.
 
@@ -100,6 +103,7 @@ src/
     parser/csvParser.ts   Spaltenerkennung und Einlesen
     persistence.ts        Speichern im Browser, Projektdatei laden und speichern
     dateien.ts            ausgewählte Dateien einlesen, mit verständlichen Meldungen
+    fokus.ts              mit Pfeiltasten wandern, Fokus holen und zurückgeben
     state/                reaktiver Zustand (Svelte 5 Runes)
       domain.svelte.ts    Schüler, Klassen, Einstellungen, Undo
       ui.svelte.ts        Ansicht, Suche, Dialoge
@@ -110,7 +114,8 @@ src/
       ziehen.ts           Ziehen und Ablegen, für alle Ansichten gleich
       anschluss.ts        die Stelle, an der sich die Serverfassung einklinkt
     components/           Oberfläche; Klassenuebersicht.svelte ist die Standardansicht. Gemeinsame
-                          Bausteine: Kopfleiste, Dialog, Menue, KlassenKopf, Speicherstand
+                          Bausteine: Kopfleiste, Dialog, Menue und Menuepunkt, Knopfgruppe, KlassenKopf,
+                          Speicherstand
   gemeinsam/              nur Serverfassung
     zustand.ts            übersetzt zwischen Zustand und gemeinsamem Dokument
     abgleich.ts           eigene und fremde Änderungen, Rückgängig
@@ -137,6 +142,12 @@ und keine eigene Schaltfläche.
   nie „OK“.
 - **Farbe nur als Signal:** rot ist falsch, orange auffällig, grün gelungen. Merkmale eines Kindes
   bleiben grau. Nie Farbe allein, immer mit Zeichen oder Wort.
+- **Menüs entstehen nur aus `Menue` und `Menuepunkt`**, Umschalter nur aus `Knopfgruppe`. Darin stecken
+  Maße, Fokus und Tasten, wie Google sie vorgibt. Ein Eintrag, der gerade nichts bewirkt, wird mit `aus`
+  abgeblendet und verschwindet nicht. „Löschen“ ist dort nicht rot, das ist erst der Knopf in der Rückfrage.
+- **Symbole sind stumm.** Jedes trägt `aria-hidden="true"`, sonst läse ein Vorleseprogramm „print Drucken“.
+  Steht eine Angabe nur im Symbol, bekommt es stattdessen `role="img"` und einen Namen. `npm run durchlauf`
+  sieht auf jedem Bild nach.
 - **Jede Änderung ist sofort gespeichert.** Es gibt keinen Knopf dafür, also auch keinen, den jemand
   vergisst. Ein Textfeld speichert mit `onchange`, nicht bei jedem Buchstaben: Sonst wäre jeder
   einer zum Zurücknehmen.

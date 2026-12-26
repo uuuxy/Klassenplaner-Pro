@@ -91,13 +91,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      # Die Datei geht per Mail herum. Sie lag schon einmal bei 10 MB, fast nur wegen Schriften.
+      # Die Datei geht per Mail herum. Sie lag schon einmal bei 10 MB, fast nur wegen Schriften. Heute sind es
+      # 0,95 MB. Die Grenze liegt so knapp darüber, dass die Zeichentabellen des Excel-Pakets nicht unbemerkt zurückkommen.
       - name: Größe der fertigen Datei
         run: |
           groesse=$(stat -c %s dist/Klassenplaner-Pro.html)
           echo "dist/Klassenplaner-Pro.html: $groesse Bytes"
-          if [ "$groesse" -gt 1800000 ]; then
-            echo "::error::Die fertige Datei ist mit $groesse Bytes zu groß, erlaubt sind 1800000."
+          if [ "$groesse" -gt 1200000 ]; then
+            echo "::error::Die fertige Datei ist mit $groesse Bytes zu groß, erlaubt sind 1200000."
             exit 1
           fi
       - run: npm run durchlauf
