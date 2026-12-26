@@ -157,7 +157,7 @@
             {/if}
             {#if kind?.geschlechtGeraten}
                 <button type="button" class="knopf klein justify-self-start" onclick={() => setze({ geschlecht: kind.geschlecht })}>
-                    <span class="material-symbols-rounded">check</span>Geschlecht stimmt
+                    <span aria-hidden="true" class="material-symbols-rounded">check</span>Geschlecht stimmt
                 </button>
             {/if}
         </div>
@@ -193,7 +193,7 @@
     {#snippet knoepfe()}
         {#if kind}
             <button type="button" class="knopf fehler mr-auto -ml-3" onclick={() => { uiState.zuLoeschen = kind; }}>
-                <span class="material-symbols-rounded">delete</span>Löschen
+                <span aria-hidden="true" class="material-symbols-rounded">delete</span>Löschen
             </button>
             <Speicherstand />
             <button type="button" class="knopf voll" onclick={schliesse}>Fertig</button>

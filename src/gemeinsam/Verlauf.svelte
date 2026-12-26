@@ -1,6 +1,7 @@
 <script lang="ts">
     import { untrack } from 'svelte';
     import ConfirmModal from '../lib/components/ConfirmModal.svelte';
+    import { holeFokus } from '../lib/fokus';
     import type { Mitarbeit } from './mitarbeit.svelte';
     import Person from './Person.svelte';
     import { frage, type Absage, type PlanId } from './sitzung.svelte';
@@ -57,16 +58,20 @@
 
 <svelte:window onkeydown={(e) => { if (e.key === 'Escape' && !zurueckholen) onZu(); }} />
 
-<aside class="fixed inset-y-0 right-0 z-1000 w-full max-w-sm bg-md-surface-low rounded-l-md-large max-sm:rounded-none shadow-[0_0_16px_rgb(0_0_0/0.25)] flex flex-col print:hidden" aria-label="Verlauf">
+<!-- Ein Seitenblatt neben dem Plan, der bedienbar bleibt. Auch dafür ist die Rolle bei Google „dialog“. -->
+<div
+    class="fixed inset-y-0 right-0 z-1000 w-full max-w-sm bg-md-schwebend rounded-l-md-large max-sm:rounded-none shadow-[0_0_16px_rgb(0_0_0/0.25)] flex flex-col outline-none print:hidden"
+    role="dialog" aria-label="Verlauf" tabindex="-1" use:holeFokus
+>
     <div class="px-6 pt-4 pb-3">
         <div class="flex items-center justify-between mb-3">
             <h2 class="text-title-large">Verlauf</h2>
             <button type="button" class="symbolknopf -mr-2" onclick={onZu} aria-label="Verlauf schließen" title="Schließen">
-                <span class="material-symbols-rounded">close</span>
+                <span aria-hidden="true" class="material-symbols-rounded">close</span>
             </button>
         </div>
         <div class="suchfeld">
-            <span class="material-symbols-rounded">search</span>
+            <span aria-hidden="true" class="material-symbols-rounded">search</span>
             <input type="search" placeholder="Kind oder Person suchen" aria-label="Kind oder Person suchen" bind:value={suche}>
         </div>
     </div>
@@ -97,7 +102,7 @@
             <button type="button" class="knopf rand w-full mt-3" onclick={() => hole(zeilen.at(-1)?.nr)}>Ältere zeigen</button>
         {/if}
     </div>
-</aside>
+</div>
 
 <ConfirmModal
     show={zurueckholen !== null}

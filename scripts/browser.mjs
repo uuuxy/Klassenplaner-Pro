@@ -135,7 +135,7 @@ const UNLESBARES = `(() => {
     const texte = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     while (texte.nextNode()) {
         const e = texte.currentNode.parentElement, text = texte.currentNode.data.trim();
-        if (!text || !e.checkVisibility({ visibilityProperty: true }) || e.closest(':disabled, option') || abgeblendet(e)) continue;
+        if (!text || !e.checkVisibility({ visibilityProperty: true }) || e.closest(':disabled, [aria-disabled=true], option') || abgeblendet(e)) continue;
         const { color, fontSize } = getComputedStyle(e);
         const grund = dahinter(e);
         const [a, b] = [hell(grund), hell(ueber(farbe(color), grund))];
@@ -146,8 +146,29 @@ const UNLESBARES = `(() => {
     return JSON.stringify([...funde]);
 })()`;
 
+/**
+ * Läuft in der Seite und nennt, was missverständlich ankommt: ein Symbol, das als Wort dasteht, weil es in
+ * der Schrift fehlt; eines, das ein Vorleseprogramm mit seinem englischen Namen vorläse („print Drucken“);
+ * ein Bedienteil, das gar keinen Namen hat.
+ */
+const MISSVERSTAENDLICHES = `(() => {
+    const symbole = [...document.querySelectorAll('.material-symbols-rounded')];
+    const breite = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().width; };
+    const stumm = '[aria-hidden=true]';
+    const text = e => [...e.childNodes].map(k => k.nodeType === 3 ? k.data : k.nodeType !== 1 || k.matches(stumm) ? ''
+        : k.matches('[role=img]') ? k.ariaLabel ?? k.title : text(k)).join('').trim();
+    const name = e => e.ariaLabel || text(e) || e.title || e.placeholder || [...e.labels ?? []].map(text).join('');
+    return JSON.stringify([
+        ...symbole.filter(e => breite(e) > 1.5 * parseFloat(getComputedStyle(e).fontSize)).map(e => 'als Wort statt als Symbol: ' + e.textContent),
+        ...symbole.filter(e => !e.closest(stumm + ', [role=img]')).map(e => 'wird vorgelesen: ' + e.textContent),
+        ...[...document.querySelectorAll('button, a, input, select')].filter(e => e.checkVisibility() && !name(e)).map(e => 'ohne Namen: ' + e.outerHTML.slice(0, 80))
+    ]);
+})()`;
+
+const TASTEN = { Tab: 9, Enter: 13, Escape: 27, ' ': 32, End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
+
 async function seite({ sende, bei, zu }, speichere) {
-    /** Unbehandelte Fehler, alles, was die Seite aus dem Netz holt, und was auf den Bildern kaum zu lesen ist. */
+    /** Unbehandelte Fehler, alles, was die Seite aus dem Netz holt, und was auf den Bildern kaum zu lesen oder missverständlich ist. */
     const unbehandelt = new Set();
     const insNetz = new Set();
     const unlesbar = new Set();
@@ -192,6 +213,20 @@ async function seite({ sende, bei, zu }, speichere) {
             await ruhe();
             await speichere((await sende('Page.captureScreenshot', { format: 'png' })).data, name);
             for (const fund of JSON.parse(await werte(UNLESBARES))) unlesbar.add(`${name}: ${fund}`);
+            for (const fund of JSON.parse(await werte(MISSVERSTAENDLICHES))) unlesbar.add(`${name}: ${fund}`);
+        },
+        /** Drückt eine Taste, wie eine Hand es täte: Der Browser tut dabei selbst, was er sonst auch täte. */
+        async taste(key) {
+            const angaben = { key, code: key, windowsVirtualKeyCode: TASTEN[key] ?? key.toUpperCase().charCodeAt(0) };
+            await sende('Input.dispatchKeyEvent', { type: 'keyDown', ...angaben, ...(key === 'Enter' && { text: '\r' }) });
+            await sende('Input.dispatchKeyEvent', { type: 'keyUp', ...angaben });
+            await ruhe();
+        },
+        /** Klickt mit der Maus auf die Mitte eines Elements, anders als `klick`, das den Klick nur meldet. */
+        async mausklick(auswahl) {
+            const [x, y] = JSON.parse(await werte(`(r => JSON.stringify([r.x + r.width / 2, r.y + r.height / 2]))(document.querySelector(${JSON.stringify(auswahl)}).getBoundingClientRect())`));
+            for (const type of ['mousePressed', 'mouseReleased']) await sende('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+            await ruhe();
         },
         /** Wartet, bis der Text irgendwo zu sehen ist. */
         zeigt: (muster) => bis(`„${muster}“ ist zu sehen`, () => schon(`new RegExp(${JSON.stringify(muster)}).test(document.body.innerText)`)),
@@ -199,7 +234,7 @@ async function seite({ sende, bei, zu }, speichere) {
         async klick(muster) {
             await bis(`Knopf „${muster}“`, () => werte(`(() => {
                 const treffer = [...document.querySelectorAll('button, a')]
-                    .filter(e => e.offsetParent !== null && !e.disabled && new RegExp(${JSON.stringify(muster)}).test(e.textContent));
+                    .filter(e => e.offsetParent !== null && !e.disabled && e.ariaDisabled !== 'true' && new RegExp(${JSON.stringify(muster)}).test(e.textContent));
                 treffer.sort((a, b) => a.textContent.length - b.textContent.length)[0]?.click();
                 return treffer.length > 0;
             })()`));

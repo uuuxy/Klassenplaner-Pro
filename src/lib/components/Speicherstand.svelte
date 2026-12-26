@@ -37,6 +37,6 @@
     class="flex items-center gap-1.5 px-2 text-body-medium whitespace-nowrap {stand === 'gestoert' ? 'text-md-error' : 'text-md-on-surface-variant'}"
     title={hinweis} role="img" aria-label={text}
 >
-    <span class="material-symbols-rounded text-[20px]">{icon}</span>
+    <span aria-hidden="true" class="material-symbols-rounded text-[20px]">{icon}</span>
     <span class="max-lg:hidden">{text}</span>
 </span>

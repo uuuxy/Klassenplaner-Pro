@@ -18,7 +18,7 @@
         {#each gefiltert as h (h.titel)}
             <div class="flaeche p-6 max-sm:p-4">
                 <h3 class="flex items-center gap-2 text-title-medium">
-                    <span class="material-symbols-rounded {h.schwer ? 'text-md-error' : 'text-md-warnung'}">{h.schwer ? 'error' : 'warning'}</span>
+                    <span aria-hidden="true" class="material-symbols-rounded {h.schwer ? 'text-md-error' : 'text-md-warnung'}">{h.schwer ? 'error' : 'warning'}</span>
                     {h.titel}{h.eintraege.length > 1 ? ` (${h.eintraege.length})` : ''}
                 </h3>
                 <p class="mt-1 text-md-on-surface-variant">{h.text}</p>
@@ -34,7 +34,7 @@
                                 {/snippet}
                                 {#if kind}
                                     <button type="button" class="antippbar w-full flex items-center gap-3 px-3 py-2 rounded-md-small text-left -outline-offset-3" title="Bei den Klassen zeigen" onclick={() => uiState.scrollToStudent(kind)}>
-                                        {@render inhalt()}<span class="material-symbols-rounded text-[20px] text-md-on-surface-variant print:hidden">chevron_right</span>
+                                        {@render inhalt()}<span aria-hidden="true" class="material-symbols-rounded text-[20px] text-md-on-surface-variant print:hidden">chevron_right</span>
                                     </button>
                                 {:else}
                                     <div class="px-3 py-2">{@render inhalt()}</div>
@@ -47,10 +47,10 @@
         {:else}
             <div class="flaeche p-6 max-sm:p-4 flex items-center gap-3 lg:col-span-2">
                 {#if suche}
-                    <span class="material-symbols-rounded text-md-on-surface-variant">search_off</span>
+                    <span aria-hidden="true" class="material-symbols-rounded text-md-on-surface-variant">search_off</span>
                     Zu „{uiState.searchQuery.trim()}“ gibt es keinen Hinweis.
                 {:else}
-                    <span class="material-symbols-rounded text-md-erfolg">check_circle</span>
+                    <span aria-hidden="true" class="material-symbols-rounded text-md-erfolg">check_circle</span>
                     Alles in Ordnung: keine Trennungs-Konflikte, keine überfüllte Klasse, keine unbekannten Namen.
                 {/if}
             </div>

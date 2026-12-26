@@ -114,7 +114,7 @@
             <span class="ml-auto text-label-large text-md-on-surface-variant">{anzahl}</span>
         {:else}
             <div class="ml-auto flex items-baseline text-label-large {ueberfuellt ? 'text-md-error' : 'text-md-on-surface-variant'}" title={belegung}>
-                {#if ueberfuellt}<span class="material-symbols-rounded text-[16px] self-center mr-1">error</span>{/if}
+                {#if ueberfuellt}<span aria-hidden="true" class="material-symbols-rounded text-[16px] self-center mr-1">error</span>{/if}
                 {plaetze}/<input
                     type="number" min="1" max="99" aria-label="Plätze in {anzeigeName}"
                     class="w-5 bg-transparent border-b border-transparent hover:border-current focus:border-current outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
@@ -136,7 +136,7 @@
                     type="button" class="symbolknopf klein -mr-1" onclick={() => domainState.toggleLockClass(klasse.name)}
                     title={alleFixiert ? 'Fixierung der ganzen Klasse aufheben' : 'Ganze Klasse fixieren'} aria-pressed={alleFixiert}
                 >
-                    <span class="material-symbols-rounded text-[18px]!">{alleFixiert ? 'lock' : 'lock_open'}</span>
+                    <span aria-hidden="true" class="material-symbols-rounded text-[18px]!">{alleFixiert ? 'lock' : 'lock_open'}</span>
                 </button>
             {/if}
         {/if}

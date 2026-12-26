@@ -128,7 +128,7 @@
 {#snippet geschlecht()}
     {#if student.geschlecht === 'M' || student.geschlecht === 'W'}
         {@const junge = student.geschlecht === 'M'}
-        <span class="material-symbols-rounded text-[16px] {junge ? 'text-balken-jungen' : 'text-balken-maedchen'}" title={junge ? 'männlich' : 'weiblich'}>{junge ? 'male' : 'female'}</span>
+        <span role="img" class="material-symbols-rounded text-[16px] {junge ? 'text-balken-jungen' : 'text-balken-maedchen'}" title={junge ? 'männlich' : 'weiblich'}>{junge ? 'male' : 'female'}</span>
     {/if}
 {/snippet}
 
@@ -136,7 +136,7 @@
     {#if name}
         {@const w = erklaere(name, stand)}
         <div class="flex items-start gap-1.5" title={w.grund}>
-            <span class="material-symbols-rounded text-[16px] {w.farbe ?? ''}">{w.icon}</span>
+            <span role="img" aria-label={w.grund} class="material-symbols-rounded text-[16px] {w.farbe ?? ''}">{w.icon}</span>
             <span class="min-w-0 wrap-anywhere">
                 W{nummer}
                 <span class={stand === 'erfuellt' ? 'text-md-on-surface font-medium' : ''}>{name}{domainState.getStudentSuffix(name, student.schulform)}</span>{#if w.kurz}<span class={stand === 'unbekannt' ? 'text-md-warnung' : ''}>, {w.kurz}</span>{/if}
@@ -150,7 +150,7 @@
         {@const zusammen = verletzt(name)}
         {@const unbekannt = domainState.isUnknownName(name)}
         <div class="flex items-start gap-1.5 {zusammen ? 'text-md-error font-medium' : ''}" title={unbekannt ? UNBEKANNT : undefined}>
-            <span class="material-symbols-rounded text-[16px] {unbekannt ? 'text-md-warnung' : ''}">{unbekannt ? 'help' : 'block'}</span>
+            <span aria-hidden="true" class="material-symbols-rounded text-[16px] {unbekannt ? 'text-md-warnung' : ''}">{unbekannt ? 'help' : 'block'}</span>
             <span class="min-w-0 wrap-anywhere">
                 {zusammen ? 'soll getrennt sein von' : 'getrennt von'}
                 {name}{domainState.getStudentSuffix(name, student.schulform)}{#if unbekannt}<span class="text-md-warnung">, nicht in der Liste</span>{/if}
@@ -160,12 +160,12 @@
 {/snippet}
 
 {#snippet auffaellig(icon: string, text: string, farbe: string)}
-    <div class="flex items-center gap-1.5 mt-1.5 font-medium {farbe}"><span class="material-symbols-rounded text-[16px]">{icon}</span>{text}</div>
+    <div class="flex items-center gap-1.5 mt-1.5 font-medium {farbe}"><span aria-hidden="true" class="material-symbols-rounded text-[16px]">{icon}</span>{text}</div>
 {/snippet}
 
 {#snippet symbol(icon: string, titel: string, tu: () => void, an?: boolean)}
     <button type="button" class="symbolknopf klein" title={titel} aria-label={titel} aria-pressed={an} onclick={tu}>
-        <span class="material-symbols-rounded text-[18px]!">{icon}</span>
+        <span aria-hidden="true" class="material-symbols-rounded text-[18px]!">{icon}</span>
     </button>
 {/snippet}
 
@@ -191,17 +191,17 @@
                 {#if student.grundschule && domainState.selectedProfile?.showGS}
                     <span class="max-w-20 truncate hidden xl:inline" title="Grundschule">{student.grundschule}</span>
                 {/if}
-                {#if student.hasFSP}<span class="material-symbols-rounded text-[16px]" title="Förderschwerpunkt">accessibility</span>{/if}
-                {#if student.isLocked}<span class="material-symbols-rounded text-[16px]" title="Fixiert, bleibt beim Neuwürfeln stehen">lock</span>{/if}
-                {#if ohneWunsch}<span class="material-symbols-rounded text-[16px] text-md-warnung" title="Kein Wunsch erfüllt">warning</span>{/if}
-                {#if hasConflict}<span class="material-symbols-rounded text-[16px] text-md-error" title="Trennungs-Konflikt">block</span>{/if}
+                {#if student.hasFSP}<span role="img" class="material-symbols-rounded text-[16px]" title="Förderschwerpunkt">accessibility</span>{/if}
+                {#if student.isLocked}<span role="img" class="material-symbols-rounded text-[16px]" title="Fixiert, bleibt beim Neuwürfeln stehen">lock</span>{/if}
+                {#if ohneWunsch}<span role="img" class="material-symbols-rounded text-[16px] text-md-warnung" title="Kein Wunsch erfüllt">warning</span>{/if}
+                {#if hasConflict}<span role="img" class="material-symbols-rounded text-[16px] text-md-error" title="Trennungs-Konflikt">block</span>{/if}
             </span>
         </div>
     {:else}
         <div class="flex items-center gap-1.5">
             {@render geschlecht()}
             <strong class="min-w-0 wrap-anywhere {detail ? 'text-title-medium' : 'text-title-small'} text-md-on-surface">{student.nachname}, {student.vorname}</strong>
-            {#if student.isLocked}<span class="material-symbols-rounded text-[16px]" title="Fixiert, bleibt beim Neuwürfeln stehen">lock</span>{/if}
+            {#if student.isLocked}<span role="img" class="material-symbols-rounded text-[16px]" title="Fixiert, bleibt beim Neuwürfeln stehen">lock</span>{/if}
         </div>
         {#if angaben}<div class="mt-0.5 pl-5.5 wrap-anywhere">{angaben}</div>{/if}
         {#if bemerkung && (detail || showBemerkung)}<p class="mt-1.5 px-2 py-1.5 rounded-md-small bg-md-surface-container text-md-on-surface wrap-anywhere">{bemerkung}</p>{/if}
@@ -222,11 +222,11 @@
     {#if detail}
         <div class="flex flex-wrap gap-2 mt-3">
             <button type="button" class="knopf klein ton" onclick={() => uiState.openEditor(student)}>
-                <span class="material-symbols-rounded">edit</span>Bearbeiten
+                <span aria-hidden="true" class="material-symbols-rounded">edit</span>Bearbeiten
             </button>
             {#if domainState.darfEinteilen}
                 <button type="button" class="knopf klein ton" title={schlossHinweis} onclick={() => domainState.toggleLock(student.id)}>
-                    <span class="material-symbols-rounded">{student.isLocked ? 'lock_open' : 'lock'}</span>{student.isLocked ? 'Lösen' : 'Fixieren'}
+                    <span aria-hidden="true" class="material-symbols-rounded">{student.isLocked ? 'lock_open' : 'lock'}</span>{student.isLocked ? 'Lösen' : 'Fixieren'}
                 </button>
             {/if}
         </div>

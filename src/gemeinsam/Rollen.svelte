@@ -57,11 +57,11 @@
     <section class="max-w-5xl mx-auto">
         <div class="flex flex-wrap items-center justify-between gap-4 py-3">
             <h2 class="flex items-center gap-2 text-headline-small">
-                <a class="symbolknopf -ml-2" href="/" aria-label="Zurück" title="Zurück"><span class="material-symbols-rounded">arrow_back</span></a>
+                <a class="symbolknopf -ml-2" href="/" aria-label="Zurück" title="Zurück"><span aria-hidden="true" class="material-symbols-rounded">arrow_back</span></a>
                 Rollen und Rechte
             </h2>
             <button type="button" class="knopf voll" onclick={() => offen = true}>
-                <span class="material-symbols-rounded">person_add</span>Person hinzufügen
+                <span aria-hidden="true" class="material-symbols-rounded">person_add</span>Person hinzufügen
             </button>
         </div>
         {#if fehler && !offen}<p class="mb-3 text-md-error" role="alert">{fehler}</p>{/if}
@@ -105,14 +105,14 @@
                                 {/if}
                             </td>
                             <td class="{zelle} text-md-on-surface-variant max-sm:hidden">
-                                {#if x.rolle}{rechte(x.rolle)}{:else}<span class="flex items-center gap-2 text-md-warnung font-medium"><span class="material-symbols-rounded text-[20px]">hourglass_top</span>wartet auf eine Rolle</span>{/if}
+                                {#if x.rolle}{rechte(x.rolle)}{:else}<span class="flex items-center gap-2 text-md-warnung font-medium"><span aria-hidden="true" class="material-symbols-rounded text-[20px]">hourglass_top</span>wartet auf eine Rolle</span>{/if}
                             </td>
                             <td class="pr-4 max-sm:pr-1 text-right">
                                 {#if x.rolle !== ADMIN && !ich}
                                     <button
                                         type="button" class="symbolknopf" aria-label="{name(x)} entfernen" title="Entfernen"
                                         onclick={() => x.rolle ? (entfernt = x) : hole({ konto: x.konto, rolle: '' })}
-                                    ><span class="material-symbols-rounded">delete</span></button>
+                                    ><span aria-hidden="true" class="material-symbols-rounded">delete</span></button>
                                 {/if}
                             </td>
                         </tr>

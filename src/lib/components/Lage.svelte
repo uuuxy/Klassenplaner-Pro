@@ -25,19 +25,19 @@
 <!-- Was falsch ist, steht mit Namen da. Alles Übrige ist eine Zahl, und wenn nichts ist, ein Satz. -->
 {#each schwere as h (h.titel)}
     <button type="button" class="knopf klein ton fehler" title={h.text} onclick={() => uiState.zeigeHinweise()}>
-        <span class="material-symbols-rounded">error</span>{h.titel}: {h.anzahl}
+        <span aria-hidden="true" class="material-symbols-rounded">error</span>{h.titel}: {h.anzahl}
     </button>
 {/each}
 {#if anzahl > 0}
     <button type="button" class="knopf klein ton warnung" title={auflistung(leichte)} onclick={() => uiState.zeigeHinweise()}>
-        <span class="material-symbols-rounded">warning</span>{mehrzahl(anzahl, 'Hinweis', 'Hinweise')}
+        <span aria-hidden="true" class="material-symbols-rounded">warning</span>{mehrzahl(anzahl, 'Hinweis', 'Hinweise')}
     </button>
 {:else if schwere.length === 0}
     <button type="button" class="knopf klein ton erfolg" title="Keine Konflikte, keine überfüllte Klasse, keine unbekannten Namen." onclick={() => uiState.currentView = 'dashboard'}>
-        <span class="material-symbols-rounded">check_circle</span>Alles in Ordnung
+        <span aria-hidden="true" class="material-symbols-rounded">check_circle</span>Alles in Ordnung
     </button>
 {/if}
 <!-- Mit Rand statt gefärbt: Blau hinterlegt sähe es aus wie eine getroffene Wahl. -->
 <button type="button" class="knopf klein rand text-md-on-surface-variant" title={wunschHinweis} onclick={() => uiState.currentView = 'dashboard'}>
-    <span class="material-symbols-rounded">favorite</span>{zahlen.quote} % der Wünsche erfüllt{zahlen.ohneWunsch > 0 ? `, ${zahlen.ohneWunsch} ohne` : ''}
+    <span aria-hidden="true" class="material-symbols-rounded">favorite</span>{zahlen.quote} % der Wünsche erfüllt{zahlen.ohneWunsch > 0 ? `, ${zahlen.ohneWunsch} ohne` : ''}
 </button>

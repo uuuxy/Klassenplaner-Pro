@@ -131,7 +131,7 @@
     {#if m.unterbrochen}
         <div class="fixed top-3 inset-x-0 z-4500 flex justify-center px-4 print:hidden" role="alert">
             <p class="flex items-center gap-3 px-5 py-3 rounded-md-large shadow-lg bg-md-warnung-container text-md-on-warnung-container text-label-large">
-                <span class="material-symbols-rounded text-[20px]">cloud_off</span>
+                <span aria-hidden="true" class="material-symbols-rounded text-[20px]">cloud_off</span>
                 Keine Verbindung zum Server. Es geht von selbst weiter, sobald sie wieder da ist.
             </p>
         </div>

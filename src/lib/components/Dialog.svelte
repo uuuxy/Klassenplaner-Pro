@@ -1,6 +1,7 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
     import { fade, scale } from 'svelte/transition';
+    import { holeFokus } from '../fokus';
 
     /**
      * Die Grundform aller Fenster im Programm. Der Tastaturfokus bleibt darin, Esc und ein Klick daneben
@@ -21,13 +22,6 @@
     const id = $props.id();
     let kasten: HTMLElement;
     let daneben = false;
-
-    function fokus(knoten: HTMLElement) {
-        const vorher = document.activeElement as HTMLElement | null;
-        kasten = knoten;
-        (knoten.querySelector<HTMLElement>('[data-fokus]') ?? knoten).focus();
-        return { destroy: () => vorher?.focus({ preventScroll: true }) };
-    }
 
     function taste(e: KeyboardEvent) {
         if (e.key === 'Escape') {
@@ -55,7 +49,7 @@
 >
     <div
         class="dialog {breite}" role={zwingend ? 'alertdialog' : 'dialog'} aria-modal="true" aria-labelledby={id} tabindex="-1"
-        use:fokus transition:scale={{ start: 0.96, duration: 120 }} onkeydown={taste}
+        bind:this={kasten} use:holeFokus transition:scale={{ start: 0.96, duration: 120 }} onkeydown={taste}
     >
         <h2 {id} class="px-6 pt-6 pb-2 text-headline-small">{titel}</h2>
         <div class="px-6 py-2 min-h-0 overflow-y-auto text-body-medium text-md-on-surface-variant">{@render children()}</div>

@@ -29,5 +29,5 @@
         <circle cx="2.6" cy="12" r="1.9" />
     </svg>
 {:else}
-    <span class="material-symbols-rounded text-[15px]">mic</span>
+    <span aria-hidden="true" class="material-symbols-rounded text-[15px]">mic</span>
 {/if}

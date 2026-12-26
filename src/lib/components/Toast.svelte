@@ -16,14 +16,14 @@
             class="pointer-events-auto flex flex-wrap items-center justify-end gap-x-3 min-h-12 py-1 pl-4 pr-1 rounded-md-extra-small shadow-lg bg-md-inverse-surface text-md-inverse-on-surface text-body-medium"
             role={toast.type === 'error' || toast.type === 'warning' ? 'alert' : 'status'}
         >
-            {#if BILD[toast.type]}<span class="material-symbols-rounded text-[20px]">{BILD[toast.type]}</span>{/if}
+            {#if BILD[toast.type]}<span aria-hidden="true" class="material-symbols-rounded text-[20px]">{BILD[toast.type]}</span>{/if}
             <div class="flex-1 basis-40 py-2 whitespace-pre-wrap">{toast.message}</div>
             {#if toast.aktion}
                 {@const { text, tu } = toast.aktion}
                 <button type="button" class="knopf text-md-inverse-primary" onclick={() => { toastState.remove(toast.id); tu(); }}>{text}</button>
             {/if}
             <button type="button" class="symbolknopf text-md-inverse-on-surface" aria-label="Schließen" onclick={() => toastState.remove(toast.id)}>
-                <span class="material-symbols-rounded text-[20px]">close</span>
+                <span aria-hidden="true" class="material-symbols-rounded text-[20px]">close</span>
             </button>
         </div>
     {/each}

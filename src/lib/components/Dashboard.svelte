@@ -2,8 +2,10 @@
     import { uiState, domainState } from '../state/index';
     import Dialog from './Dialog.svelte';
     import Herkunft from './Herkunft.svelte';
+    import Knopfgruppe from './Knopfgruppe.svelte';
     import Kopfleiste from './Kopfleiste.svelte';
     import Menue from './Menue.svelte';
+    import Menuepunkt from './Menuepunkt.svelte';
     import Speicherstand from './Speicherstand.svelte';
     import ThemeSchalter from './ThemeSchalter.svelte';
     import type { Student } from '../types';
@@ -23,6 +25,9 @@
     let hatFixierteImZweig = $derived(
         domainState.rawStudentsData.some(s => s.isLocked && s.schulform === uiState.activeTab)
     );
+    let zweigNamen = $derived(domainState.selectedProfile?.id === 'j5'
+        ? { R: 'Gymnasium', H: 'Förderklasse' }
+        : { R: 'Realschule', H: 'Hauptschule' });
     let lastScrolledStudentId = $state<number | null>(null);
 
     /** Wer es gleich mit abbekommt, wenn sich der ganze Plan ändert. */
@@ -208,16 +213,7 @@
         const filename = isJ5 ? 'klassenlisten_druckversion_05.xlsx' : 'klassenlisten_druckversion_07.xlsx';
         const colsPerClass = keys.length + 1;
 
-        // Reiterkonfiguration je nach Profil
-        const tabConfigs = isJ5 
-            ? [
-                { name: 'Gymnasium', typ: 'R' },
-                { name: 'Förderklasse', typ: 'H' }
-              ]
-            : [
-                { name: 'Realschule', typ: 'R' },
-                { name: 'Hauptschule', typ: 'H' }
-              ];
+        const tabConfigs = (['R', 'H'] as const).map(typ => ({ name: zweigNamen[typ], typ }));
 
         // Farbzuteilung für Grundschulen vorbereiten (Pastellfarben)
         const baseColors = ["FFB3BA", "FFDFBA", "FFFFBA", "BAFFC9", "BAE1FF", "E8BAFF", "FFBAE1", "E2F0CB", "FFB7B2", "FFDAC1"];
@@ -337,24 +333,20 @@
     }
 </script>
 
-{#snippet punkt(icon: string, text: string, tu: () => void, aus = false)}
-    <button type="button" class="menuepunkt" disabled={aus} onclick={tu}><span class="material-symbols-rounded">{icon}</span>{text}</button>
-{/snippet}
-
 <input type="file" accept=".csv,.xlsx,.xls" class="hidden" bind:this={fileInput} onchange={handleFile}>
 <input type="file" accept=".json" class="hidden" bind:this={projectInput} onchange={handleProjectImport}>
 
 <Kopfleiste zusatz={domainState.selectedProfile?.id === 'j5' ? 'Jahrgang 5' : 'Jahrgang 7'}>
-    <div class="gruppe max-sm:*:flex-1" role="group" aria-label="Seite">
+    <Knopfgruppe name="Seite" class="max-sm:*:flex-1">
         <button type="button" aria-pressed={uiState.currentView === 'board'} onclick={() => uiState.currentView = 'board'}>
-            <span class="material-symbols-rounded max-lg:hidden">groups</span>Klassen
+            <span aria-hidden="true" class="material-symbols-rounded max-lg:hidden">groups</span>Klassen
         </button>
         <button type="button" aria-pressed={uiState.currentView === 'dashboard'} onclick={() => uiState.currentView = 'dashboard'}>
-            <span class="material-symbols-rounded max-lg:hidden">bar_chart</span>Auswertung
+            <span aria-hidden="true" class="material-symbols-rounded max-lg:hidden">bar_chart</span>Auswertung
         </button>
-    </div>
+    </Knopfgruppe>
     <div class="suchfeld flex-1 min-w-32 max-w-lg">
-        <span class="material-symbols-rounded">search</span>
+        <span aria-hidden="true" class="material-symbols-rounded">search</span>
         <input type="search" placeholder="Kind suchen" aria-label="Kind suchen" bind:value={uiState.searchQuery} onkeydown={handleSearchKeyDown}>
     </div>
 
@@ -363,39 +355,43 @@
         {#if domainState.anschluss}<domainState.anschluss.Kopf />{/if}
         <ThemeSchalter />
         <Menue>
-            {#snippet knopf(offen, schalte)}
-                <button type="button" class="symbolknopf" onclick={schalte} aria-expanded={offen} aria-label="Menü" title="Menü">
-                    <span class="material-symbols-rounded">more_vert</span>
+            {#snippet knopf(angaben)}
+                <button type="button" class="symbolknopf" aria-label="Menü" title="Menü" {...angaben}>
+                    <span aria-hidden="true" class="material-symbols-rounded">more_vert</span>
                 </button>
             {/snippet}
-            {@render punkt('upload_file', 'Schülerliste laden', () => fileInput.click())}
-            {#if domainState.darfEinteilen}{@render punkt('folder_open', 'Plan aus Datei öffnen', () => projectInput.click())}{/if}
+            <Menuepunkt icon="upload_file" text="Schülerliste laden" tu={() => fileInput.click()} />
+            {#if domainState.darfEinteilen}<Menuepunkt icon="folder_open" text="Plan aus Datei öffnen" tu={() => projectInput.click()} />{/if}
             <hr>
-            {@render punkt('print', 'Drucken', () => window.print())}
-            {@render punkt('table_view', 'Klassenlisten für Excel', handleExportSideBySideXLSXClick)}
-            {@render punkt('download', 'Liste für LUSD und LANIS', handleExportLusdLanis)}
-            {@render punkt('save', 'Plan als Datei sichern', () => domainState.exportProject())}
-            <hr>
-            {#if uiState.currentView === 'board'}
-                <button type="button" class="menuepunkt max-xl:hidden" onclick={() => uiState.showStatsPane = !uiState.showStatsPane}>
-                    <span class="material-symbols-rounded">monitoring</span>Zahlen am Rand {uiState.showStatsPane ? 'ausblenden' : 'zeigen'}
-                </button>
-            {/if}
+            <Menuepunkt icon="print" text="Drucken" tu={() => window.print()} />
+            <Menuepunkt icon="table_view" text="Klassenlisten für Excel" tu={handleExportSideBySideXLSXClick} />
+            <Menuepunkt icon="download" text="Liste für LUSD und LANIS" tu={handleExportLusdLanis} />
+            <Menuepunkt icon="save" text="Plan als Datei sichern" tu={() => domainState.exportProject()} />
+            <!-- Neben den Klassen ist erst ab dieser Breite Platz für die Zahlen. -->
+            <hr class="max-xl:hidden">
+            <Menuepunkt
+                class="max-xl:hidden" icon="monitoring" text="Zahlen am Rand {uiState.showStatsPane ? 'ausblenden' : 'zeigen'}"
+                aus={uiState.currentView !== 'board'} tu={() => uiState.showStatsPane = !uiState.showStatsPane}
+            />
             {#if domainState.darfEinteilen}
-                {@render punkt('lock_open', 'Alle Fixierungen aufheben', () => domainState.nachRueckfrage('Alle Fixierungen aufheben und neu verteilen', () => domainState.unlockAllStudents(uiState.activeTab)), !hatFixierteImZweig)}
-                <button type="button" class="menuepunkt fehler" onclick={() => confirmReset = true}>
-                    <span class="material-symbols-rounded">delete</span>{domainState.anschluss ? 'Plan für alle löschen' : 'Plan löschen'}
-                </button>
                 <hr>
+                <Menuepunkt
+                    icon="lock_open" text="Alle Fixierungen aufheben" zusatz="Nur {zweigNamen[uiState.activeTab]}, verteilt neu" aus={!hatFixierteImZweig}
+                    tu={() => domainState.nachRueckfrage('Alle Fixierungen aufheben und neu verteilen', () => domainState.unlockAllStudents(uiState.activeTab))}
+                />
+                <Menuepunkt icon="delete" text={domainState.anschluss ? 'Plan für alle löschen' : 'Plan löschen'} tu={() => confirmReset = true} />
             {/if}
-            <div class="px-3 py-2"><Herkunft /></div>
+            {#snippet fuss()}
+                <hr>
+                <div class="px-3 py-2"><Herkunft /></div>
+            {/snippet}
         </Menue>
     {/snippet}
 </Kopfleiste>
 
 {#snippet moeglichkeit(icon: string, titel: string, text: string, tu: () => void)}
     <button type="button" class="antippbar w-full flex gap-4 p-4 rounded-md-large bg-md-surface text-left" onclick={tu}>
-        <span class="material-symbols-rounded text-md-primary">{icon}</span>
+        <span aria-hidden="true" class="material-symbols-rounded text-md-primary">{icon}</span>
         <span>
             <span class="block text-title-medium text-md-on-surface">{titel}</span>
             <span class="block mt-0.5 text-md-on-surface-variant">{text}</span>

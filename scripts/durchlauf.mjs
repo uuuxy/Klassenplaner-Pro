@@ -7,7 +7,9 @@
  * letzte Fall ist schon zweimal aufgetreten und in keinem Unit-Test sichtbar.
  * Ebenso unbemerkt war beim Ausgeben der Klassenlisten lange keine Spalte gewählt.
  * Jede Eingabe ist sofort gespeichert, auch die letzte vor dem Schliessen. Jeder Text
- * hebt sich genug von seinem Grund ab, hell wie dunkel.
+ * hebt sich genug von seinem Grund ab, hell wie dunkel, und was ein Vorleseprogramm vorläse,
+ * ergibt Sinn. Das Menü lässt sich mit Maus und Tastatur bedienen, wie Material es vorgibt.
+ * Listen kommen auch aus altem Excel an: Vom Excel-Paket fehlt in der fertigen Datei ein Teil.
  * Dazu zwei Dinge, die ein Paketwechsel still brechen könnte: Die App greift nie
  * auf das Netz zu, und kein Fehler bleibt unbehandelt. Und ohne Urhebervermerk und
  * Lizenztexte darf die Datei nicht weitergegeben werden.
@@ -20,6 +22,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import XLSX from 'xlsx-js-style';
 import { bis, starteBrowser } from './browser.mjs';
 import { sichereIconVerwendungen } from './icon-namen.mjs';
 
@@ -28,6 +31,8 @@ const AUSGABE = path.resolve(process.argv[2] ?? path.join(WURZEL, 'durchlauf'));
 const DATEI = path.join(WURZEL, 'dist', 'Klassenplaner-Pro.html');
 const CSV = path.join(AUSGABE, 'testdaten.csv');
 const CSV7 = path.join(AUSGABE, 'testdaten-j7.csv');
+const XLS7 = path.join(AUSGABE, 'testdaten-j7.xls');
+const EXCEL95 = path.join(AUSGABE, 'excel95.xls');
 
 if (!fs.existsSync(DATEI)) {
     console.error('dist/Klassenplaner-Pro.html fehlt — bitte zuerst "npm run build" ausführen.');
@@ -41,36 +46,52 @@ const erzeuge = (...angaben) => new Promise((fertig, fehler) => {
     p.on('exit', c => (c === 0 ? fertig() : fehler(new Error('testdaten.mjs fehlgeschlagen'))));
 });
 await Promise.all([erzeuge(CSV), erzeuge(CSV7, '110', 'j7')]);
+const liste7 = fs.readFileSync(CSV7, 'utf8').replace(/^\uFEFF/, '');
+XLSX.writeFile(XLSX.read(liste7, { type: 'string', raw: true }), XLS7);
+
+/** Wie Excel 95 sie in Mitteleuropa schrieb: ein Byte je Zeichen, und erst die Codepage 1250 macht aus 0xE8 ein č. */
+function excel95() {
+    const mappe = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(mappe, XLSX.utils.aoa_to_sheet([['Nachname', 'Vorname', 'Schulform'], ['Kova~', 'Mia', 'R']]), 'Liste');
+    // Das Paket schreibt nur Codepage 1252 und jenseits von ASCII gar nichts, beides kommt deshalb danach hinein.
+    const datei = Buffer.from(XLSX.write(mappe, { bookType: 'biff5', type: 'buffer' }));
+    const ersetze = (statt, neu) => Buffer.from(neu).copy(datei, datei.indexOf(Buffer.from(statt)));
+    ersetze([0x42, 0, 2, 0, 0xe4, 4], [0x42, 0, 2, 0, 0xe2, 4]);
+    ersetze('Kova~', [...Buffer.from('Kova'), 0xe8]);
+    return datei;
+}
+fs.writeFileSync(EXCEL95, excel95());
 
 const browser = await starteBrowser(AUSGABE, 9333);
 let fehlgeschlagen = false;
 try {
-    const { sende, oeffne, werte, klick, zeigt, schuss, insNetz, unbehandelt, unlesbar } = await browser.neueSeite();
+    const { sende, oeffne, werte, klick, mausklick, taste, zeigt, schuss, insNetz, unbehandelt, unlesbar } = await browser.neueSeite();
     await oeffne('file://' + DATEI);
     // Alten Stand verwerfen, sonst startet die App im Zustand des letzten Laufs.
     await werte('localStorage.clear()');
     await oeffne('file://' + DATEI);
 
-    console.log('1/8 Profil wählen');
+    console.log('1/9 Profil wählen');
     await schuss('jahrgang');
     await klick('Jahrgang 5');
     await schuss('startbildschirm');
 
-    console.log('2/8 Datei einspielen');
+    console.log('2/9 Datei einspielen');
     const feld = await werte(`document.querySelector('input[type=file][accept*="csv"]')`, false);
     await sende('DOM.setFileInputFiles', { files: [CSV], objectId: feld });
     await zeigt('Liste einlesen');
     await schuss('import-assistent');
 
-    console.log('3/8 Import bestätigen');
+    console.log('3/9 Import bestätigen');
     await klick('Liste einlesen');
     await schuss('board');
 
-    console.log('4/8 Verteilung würfeln');
+    console.log('4/9 Verteilung würfeln');
     await klick('Neu würfeln');
     await schuss('uebersicht');
     await klick('Ausführlich');
     await schuss('karten');
+    if (!await werte(`!!document.querySelector('[role=article] [role=img][aria-label="Wunsch erfüllt"]')`)) throw new Error('Ob ein Wunsch erfüllt ist, zeigt nur das Symbol, vorgelesen wird es nicht');
     await klick('Übersicht');
     // Rückgängig brachte einmal nur die alte Einteilung zurück und ließ die neue Einstellung stehen.
     await klick('Einstellungen');
@@ -82,7 +103,7 @@ try {
     if (await gewicht() !== gewichtVorher) throw new Error('Rückgängig lässt die geänderte Einstellung stehen');
     await klick('Einstellungen');
 
-    console.log('5/8 Ein Kind ändern: Jede Angabe ist sofort gespeichert');
+    console.log('5/9 Ein Kind ändern: Jede Angabe ist sofort gespeichert');
     const gespeichert = (text) => werte(`Object.values(localStorage).some(w => w.includes(${JSON.stringify(text)}))`);
     const schreibe = async (feld, text) => {
         await werte(`(f => { f.focus(); f.select(); })([...document.querySelectorAll('.feld')].find(f => f.textContent.trim().startsWith('${feld}')).querySelector('input'))`);
@@ -99,7 +120,7 @@ try {
     if (!await gespeichert('4x-erste')) throw new Error('Nach dem Verlassen des Feldes ist die Angabe nicht gespeichert');
     await schuss('kind');
     await schreibe('Bisherige Klasse', '4x-esc');
-    for (const type of ['rawKeyDown', 'keyUp']) await sende('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await taste('Escape');
     await bis('Esc schließt das Fenster', () => werte(`!document.querySelector('.dialog')`));
     if (!await gespeichert('4x-esc')) throw new Error('Esc verwirft, was im Feld steht');
     await klick('Bearbeiten');
@@ -116,14 +137,59 @@ try {
     await schuss('neues-kind');
     await klick('^Abbrechen$');
 
-    console.log('6/8 Auswertung öffnen');
-    await klick('Auswertung');
+    console.log('6/9 Menü mit Maus und Tastatur');
+    const MENUE = '[aria-label="Menü"]';
+    const fokusAuf = async (erwartet, nach) => {
+        const ist = await werte(`(e => e.matches('[role=menuitem]') ? e.lastElementChild.textContent : e.ariaLabel)(document.activeElement)`);
+        if (!ist?.startsWith(erwartet)) throw new Error(`${nach}: Der Fokus steht auf „${ist}“ statt auf „${erwartet}“`);
+    };
+    await mausklick(MENUE);
+    await fokusAuf('Schülerliste laden', 'Menü geöffnet');
+    if (await werte(`document.activeElement.matches(':focus-visible')`)) throw new Error('Mit der Maus geöffnet zeigt das Menü den Rahmen für die Tastatur');
+    await schuss('menue');
+    await taste('Escape');
+    await fokusAuf('Menü', 'Esc');
+    await taste('ArrowUp');
+    await fokusAuf('Plan löschen', 'Pfeil nach oben auf dem Knopf');
+    await taste('ArrowDown');
+    await fokusAuf('Schülerliste laden', 'Pfeil nach unten auf dem letzten Eintrag');
+    await taste('a');
+    await fokusAuf('Alle Fixierungen aufheben', 'Anfangsbuchstabe');
+    // Nichts ist fixiert. Der Eintrag bleibt trotzdem stehen und lässt sich ansteuern, er tut nur nichts.
+    await taste('Enter');
+    await fokusAuf('Alle Fixierungen aufheben', 'Eingabetaste auf einem abgeblendeten Eintrag');
+    await taste('l');
+    await taste('Enter');
+    await zeigt('Neue Klasse');
+    await taste('Escape');
+    await fokusAuf('Menü', 'Fenster geschlossen, das aus dem Menü kam');
+    // In einem niedrigen Fenster ragte das Menü einmal unten hinaus. Gemessen wird vor dem Sprung ans Ende, denn
+    // der rollte notfalls die ganze Seite.
+    const fenster = (width, height) => sende('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    await fenster(700, 360);
+    await taste('ArrowDown');
+    const ueber = await werte(`document.querySelector('.menue').getBoundingClientRect().bottom - innerHeight`);
+    if (ueber > 0) throw new Error(`In einem niedrigen Fenster ragt das Menü ${ueber} Pixel unten hinaus`);
+    await taste('End');
+    await fokusAuf('Plan löschen', 'Ende');
+    await taste('Tab');
+    if (await werte(`!!document.querySelector('[role=menu]')`)) throw new Error('Tab lässt das Menü offen');
+    await fenster(1600, 1013);
+
+    console.log('7/9 Auswertung öffnen, mit den Pfeiltasten');
+    await werte(`document.querySelector('[aria-label="Seite"] button').focus()`);
+    await taste('ArrowRight');
+    await taste('Enter');
+    if (await werte(`document.querySelector('[aria-label="Seite"] [aria-pressed=true]').lastChild.data.trim()`) !== 'Auswertung') throw new Error('Mit Pfeil und Eingabetaste kommt man nicht zur Auswertung');
     await schuss('auswertung');
 
     // Der Schalter trägt nur sein Icon als Text; die Ligatur heißt dark_mode.
-    console.log('7/8 Dunkles Schema');
+    console.log('8/9 Dunkles Schema');
     await klick('dark_mode');
     await schuss('auswertung-dunkel');
+    await mausklick(MENUE);
+    await schuss('menue-dunkel');
+    await taste('Escape');
     await klick('Klassen$');
     await klick('Einstellungen');
     await schuss('board-dunkel');
@@ -133,17 +199,24 @@ try {
     await klick('Fertig');
     await klick('light_mode');
 
-    console.log('8/8 Jahrgang 7: Spalten zuordnen, drucken, Listen ausgeben');
+    console.log('9/9 Jahrgang 7: Excel lesen, Spalten zuordnen, drucken, Listen ausgeben');
     const sieben = await browser.neueSeite();
     await sieben.oeffne('file://' + DATEI);
     await sieben.klick('Jahrgang 7');
-    const feld7 = await sieben.werte(`document.querySelector('input[type=file][accept*="csv"]')`, false);
-    await sieben.sende('DOM.setFileInputFiles', { files: [CSV7], objectId: feld7 });
-    await sieben.zeigt('Liste einlesen');
+    const waehle7 = async (datei) => {
+        const feld7 = await sieben.werte(`document.querySelector('input[type=file][accept*="csv"]')`, false);
+        await sieben.sende('DOM.setFileInputFiles', { files: [datei], objectId: feld7 });
+        await sieben.zeigt('Liste einlesen');
+    };
+    await waehle7(EXCEL95);
+    await sieben.zeigt('Kovač');
+    await sieben.klick('^Abbrechen$');
+    await waehle7(XLS7);
     const spalten = JSON.parse(await sieben.werte(`JSON.stringify([...document.querySelectorAll('.feld select')].map(s => s.selectedOptions[0].textContent).filter(t => t !== 'nicht vorhanden'))`));
     const doppelt = spalten.filter((s, i) => spalten.indexOf(s) !== i);
     if (doppelt.length > 0) throw new Error(`Zwei Felder zeigen dieselbe Spalte, eines davon bleibt ohne Wirkung: ${doppelt.join(', ')}`);
     await sieben.klick('Liste einlesen');
+    await sieben.zeigt(liste7.match(/^[^;\n]*[ćčđğışĐŞ][^;\n]*/m)[0]);
     // Eine Klasse, ein Blatt: Ohne die Anpassung in PrintView.svelte endete ein Blatt nach 26 Kindern.
     await sieben.zeigt('Neu würfeln');
     const { data } = await sieben.sende('Page.printToPDF', { landscape: true, paperWidth: 8.27, paperHeight: 11.69 });
@@ -224,10 +297,10 @@ try {
         console.log('Kein Zugriff auf das Netz.');
     }
     if (unlesbar.size > 0) {
-        console.error('Zu blass zum Lesen: ' + [...unlesbar].join(' | '));
+        console.error('Zu blass zum Lesen oder missverständlich: ' + [...unlesbar].join(' | '));
         fehlgeschlagen = true;
     } else {
-        console.log('Jeder Text ist gut zu lesen.');
+        console.log('Jeder Text ist gut zu lesen, und jedes Bedienteil hat einen Namen.');
     }
     if (unbehandelt.size > 0) {
         console.error('Unbehandelte Fehler: ' + [...unbehandelt].join(' | '));

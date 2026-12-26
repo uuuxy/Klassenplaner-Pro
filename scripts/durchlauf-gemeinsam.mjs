@@ -144,7 +144,7 @@ class Buehne {
         const fremd = this.fenster.flatMap(f => [...f.insNetz]).filter(z => new URL(z).host !== new URL(this.hier).host);
         pruefe(`Kein Zugriff auf andere Rechner (${fremd.join(', ')})`, fremd.length === 0);
         const blass = this.fenster.flatMap(f => [...f.unlesbar]);
-        pruefe(`Jeder Text ist gut zu lesen (${blass.join(' | ')})`, blass.length === 0);
+        pruefe(`Alles ist gut zu lesen und unmissverständlich (${blass.join(' | ')})`, blass.length === 0);
     }
 }
 
@@ -206,13 +206,21 @@ async function zusammen(buehne, melde) {
     pruefe('Beide Züge gelten', (await klasseVon(schulz, anderes)) === zielA && (await klasseVon(meier, drittes)) === zielB);
 
     melde('Verlauf, dunkles Schema und Karten');
-    await meier.werte(`document.querySelector('[aria-label*="arbeiten mit"]').click()`);
-    await meier.schuss('wer-mitarbeitet');
-    await meier.klick('Verlauf');
-    await meier.zeigt('hat neu gewürfelt \\(Realschule\\)');
-    await meier.schuss('verlauf');
-    await meier.werte(`document.querySelector('[aria-label="Verlauf schließen"]').click()`);
+    const fokusAuf = (auswahl) => meier.werte(`document.activeElement.matches('${auswahl}')`);
+    const oeffneVerlauf = async (bild) => {
+        await meier.werte(`document.querySelector('[aria-label*="arbeiten mit"]').focus()`);
+        await meier.taste('ArrowDown');
+        await meier.schuss(`wer-mitarbeitet${bild}`);
+        await meier.taste('Enter');
+        await meier.zeigt('hat neu gewürfelt \\(Realschule\\)');
+        pruefe('Der Fokus geht vom Menü in den Verlauf', await fokusAuf('[role=dialog]'));
+        await meier.schuss(`verlauf${bild}`);
+        await meier.taste('Escape');
+        pruefe('und danach zurück auf den Knopf', await fokusAuf('[aria-label*="arbeiten mit"]'));
+    };
+    await oeffneVerlauf('');
     await meier.klick('dark_mode');
+    await oeffneVerlauf('-dunkel');
     await ziehe(schulz, anderes, wohin(await klasseVon(schulz, anderes)), () => meier.schuss('dunkel'));
     await meier.klick('light_mode');
     await meier.klick('Ausführlich');
@@ -318,6 +326,13 @@ async function betrieb(buehne, melde) {
     await admin.schuss('startseite');
 
     melde('Rollen und Rechte');
+    // Auch aus einem Plan führt das Menü dorthin. Die Leertaste öffnet Verweise nicht von selbst, im Menü soll sie es.
+    await admin.klick('Jahrgang 7');
+    await admin.zeigt('arbeiten mit');
+    await admin.werte(`document.querySelector('[aria-label*="arbeiten mit"]').focus()`);
+    for (const taste of ['ArrowDown', 'r', ' ']) await admin.taste(taste);
+    await admin.zeigt('wartet auf eine Rolle');
+    await admin.klick('arrow_back');
     await admin.klick('Rollen und Rechte');
     await admin.zeigt('wartet auf eine Rolle');
     await admin.schuss('rollen');

@@ -38,7 +38,7 @@
 </script>
 
 <button type="button" class="knopf text-md-on-surface-variant max-lg:px-2.5" onclick={() => wartet = true} aria-label="Abmelden" title="Abmelden">
-    <span class="material-symbols-rounded">logout</span><span class="max-lg:hidden">Abmelden</span>
+    <span aria-hidden="true" class="material-symbols-rounded">logout</span><span class="max-lg:hidden">Abmelden</span>
 </button>
 
 <ConfirmModal

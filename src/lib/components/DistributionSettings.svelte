@@ -1,5 +1,6 @@
 <script lang="ts">
     import { uiState, domainState } from '../state/index';
+    import Knopfgruppe from './Knopfgruppe.svelte';
 
     let bkuActive = $derived(domainState.settingsR.strengesBkuLimit);
     let geschlechtActive = $derived(uiState.activeTab === 'R' ? domainState.settingsR.geschlechtAusgleichen : domainState.settingsH.geschlechtAusgleichen);
@@ -40,9 +41,9 @@
     <div class="flex items-center justify-between gap-4">
         <span class="text-body-large">{name}</span>
         <div class="flex items-center">
-            <button type="button" class="symbolknopf" aria-label="{name}: eins weniger" onclick={() => aendere(-1)}><span class="material-symbols-rounded">remove</span></button>
+            <button type="button" class="symbolknopf" aria-label="{name}: eins weniger" onclick={() => aendere(-1)}><span aria-hidden="true" class="material-symbols-rounded">remove</span></button>
             <span class="w-8 text-center text-title-medium" aria-live="polite">{wert}</span>
-            <button type="button" class="symbolknopf" aria-label="{name}: eins mehr" onclick={() => aendere(1)}><span class="material-symbols-rounded">add</span></button>
+            <button type="button" class="symbolknopf" aria-label="{name}: eins mehr" onclick={() => aendere(1)}><span aria-hidden="true" class="material-symbols-rounded">add</span></button>
         </div>
     </div>
 {/snippet}
@@ -67,11 +68,11 @@
 
         <section>
             {@render abschnitt('Gewicht der Wünsche')}
-            <div class="gruppe" role="group" aria-label="Gewicht der Wünsche">
+            <Knopfgruppe name="Gewicht der Wünsche">
                 {@render gewicht('Ausgewogen', 'ausgewogen', 'Wünsche und eine gute Mischung der Klassen zählen gleich viel.')}
                 {@render gewicht('Bevorzugt', 'hoch', 'Wünsche wiegen schwerer als die Mischung. Kleine Abweichungen dort sind erlaubt.')}
                 {@render gewicht('Absolut', 'absolut', 'Wünsche gehen vor, die Mischung der Klassen ist Nebensache. Trennungen, Plätze und die gemeinsame IB-Klasse gelten trotzdem.')}
-            </div>
+            </Knopfgruppe>
         </section>
 
         <section>

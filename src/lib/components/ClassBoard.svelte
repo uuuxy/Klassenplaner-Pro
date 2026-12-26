@@ -72,7 +72,7 @@
                         class="symbolknopf absolute {platz} -translate-y-1/2 pointer-events-auto bg-md-surface-high drop-shadow-md"
                         onclick={() => scrolle(richtung)} aria-label={text} title={text}
                     >
-                        <span class="material-symbols-rounded">{icon}</span>
+                        <span aria-hidden="true" class="material-symbols-rounded">{icon}</span>
                     </button>
                 {/each}
             </div>

@@ -1,5 +1,6 @@
 <script lang="ts">
     import Menue from '../lib/components/Menue.svelte';
+    import Menuepunkt from '../lib/components/Menuepunkt.svelte';
     import { domainState } from '../lib/state/index';
     import Abmelden from './Abmelden.svelte';
     import type { Mitarbeit } from './mitarbeit.svelte';
@@ -17,12 +18,11 @@
 </script>
 
 <Menue>
-    {#snippet knopf(offen, schalte)}
+    {#snippet knopf(angaben)}
         <button
             type="button"
             class="antippbar flex items-center gap-2 p-1 rounded-md-full {m.andere.length > 0 ? 'lg:pr-3' : ''}"
-            onclick={schalte}
-            aria-expanded={offen}
+            {...angaben}
             aria-label={m.andere.length > 0 ? `${m.personen.length} arbeiten mit: ${namen}` : 'Nur du arbeitest gerade an diesem Plan'}
             title={m.andere.length > 0 ? `Gerade dabei: ${namen}` : 'Nur du bist gerade hier'}
         >
@@ -37,21 +37,17 @@
             {/if}
         </button>
     {/snippet}
-    <ul class="px-3 py-2 flex flex-col gap-2">
-        <li class="flex items-center gap-3"><Person p={m.ich} text="Du" klein />{sitzung.ich?.name}</li>
-        {#each m.andere as x (x.p)}
-            <li class="flex items-center gap-3"><Person p={x.p} text={x.kuerzel} klein />{x.name}</li>
-        {/each}
-    </ul>
-    <hr>
-    <button type="button" class="menuepunkt" onclick={() => sitzung.blatt = 'verlauf'}>
-        <span class="material-symbols-rounded">history</span>Verlauf
-    </button>
-    {#if (sitzung.ich?.plaene.length ?? 0) > 1}
-        <a class="menuepunkt" href="/"><span class="material-symbols-rounded">swap_horiz</span>Anderer Jahrgang</a>
-    {/if}
-    {#if sitzung.ich?.vergibtRollen}
-        <a class="menuepunkt" href="/?rollen"><span class="material-symbols-rounded">manage_accounts</span>Rollen und Rechte</a>
-    {/if}
+    {#snippet kopf()}
+        <ul class="px-3 py-2 flex flex-col gap-2">
+            <li class="flex items-center gap-2"><Person p={m.ich} text="Du" klein />{sitzung.ich?.name}</li>
+            {#each m.andere as x (x.p)}
+                <li class="flex items-center gap-2"><Person p={x.p} text={x.kuerzel} klein />{x.name}</li>
+            {/each}
+        </ul>
+        <hr>
+    {/snippet}
+    <Menuepunkt icon="history" text="Verlauf" tu={() => sitzung.blatt = 'verlauf'} />
+    {#if (sitzung.ich?.plaene.length ?? 0) > 1}<Menuepunkt icon="swap_horiz" text="Anderer Jahrgang" ziel="/" />{/if}
+    {#if sitzung.ich?.vergibtRollen}<Menuepunkt icon="manage_accounts" text="Rollen und Rechte" ziel="/?rollen" />{/if}
 </Menue>
 <Abmelden {m} />

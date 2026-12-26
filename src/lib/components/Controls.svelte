@@ -1,6 +1,7 @@
 <script lang="ts">
     import { uiState, domainState } from '../state/index';
     import type { BoardAnsicht } from '../state/ui.svelte';
+    import Knopfgruppe from './Knopfgruppe.svelte';
     import Lage from './Lage.svelte';
 
     const ANSICHTEN: { ansicht: BoardAnsicht; icon: string; text: string; hinweis: string }[] = [
@@ -40,7 +41,7 @@
 <!-- Links, was gerade zu sehen ist und wie es darum steht, rechts die Tagesaktionen. Alle Einstellungen
      liegen im einklappbaren Panel darunter, „Neu würfeln“ ist die einzige gefüllte Schaltfläche. -->
 <div class="flex flex-wrap items-center gap-2 print:hidden">
-    <div class="gruppe mr-1" role="group" aria-label="Schulzweig">
+    <Knopfgruppe name="Schulzweig" class="mr-1">
         {#each ['R', 'H'] as const as typ (typ)}
             <button type="button" aria-pressed={uiState.activeTab === typ} onclick={() => uiState.activeTab = typ}>
                 {branchLabels[typ]}
@@ -49,7 +50,7 @@
                 {/if}
             </button>
         {/each}
-    </div>
+    </Knopfgruppe>
     <Lage />
 
     <!-- Immer eine eigene Zeile, auch wenn oben noch Platz wäre: Kommt beim Ziehen ein Hinweis dazu,
@@ -57,7 +58,7 @@
     <div class="basis-full flex flex-wrap items-center gap-2">
         <!-- Alle Möglichkeiten sichtbar: Ein einzelner Knopf, der seine Beschriftung wechselt, lässt
              offen, ob das Wort den Zustand oder die Aktion meint. -->
-        <div class="gruppe mr-auto" role="group" aria-label="Ansicht der Klassen">
+        <Knopfgruppe name="Ansicht der Klassen" class="mr-auto">
             {#each ANSICHTEN as { ansicht, icon, text, hinweis } (ansicht)}
                 <button
                     type="button"
@@ -70,23 +71,23 @@
                         domainState.saveToLocalStorage();
                     }}
                 >
-                    <span class="material-symbols-rounded max-sm:hidden">{icon}</span>{text}
+                    <span aria-hidden="true" class="material-symbols-rounded max-sm:hidden">{icon}</span>{text}
                 </button>
             {/each}
-        </div>
+        </Knopfgruppe>
 
         <!-- Hilfsaktionen, deshalb nur Zeichen. Ihre Namen stehen im Titel. -->
         <div class="flex" role="group" aria-label="Rückgängig und Wiederherstellen">
             <button type="button" class="symbolknopf" onclick={() => domainState.undo()} disabled={!domainState.canUndo} aria-label="Rückgängig" title="Rückgängig (Strg+Z)">
-                <span class="material-symbols-rounded">undo</span>
+                <span aria-hidden="true" class="material-symbols-rounded">undo</span>
             </button>
             <button type="button" class="symbolknopf" onclick={() => domainState.redo()} disabled={!domainState.canRedo} aria-label="Wiederherstellen" title="Wiederherstellen (Strg+Umschalt+Z)">
-                <span class="material-symbols-rounded">redo</span>
+                <span aria-hidden="true" class="material-symbols-rounded">redo</span>
             </button>
         </div>
 
         <button type="button" class="knopf max-lg:px-2.5" onclick={() => uiState.openEditor()} aria-label="Kind hinzufügen" title="Kind hinzufügen">
-            <span class="material-symbols-rounded">person_add</span><span class="max-lg:hidden">Kind hinzufügen</span>
+            <span aria-hidden="true" class="material-symbols-rounded">person_add</span><span class="max-lg:hidden">Kind hinzufügen</span>
         </button>
 
         {#if domainState.darfEinteilen}
@@ -99,7 +100,7 @@
                 aria-label="Einstellungen"
                 title={einstellungenAbweichend ? 'Einstellungen (weichen vom Üblichen ab)' : 'Einstellungen: Zahl der Klassen, Gewicht der Wünsche, Mischung'}
             >
-                <span class="material-symbols-rounded">tune</span><span class="max-lg:hidden">Einstellungen</span>
+                <span aria-hidden="true" class="material-symbols-rounded">tune</span><span class="max-lg:hidden">Einstellungen</span>
                 {#if einstellungenAbweichend}
                     <span class="absolute top-2 left-7 max-lg:left-6.5 w-1.5 h-1.5 rounded-md-full bg-md-error"></span>
                 {/if}
@@ -109,7 +110,7 @@
                 class="knopf voll"
                 onclick={() => domainState.nachRueckfrage('Neu würfeln', () => domainState.shuffleAndDistribute(true, uiState.activeTab))}
             >
-                <span class="material-symbols-rounded">casino</span>Neu würfeln
+                <span aria-hidden="true" class="material-symbols-rounded">casino</span>Neu würfeln
             </button>
         {:else}
             <span class="px-2 text-body-medium text-md-on-surface-variant" title="Die Einteilung ändern die Lehrkräfte, die diesen Jahrgang planen.">Einteilung nur zum Ansehen</span>

@@ -8,7 +8,7 @@
     class="flaeche antippbar w-72 max-w-full p-6 flex flex-col items-center gap-1 text-center text-md-on-surface"
 >
     <span class="mb-3 p-4 rounded-md-full bg-md-secondary-container text-md-on-secondary-container flex">
-        <span class="material-symbols-rounded text-[32px]">{icon}</span>
+        <span aria-hidden="true" class="material-symbols-rounded text-[32px]">{icon}</span>
     </span>
     <span class="text-title-large">{name}</span>
     <span class="text-body-medium text-md-on-surface-variant">{text}</span>

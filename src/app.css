@@ -65,7 +65,6 @@
   --color-md-on-error-container: #8c1d18;
 
   --color-md-surface: #ffffff;
-  --color-md-surface-low: #f8fafd;
   --color-md-surface-container: #f0f4f9;
   --color-md-surface-high: #e9eef6;
   --color-md-surface-highest: #dde3ea;
@@ -75,6 +74,9 @@
   --color-md-outline-variant: #c4c7c5;
   --color-md-inverse-surface: #303030;
   --color-md-inverse-on-surface: #f2f2f2;
+  /* Menü und Seitenblatt. Google nimmt dafür surface-container-low, dort liegt die Seite aber in surface. Unsere
+     liegt in surface-container, im Dunkeln höbe sich beides nicht ab. Dort ist es deshalb die Farbe der Dialoge. */
+  --color-md-schwebend: #f8fafd;
   --color-md-inverse-primary: #a8c7fa;
 
   /* Was Material nicht vorsieht: Orange heißt „sieh hin", Grün „erfüllt". Rot bleibt dem vorbehalten,
@@ -113,7 +115,6 @@
     --color-md-on-error-container: #f9dedc;
 
     --color-md-surface: #131314;
-    --color-md-surface-low: #1b1b1b;
     --color-md-surface-container: #1e1f20;
     --color-md-surface-high: #282a2c;
     --color-md-surface-highest: #333537;
@@ -123,6 +124,7 @@
     --color-md-outline-variant: #444746;
     --color-md-inverse-surface: #e3e3e3;
     --color-md-inverse-on-surface: #303030;
+    --color-md-schwebend: #282a2c;
     --color-md-inverse-primary: #0b57d0;
 
     --color-md-warnung: #ffb77c;
@@ -204,14 +206,15 @@
     transition: box-shadow 0.15s, border-radius 0.15s, background-color 0.15s;
   }
   @media (hover: hover) {
-    :is(.knopf, .symbolknopf, .gruppe > button, .menuepunkt, .antippbar):hover:not(:disabled) {
+    :is(.knopf, .symbolknopf, .gruppe > button, .menuepunkt, .antippbar):hover:not(:disabled, [aria-disabled='true']) {
       box-shadow: inset 0 0 0 100vmax color-mix(in srgb, currentColor 8%, transparent);
     }
   }
-  :is(.knopf, .symbolknopf, .gruppe > button, .menuepunkt, .antippbar):active:not(:disabled) {
-    box-shadow: inset 0 0 0 100vmax color-mix(in srgb, currentColor 12%, transparent);
+  /* Ein Knopf, dessen Menü offen ist, bleibt gedrückt. */
+  :is(.knopf, .symbolknopf, .gruppe > button, .menuepunkt, .antippbar):is(:active, :focus-visible, [aria-haspopup][aria-expanded='true']):not(:disabled, [aria-disabled='true']) {
+    box-shadow: inset 0 0 0 100vmax color-mix(in srgb, currentColor 10%, transparent);
   }
-  :is(.knopf, .symbolknopf, .gruppe > button, .menuepunkt):disabled {
+  :is(.knopf, .symbolknopf, .gruppe > button, .menuepunkt):is(:disabled, [aria-disabled='true']) {
     color: color-mix(in srgb, var(--color-md-on-surface) 38%, transparent);
     cursor: default;
   }
@@ -259,7 +262,7 @@
     border-radius: 20px;
     color: var(--color-md-on-surface-variant);
   }
-  .symbolknopf:active:not(:disabled) { border-radius: 8px; }
+  .symbolknopf:is(:active, [aria-haspopup][aria-expanded='true']):not(:disabled) { border-radius: 8px; }
   .symbolknopf.klein { width: 32px; height: 32px; border-radius: 16px; }
   .symbolknopf.klein > .material-symbols-rounded { font-size: 20px; }
   .symbolknopf[aria-pressed='true'] { color: var(--color-md-primary); }
@@ -270,13 +273,14 @@
     gap: 2px;
   }
   .gruppe > button {
+    --ecke: 8px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
     min-height: 40px;
     padding: 0 16px;
-    border-radius: 8px;
+    border-radius: var(--ecke);
     background: var(--color-md-surface-highest);
     color: var(--color-md-on-surface-variant);
     font-size: 0.875rem;
@@ -285,10 +289,11 @@
     white-space: nowrap;
   }
   .gruppe > button > .material-symbols-rounded { font-size: 20px; }
+  .gruppe > button:active { --ecke: 4px; }
   .gruppe > :first-child { border-start-start-radius: 20px; border-end-start-radius: 20px; }
   .gruppe > :last-child { border-start-end-radius: 20px; border-end-end-radius: 20px; }
   .gruppe > [aria-pressed='true'] {
-    border-radius: 20px;
+    --ecke: 20px;
     background: var(--color-md-secondary-container);
     color: var(--color-md-on-secondary-container);
   }
@@ -318,17 +323,22 @@
   }
   .dialog:focus { outline: none; }
 
+  /* Maße und Farben wie bei Google für das senkrechte Menü (m3.material.io/components/menus/specs). Auch
+     „Löschen“ ist dort nicht rot: Gefragt wird erst danach, und dort ist der Knopf es. */
   .menue {
     position: absolute;
     right: 0;
     z-index: 20;
     width: max-content;
     min-width: 14rem;
-    max-width: min(20rem, calc(100vw - 2rem));
+    max-width: min(280px, calc(100vw - 1rem));
+    /* In einem niedrigen Fenster lässt es sich rollen, statt unten hinauszuragen. `--oben` setzt Menue.svelte. */
+    max-height: calc(100dvh - var(--oben) - 12px);
+    overflow-y: auto;
     margin-top: 4px;
     padding: 4px;
     border-radius: var(--radius-md-large);
-    background: var(--color-md-surface-low);
+    background: var(--color-md-schwebend);
     color: var(--color-md-on-surface);
     box-shadow: 0 2px 6px 2px rgb(0 0 0 / 0.15), 0 1px 2px rgb(0 0 0 / 0.3);
   }
@@ -339,14 +349,26 @@
     width: 100%;
     min-height: 44px;
     padding: 4px 12px;
-    border-radius: 12px;
+    border-radius: 4px;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 500;
     text-align: left;
   }
+  /* Außen folgen die Ecken der Rundung des Menüs. */
+  .menuepunkt:first-child { border-start-start-radius: 12px; border-start-end-radius: 12px; }
+  .menuepunkt:last-child { border-end-start-radius: 12px; border-end-end-radius: 12px; }
   .menuepunkt > .material-symbols-rounded { font-size: 20px; color: var(--color-md-on-surface-variant); }
+  .menuepunkt small {
+    display: block;
+    color: var(--color-md-on-surface-variant);
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 400;
+  }
   .menuepunkt:focus-visible { outline-offset: -3px; }
-  .menuepunkt.fehler, .menuepunkt.fehler > .material-symbols-rounded { color: var(--color-md-error); }
-  .menuepunkt:disabled > .material-symbols-rounded { color: inherit; }
-  .menue hr { margin: 4px 12px; border-color: var(--color-md-outline-variant); }
+  .menuepunkt[aria-disabled='true'] * { color: inherit; }
+  .menue hr { margin: 4px 8px; border-color: var(--color-md-outline-variant); }
 
   /* ── Eingaben ──
      Die Beschriftung sitzt in der Umrandung und bleibt damit immer zu sehen, auch im ausgefüllten Feld.
@@ -514,7 +536,7 @@
 
 /* Die Klassen stehen nebeneinander und passen nicht immer in die Breite. Der Balken bleibt deshalb zu
    sehen: Auf dem Mac blendet ihn das System sonst aus, und die letzte Klasse sähe niemand. */
-.overflow-x-auto {
+.overflow-x-auto, .menue {
   scrollbar-width: auto;
   scrollbar-color: var(--color-md-outline) transparent;
 }

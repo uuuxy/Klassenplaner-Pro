@@ -6,5 +6,5 @@
 </script>
 
 <button type="button" class="symbolknopf print:hidden" onclick={() => uiState.setzeDunkel(!uiState.dunkel)} title={titel} aria-label={titel}>
-    <span class="material-symbols-rounded">{uiState.dunkel ? 'light_mode' : 'dark_mode'}</span>
+    <span aria-hidden="true" class="material-symbols-rounded">{uiState.dunkel ? 'light_mode' : 'dark_mode'}</span>
 </button>

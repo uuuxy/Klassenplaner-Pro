@@ -137,7 +137,7 @@
             {/each}
         </div>
         <button type="button" class="knopf klein mt-4 -ml-3" onclick={() => zeigeAlle = !zeigeAlle}>
-            <span class="material-symbols-rounded">{zeigeAlle ? 'expand_less' : 'expand_more'}</span>
+            <span aria-hidden="true" class="material-symbols-rounded">{zeigeAlle ? 'expand_less' : 'expand_more'}</span>
             {zeigeAlle ? 'Nur gefundene Angaben zeigen' : 'Alle möglichen Angaben zeigen'}
         </button>
 

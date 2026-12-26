@@ -51,7 +51,7 @@
         <h2 class={klein ? 'text-title-small' : 'text-title-large'}>{name}{klein ? ' in Zahlen' : ''}</h2>
         {#if klein}
             <button type="button" class="symbolknopf klein -my-1.5 -mr-2" onclick={() => uiState.showStatsPane = false} title="Zahlen ausblenden" aria-label="Zahlen ausblenden">
-                <span class="material-symbols-rounded">close</span>
+                <span aria-hidden="true" class="material-symbols-rounded">close</span>
             </button>
         {:else}
             <span class="text-md-on-surface-variant">{mehrzahl(kinder.length, 'Kind', 'Kinder')}, {mehrzahl(klassen.length, 'Klasse', 'Klassen')}</span>

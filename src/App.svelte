@@ -155,7 +155,7 @@
     {:else}
       <div class="flaeche w-full max-w-xl p-10 max-sm:p-6 flex flex-col items-center">
         <span class="mb-4 p-4 rounded-md-full bg-md-secondary-container text-md-on-secondary-container flex">
-          <span class="material-symbols-rounded text-[32px]">upload_file</span>
+          <span aria-hidden="true" class="material-symbols-rounded text-[32px]">upload_file</span>
         </span>
         <h2 class="mb-2 text-headline-small">Womit möchtest du anfangen?</h2>
         <p class="mb-8 max-w-md text-body-large text-md-on-surface-variant">
@@ -167,17 +167,17 @@
         <input type="file" accept=".json" class="hidden" bind:this={emptyProjectInput} onchange={handleProjectImport}>
         <div class="flex flex-wrap justify-center gap-2">
           <button type="button" class="knopf voll" onclick={() => emptyFileInput?.click()}>
-            <span class="material-symbols-rounded">upload_file</span>Schülerliste laden
+            <span aria-hidden="true" class="material-symbols-rounded">upload_file</span>Schülerliste laden
           </button>
           {#if domainState.darfEinteilen}
             <button type="button" class="knopf rand" onclick={() => emptyProjectInput?.click()}>
-              <span class="material-symbols-rounded">folder_open</span>Plan aus Datei öffnen
+              <span aria-hidden="true" class="material-symbols-rounded">folder_open</span>Plan aus Datei öffnen
             </button>
           {/if}
         </div>
         {#if !domainState.anschluss}
           <button type="button" class="knopf mt-6" onclick={() => domainState.selectProfile(null)}>
-            <span class="material-symbols-rounded">arrow_back</span>Anderer Jahrgang
+            <span aria-hidden="true" class="material-symbols-rounded">arrow_back</span>Anderer Jahrgang
           </button>
         {/if}
       </div>

@@ -98,7 +98,7 @@
                 type="button" class="symbolknopf klein absolute -top-1.5 -right-2 z-10 bg-md-surface"
                 onclick={() => uiState.gewaehltId = null} title="Auswahl aufheben (Esc)" aria-label="Auswahl aufheben"
             >
-                <span class="material-symbols-rounded">close</span>
+                <span aria-hidden="true" class="material-symbols-rounded">close</span>
             </button>
             <StudentCard student={kind} detail />
         </div>
@@ -173,7 +173,7 @@
                         <span>{z.quote} %</span>
                         <span>{z.ohneWunsch} ohne</span>
                         {#if maengel > 0}
-                            <span class="material-symbols-rounded text-[18px] text-md-error" title="{z.konflikte} Trennungs-Konflikte, {z.ueberfuellt} überfüllte Klassen">warning</span>
+                            <span role="img" class="material-symbols-rounded text-[18px] text-md-error" title="{z.konflikte} Trennungs-Konflikte, {z.ueberfuellt} überfüllte Klassen">warning</span>
                         {/if}
                     </button>
                 {/each}

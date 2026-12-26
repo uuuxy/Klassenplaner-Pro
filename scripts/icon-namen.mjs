@@ -21,14 +21,15 @@ export function quelldateien(wurzel) {
 }
 
 /**
- * Stellen, die zweifelsfrei ein Icon anzeigen: der Textinhalt eines Elements mit
- * der Klasse `material-symbols-rounded`. Steht dort ein Ausdruck, zählen dessen
- * Zeichenketten-Literale — `{offen ? 'expand_less' : 'expand_more'}` liefert also
- * beide Namen.
+ * Stellen, die zweifelsfrei ein Icon anzeigen:
+ * - der Textinhalt eines Elements mit der Klasse `material-symbols-rounded`. Steht dort ein Ausdruck, zählen
+ *   dessen Zeichenketten-Literale — `{offen ? 'expand_less' : 'expand_more'}` liefert also beide Namen.
+ * - die Angabe `icon` einer Komponente (`icon="print"`) oder eines Eintrags (`icon: 'print'`).
+ * - das erste Argument eines Snippets, dessen erster Parameter `icon` heißt.
  *
- * Namen, die erst über Umwege dorthin gelangen (etwa als Snippet-Parameter), sind
- * so nicht erkennbar. Für den Zuschnitt deckt der weite Wort-Scan sie ab; für die
- * Browser-Prüfung bleiben sie eine bekannte Lücke.
+ * Namen, die auf anderem Weg dorthin gelangen (etwa aus einer Liste), sind so nicht erkennbar. Für den
+ * Zuschnitt deckt der weite Wort-Scan sie ab, und im Browser sieht der Durchlauf bei jedem Bild nach, ob
+ * ein Symbol als Wort dasteht.
  *
  * @returns Map von Icon-Name auf die Datei, in der er steht.
  */
@@ -36,18 +37,15 @@ export function sichereIconVerwendungen(wurzel) {
     const gefunden = new Map();
     for (const datei of quelldateien(wurzel)) {
         const inhalt = fs.readFileSync(datei, 'utf8');
-        const kurz = path.relative(wurzel, datei);
-        for (const stelle of inhalt.matchAll(/material-symbols-rounded[^>]*>([^<]*)</g)) {
-            const text = stelle[1].trim();
-            if (!text) continue;
-            if (/^[a-z][a-z0-9_]*$/.test(text)) {
-                if (!gefunden.has(text)) gefunden.set(text, kurz);
-                continue;
-            }
-            for (const literal of text.matchAll(/'([a-z][a-z0-9_]*)'|"([a-z][a-z0-9_]*)"/g)) {
-                const name = literal[1] ?? literal[2];
-                if (!gefunden.has(name)) gefunden.set(name, kurz);
-            }
+        const merke = (name) => { if (!gefunden.has(name)) gefunden.set(name, path.relative(wurzel, datei)); };
+        for (const [, stelle] of inhalt.matchAll(/material-symbols-rounded[^>]*>([^<]*)</g)) {
+            const text = stelle.trim();
+            if (/^[a-z][a-z0-9_]*$/.test(text)) merke(text);
+            else for (const literal of text.matchAll(/(['"])([a-z][a-z0-9_]*)\1/g)) merke(literal[2]);
+        }
+        for (const angabe of inhalt.matchAll(/\bicon(?:=|: )(['"])([a-z][a-z0-9_]*)\1/g)) merke(angabe[2]);
+        for (const [, snippet] of inhalt.matchAll(/#snippet (\w+)\(icon\b/g)) {
+            for (const [, name] of inhalt.matchAll(new RegExp(`@render ${snippet}\\('([a-z][a-z0-9_]*)'`, 'g'))) merke(name);
         }
     }
     return gefunden;

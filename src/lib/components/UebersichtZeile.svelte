@@ -57,9 +57,9 @@
 >
     <!-- leading-normal: truncate schneidet am Rand der Zeile ab, sonst fehlten die Unterlängen. -->
     <span class="truncate flex-1 leading-normal {gewaehlt ? 'font-medium' : ''}">{student.nachname}, {student.vorname}</span>
-    {#if konflikt}<span class="material-symbols-rounded text-[14px] text-md-error">block</span>{/if}
-    {#if student.hasFSP}<span class="material-symbols-rounded text-[14px] opacity-70">accessibility</span>{/if}
-    {#if student.isLocked}<span class="material-symbols-rounded text-[13px] opacity-70">lock</span>{/if}
+    {#if konflikt}<span aria-hidden="true" class="material-symbols-rounded text-[14px] text-md-error">block</span>{/if}
+    {#if student.hasFSP}<span aria-hidden="true" class="material-symbols-rounded text-[14px] opacity-70">accessibility</span>{/if}
+    {#if student.isLocked}<span aria-hidden="true" class="material-symbols-rounded text-[13px] opacity-70">lock</span>{/if}
     <!-- Platz für zwei Zeichen, damit Schloss und Förderzeichen untereinander stehen. -->
     <span class="flex items-center justify-end gap-0.75 shrink-0 min-w-4.25">
         {#each staende as stand}{#if stand}<Wunschmarke {stand} />{/if}{/each}

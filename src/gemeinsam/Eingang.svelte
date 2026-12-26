@@ -49,7 +49,7 @@
             {:else if phase === 'anmelden'}
                 {#if abgemeldet}
                     <p class="mb-6 px-4 py-3 rounded-md-medium bg-md-erfolg-container text-md-on-erfolg-container flex items-center gap-3 text-left" role="status">
-                        <span class="material-symbols-rounded text-[20px]">check_circle</span>Du bist abgemeldet. Alles ist gespeichert.
+                        <span aria-hidden="true" class="material-symbols-rounded text-[20px]">check_circle</span>Du bist abgemeldet. Alles ist gespeichert.
                     </p>
                 {/if}
                 <h2 class="text-headline-small">Anmelden</h2>
