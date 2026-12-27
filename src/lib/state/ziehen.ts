@@ -31,11 +31,20 @@ export function beginneZiehen(e: DragEvent, student: Student) {
  */
 export function ablageziel(klasse: () => string, markiere: (an: boolean) => void) {
     const istEigenes = (e: DragEvent) => !!e.dataTransfer?.types.includes(DATENTYP);
+    const nimmAn = (e: DragEvent) => {
+        e.preventDefault();
+        e.dataTransfer!.dropEffect = 'move';
+    };
     return {
+        // Kommt eine andere Zeile unter den Zeiger, meldet der Browser zuerst nur das Betreten. Bliebe es
+        // unbeantwortet, spränge ein Kind zurück, das genau dann losgelassen wird: nach einem schnellen Wurf oder
+        // wenn jemand anders gerade eins verschoben hat und die Zeilen nachrücken.
+        ondragenter(e: DragEvent) {
+            if (istEigenes(e)) nimmAn(e);
+        },
         ondragover(e: DragEvent) {
             if (!istEigenes(e)) return;
-            e.preventDefault();
-            e.dataTransfer!.dropEffect = 'move';
+            nimmAn(e);
             markiere(true);
         },
         ondragleave(e: DragEvent) {

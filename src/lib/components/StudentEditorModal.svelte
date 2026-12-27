@@ -28,6 +28,8 @@
     let angaben = $derived<Partial<Student>>(kind ?? neu);
     let begonnen = $state(false);
     let fragtNach = $state(false);
+    /** Was gerade getippt wird. Ändert jemand anders dasselbe Feld, stünde sonst mitten im Wort dessen Text darin. */
+    let getippt = $state<{ name: Textfeld; text: string } | null>(null);
 
     let j5 = $derived(domainState.selectedProfile?.id === 'j5');
     let zweige = $derived(j5 ? { R: 'Gymnasium', H: 'Förderklasse' } : { R: 'Realschule', H: 'Hauptschule' });
@@ -58,6 +60,7 @@
 
     /** Kommt auch noch, wenn das Fenster samt Feld gerade verschwindet. `kind` rechnet dann nicht mehr nach. */
     function verlasse(feld: HTMLInputElement, name: Textfeld) {
+        getippt = null;
         const s = suche();
         if (!s) return;
         const leer = feld.value.trim() === '' && (name === 'vorname' || name === 'nachname');
@@ -89,9 +92,13 @@
         <input
             type="text" autocomplete="off" required={wie.pflicht} list={wie.ausListe ? 'alle-kinder' : undefined}
             data-fokus={istNeu && name === 'vorname' ? '' : undefined}
-            value={angaben[name] ?? ''}
-            oninput={(e) => { if (istNeu) { neu[name] = e.currentTarget.value; begonnen = true; } }}
+            value={getippt?.name === name ? getippt.text : angaben[name] ?? ''}
+            oninput={({ currentTarget: { value } }) => {
+                if (istNeu) { neu[name] = value; begonnen = true; }
+                else getippt = { name, text: value };
+            }}
             onchange={(e) => verlasse(e.currentTarget, name)}
+            onblur={() => (getippt = null)}
         >
         {#if wie.hinweis}<small class={wie.fehler ? 'text-md-warnung' : ''}>{wie.hinweis}</small>{/if}
     </label>

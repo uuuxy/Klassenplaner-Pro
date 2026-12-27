@@ -221,6 +221,20 @@ async function zusammen(buehne, melde) {
     await gleich('Nach gleichzeitigem Verschieben', meier, schulz);
     pruefe('Beide Züge gelten', (await klasseVon(schulz, anderes)) === zielA && (await klasseVon(meier, drittes)) === zielB);
 
+    melde('Rücken die Zeilen beim Loslassen nach, zählt es trotzdem');
+    const zeilen = JSON.parse(await brett(schulz)).flatMap(([k, z]) => z.map(x => ({ klasse: k.slice(7), id: +/\d+/.exec(x)[0], name: x.slice(x.indexOf(' ')) })));
+    // Das erste im Alphabet schiebt in seiner neuen Klasse alle anderen eine Zeile weiter.
+    const erstes = zeilen.reduce((a, b) => (b.name.localeCompare(a.name, 'de') < 0 ? b : a)), voll = wohin(erstes.klasse);
+    const gehalten = zeilen.findLast(z => z.klasse !== voll);
+    const { x, y } = await mitte(meier, `[aria-label="Klasse ${voll}"]`);
+    const unterDemZeiger = () => meier.werte(`document.elementFromPoint(${x}, ${y}).closest('.zeile').id`);
+    await ziehe(meier, gehalten.id, voll, async () => {
+        const davor = await unterDemZeiger();
+        await ziehe(schulz, erstes.id, voll);
+        await bis('Unter dem Zeiger liegt eine andere Zeile', async () => (await unterDemZeiger()) !== davor);
+    });
+    await bis('Beide Kinder sitzen dort', async () => (await klasseVon(schulz, gehalten.id)) === voll && (await klasseVon(meier, erstes.id)) === voll);
+
     melde('Verlauf, dunkles Schema und Karten');
     const fokusAuf = (auswahl) => meier.werte(`document.activeElement.matches('${auswahl}')`);
     const oeffneVerlauf = async (bild) => {
@@ -254,11 +268,19 @@ async function zusammen(buehne, melde) {
     await meier.werte(`document.getElementById('student-card-${kind}').click()`);
     await meier.klick('Bearbeiten');
     await bis('Der andere sieht, wer es offen hat', async () => (await zeichenAn(schulz, kind)) === 'K. Meier bearbeitet');
-    const schreibe = async (text) => {
-        await meier.werte(`(f => { f.focus(); f.select(); })([...document.querySelectorAll('.feld')].find(f => f.textContent.trim().startsWith('Bisherige Klasse')).querySelector('input'))`);
-        await meier.sende('Input.insertText', { text });
+    const feld = `[...document.querySelectorAll('.feld')].find(f => f.textContent.trim().startsWith('Bisherige Klasse')).querySelector('input')`;
+    const schreibe = async (text, f = meier) => {
+        await f.werte(`(f => { f.focus(); f.select(); })(${feld})`);
+        await f.sende('Input.insertText', { text });
     };
-    await schreibe('6x-eins');
+    await schreibe('6x-ei');
+    // Beide im selben Feld: Der fremde Text darf nicht mitten in den eigenen geraten.
+    await schulz.werte(`document.querySelector('#student-card-${kind}[aria-pressed=false]')?.click()`);
+    await schulz.klick('Bearbeiten');
+    await schreibe('6y', schulz);
+    await schulz.klick('^Fertig$');
+    await bis('Die fremde Angabe ist angekommen', async () => (await zeichenAn(meier, kind)) === 'eben von A. Schulz');
+    await meier.sende('Input.insertText', { text: 'ns' });
     await meier.werte('document.activeElement.blur()');
     await bis('Auf dem Server', () => aufDerPlatte()[kind].alteKlasse === '6x-eins');
     await meier.schuss('kind');
@@ -427,7 +449,7 @@ async function zuZehnt(buehne, melde) {
     const gezogen = await Promise.all(zuege.map(({ f, kind, ziel }) => ziehe(f, kind, ziel)));
     pruefe('Alle konnten ziehen', gezogen.every(Boolean));
     await gleich('Nach neun Zügen zugleich', ...alle, buero);
-    for (const { f, kind, ziel } of zuege) pruefe(`Der Zug von ${f.person} gilt`, (await klasseVon(buero, kind)) === ziel);
+    for (const { f, kind, ziel } of zuege) await bis(`Der Zug von ${f.person} gilt`, async () => (await klasseVon(buero, kind)) === ziel);
 
     melde('Alle würfeln auf einmal, und mittendrin stürzt der Server ab');
     await Promise.all(alle.map(async f => {
