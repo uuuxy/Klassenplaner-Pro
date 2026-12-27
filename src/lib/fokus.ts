@@ -1,7 +1,8 @@
 /** Setzt den Fokus einen Eintrag weiter oder zurück. Nach dem letzten kommt wieder der erste. */
 export function wandere(ziele: HTMLElement[], um: 1 | -1) {
     const hier = ziele.indexOf(document.activeElement as HTMLElement);
-    ziele.at((hier + um) % ziele.length)?.focus();
+    // Steht er noch auf keinem, beginnt es am jeweiligen Ende.
+    ziele.at(hier < 0 ? Math.min(0, um) : (hier + um) % ziele.length)?.focus();
 }
 
 /** Für alles, was aufgeht: Der Fokus geht hinein, und nach dem Schließen steht er wieder dort, wo er vorher war. */

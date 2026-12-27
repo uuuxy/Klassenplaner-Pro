@@ -172,9 +172,26 @@ try {
     if (ueber > 0) throw new Error(`In einem niedrigen Fenster ragt das Menü ${ueber} Pixel unten hinaus`);
     await taste('End');
     await fokusAuf('Plan löschen', 'Ende');
+    const menueOffen = () => werte(`!!document.querySelector('[role=menu]')`);
     await taste('Tab');
-    if (await werte(`!!document.querySelector('[role=menu]')`)) throw new Error('Tab lässt das Menü offen');
+    if (await menueOffen()) throw new Error('Tab lässt das Menü offen');
+    await werte(`document.querySelector('${MENUE}').focus()`);
+    await taste('ArrowUp');
+    await fokusAuf('Plan löschen', 'Pfeil nach oben in einem niedrigen Fenster');
+    if (await werte(`document.activeElement.getBoundingClientRect().bottom > innerHeight || scrollY > 0`)) throw new Error('In einem niedrigen Fenster ist der letzte Eintrag nicht zu sehen');
+    await taste('Escape');
     await fenster(1600, 1013);
+    // Wer auf den Vermerk darunter klickt, wählt nichts. Die Tasten gelten danach weiter dem Menü.
+    for (const [pfeil, eintrag] of [['ArrowUp', 'Plan löschen'], ['ArrowDown', 'Schülerliste laden']]) {
+        await mausklick(MENUE);
+        await mausklick('.menue p');
+        if (!await menueOffen()) throw new Error('Ein Klick auf den Vermerk schließt das Menü');
+        await taste(pfeil);
+        await fokusAuf(eintrag, `Klick auf den Vermerk, dann ${pfeil}`);
+        await mausklick('.menue p');
+        await taste('Escape');
+        if (await menueOffen()) throw new Error('Nach einem Klick auf den Vermerk schließt Esc das Menü nicht mehr');
+    }
 
     console.log('7/9 Auswertung öffnen, mit den Pfeiltasten');
     await werte(`document.querySelector('[aria-label="Seite"] button').focus()`);

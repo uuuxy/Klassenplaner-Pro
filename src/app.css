@@ -321,7 +321,7 @@
     color: var(--color-md-on-surface);
     box-shadow: 0 4px 8px 3px rgb(0 0 0 / 0.15), 0 1px 3px rgb(0 0 0 / 0.3);
   }
-  .dialog:focus { outline: none; }
+  :is(.dialog, .menue):focus { outline: none; }
 
   /* Maße und Farben wie bei Google für das senkrechte Menü (m3.material.io/components/menus/specs). Auch
      „Löschen“ ist dort nicht rot: Gefragt wird erst danach, und dort ist der Knopf es. */

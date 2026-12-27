@@ -30,7 +30,8 @@
     async function oeffne(erster = 0) {
         offen = true;
         await tick();
-        punkte().at(erster)?.focus({ preventScroll: true });
+        // Er rollt dabei ins Bild: In einem niedrigen Fenster steht der letzte Eintrag sonst unterhalb.
+        punkte().at(erster)?.focus();
     }
 
     function schliesse() {
@@ -92,7 +93,8 @@
     {#if offen}
         <!-- Fängt den Klick daneben ab: Er soll nur schließen und nicht zugleich etwas anderes auslösen. -->
         <div class="fixed inset-0 z-10" role="presentation" onclick={schliesse}></div>
-        <div class="menue origin-top-right" bind:this={flaeche} transition:scale={{ start: 0.95, duration: 100 }}>
+        <!-- Nimmt selbst den Fokus: Nach einem Klick auf den Vermerk oder einen Namen gälten die Tasten sonst nicht mehr dem Menü. -->
+        <div class="menue origin-top-right" tabindex="-1" bind:this={flaeche} transition:scale={{ start: 0.95, duration: 100 }}>
             {@render kopf?.()}
             <div {id} role="menu" aria-labelledby="{id}-knopf">{@render children()}</div>
             {@render fuss?.()}
