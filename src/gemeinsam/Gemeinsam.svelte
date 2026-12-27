@@ -18,7 +18,11 @@
     let hinweis = $state('');
     let plan = $state<PlanId>('j7');
     let m = $state.raw<Mitarbeit | null>(null);
+    /** Wer an `m` arbeitet. */
+    let konto = '';
     let leitung: Leitung | undefined;
+    /** Nach zwölf Stunden und nach jedem Neustart des Servers. Wortgleich in `server/anmeldung.go`. */
+    const ABGELAUFEN = 'Deine Anmeldung ist abgelaufen.';
     let wecker: ReturnType<typeof setTimeout> | undefined;
     async function beginne() {
         try {
@@ -26,6 +30,7 @@
             weiter(await frage<Ich>('/api/ich'));
         } catch (e) {
             if (e instanceof Absage && e.code === 401) {
+                hinweis = '';
                 phase = 'anmelden';
                 return;
             }
@@ -35,8 +40,15 @@
     }
 
     function weiter(ich: Ich) {
-        sitzung.ich = ich;
         const wahl = ich.plaene.find(x => x.id === gewuenschterPlan) ?? (ich.plaene.length === 1 ? ich.plaene[0] : undefined);
+        // Was in diesem Fenster noch offen ist, darf nicht unter einem anderen Namen oder in einem anderen Plan landen.
+        if (m && (ich.konto !== konto || wahl?.id !== plan)) {
+            sitzung.geht = true;
+            location.reload();
+            return;
+        }
+        sitzung.ich = ich;
+        konto = ich.konto;
         if (zuDenRollen && ich.vergibtRollen) phase = 'rollen';
         else if (wahl) oeffne(wahl.id);
         else if (ich.plaene.length > 0) phase = 'planwahl';
@@ -49,7 +61,8 @@
     function oeffne(id: PlanId) {
         plan = id;
         phase = 'plan';
-        const mitarbeit = new Mitarbeit(domainState, { Kopf, Marke }, n => leitung?.schicke(n));
+        // Wer sich hier neu anmelden musste, macht mit demselben weiter: Darin steht noch, was der Server nicht bestätigt hat.
+        const mitarbeit = m ?? new Mitarbeit(domainState, { Kopf, Marke }, n => leitung?.schicke(n));
         const wo = new URL(`/api/plan/${id}/verbindung`, location.href.replace(/^http/, 'ws'));
         wo.searchParams.set('fenster', mitarbeit.fenster);
         leitung = new Leitung(wo.href, {
@@ -58,20 +71,26 @@
             abgewiesen: grund => {
                 if (sitzung.geht) return;
                 hinweis = grund;
-                phase = 'ende';
+                if (grund !== ABGELAUFEN) phase = 'ende';
+                else {
+                    sitzung.ich = null;
+                    phase = 'anmelden';
+                }
             },
             frageGrund: async () => {
                 try {
                     const ich = await frage<Ich>('/api/ich');
                     return ich.plaene.some(x => x.id === id) ? '' : 'Du hast für diesen Plan keine Rolle mehr.';
                 } catch (e) {
-                    return (e as Absage).code === 401 ? 'Deine Anmeldung ist abgelaufen.' : '';
+                    return (e as Absage).code === 401 ? ABGELAUFEN : '';
                 }
             }
         });
-        domainState.anschluss = mitarbeit;
-        domainState.selectProfile(id);
-        m = mitarbeit;
+        if (!m) {
+            domainState.anschluss = mitarbeit;
+            domainState.selectProfile(id);
+            m = mitarbeit;
+        }
         leitung.verbinde();
     }
 

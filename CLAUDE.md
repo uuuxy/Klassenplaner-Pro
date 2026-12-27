@@ -237,15 +237,21 @@ von dem das Fenster ausging. So macht niemand die Arbeit anderer zunichte.
 - **`docs/datenschutz.md` verspricht der Schule etwas.** Wer mehr speichert, protokolliert oder jemandem
   mehr zeigt, ändert das Blatt mit und erzeugt die PDF neu.
 - **Rechte prüft der Server.** `darfEinteilen` in der Oberfläche blendet nur aus, was er ablehnte.
+- **Nach einem Neustart kennt der Server niemanden mehr**, Anmeldungen stehen nur in seinem Arbeitsspeicher.
+  Das Fenster lädt dann nicht neu, sondern behält seinen Plan und reicht nach dem Anmelden nach, was noch
+  nicht bestätigt war. Neu laden hieße, das zu verlieren.
+- **Ein Programmfehler darf nur ein Fenster kosten.** Go fängt ihn bei gewöhnlichen Webanfragen von selbst ab,
+  in einem eigenen `go …` beendet er den ganzen Server. Nachrichten gehen deshalb durch `bearbeite` in `leitung.go`.
 - **Image** (`Dockerfile`, `docker-compose.yml`): Der Server schreibt nur nach `/daten`, alles andere ist
   gesperrt. Was der Bau neu braucht, muss in `.dockerignore` freigegeben werden. Nach Änderungen daran
   prüft `IMAGE=… npm run durchlauf:gemeinsam` das fertige Image.
 - **Ohne HTTPS** fehlen dem Browser Teile von `crypto`, etwa `randomUUID`. Unter `localhost` fällt das
   nicht auf, beim Zugriff von einem anderen Rechner schon.
 
-`server.test.ts` lässt vier Fenster gegen den echten Server durcheinander arbeiten und vergleicht am
-Ende alle mit der Datei auf der Platte. Es schlägt an, wenn beide Seiten eine Regel verschieden
-auslegen.
+Höchstens zehn Personen arbeiten zugleich an einem Plan, darauf ist geprüft. `server.test.ts` lässt zehn
+Fenster gegen den echten Server durcheinander arbeiten, ihn dabei mehrmals abstürzen und vergleicht am Ende
+alle mit der Datei auf der Platte. Es schlägt an, wenn beide Seiten eine Regel verschieden auslegen. Dasselbe
+mit zehn echten Browserfenstern macht `npm run durchlauf:gemeinsam`.
 
 ## Was leicht schiefgeht
 

@@ -176,7 +176,8 @@ location / {
   Stände von der Platte. In euren Sicherungen steht er dann noch.
 - **Anmeldung:** Sie gilt, bis jemand auf „Abmelden“ klickt oder den Browser beendet, höchstens zwölf
   Stunden. An Rechnern, die mehrere benutzen, gehört das Abmelden dazu.
-- **Neustart:** Der Plan ist danach wieder da, aber alle melden sich neu an.
+- **Neustart und Absturz:** Der Plan ist danach wieder da. Alle melden sich in ihrem offenen Fenster neu an
+  und machen dort weiter. Was der Server vorher nicht mehr bestätigen konnte, reicht das Fenster dabei nach.
 - **Einstellung ändern:** die `.env` anpassen und `docker compose up -d` noch einmal ausführen. Ein
   `restart` genügt nicht, es liest die `.env` nicht neu. Danach melden sich alle neu an.
 - **Neue Fassung:** `docker compose pull && docker compose up -d`, ohne Docker die Datei ersetzen und neu

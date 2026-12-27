@@ -47,12 +47,13 @@
             {#if phase === 'laden'}
                 <p class="text-body-large text-md-on-surface-variant" role="status">{hinweis || 'Einen Augenblick …'}</p>
             {:else if phase === 'anmelden'}
-                {#if abgemeldet}
+                {#if abgemeldet && !hinweis}
                     <p class="mb-6 px-4 py-3 rounded-md-medium bg-md-erfolg-container text-md-on-erfolg-container flex items-center gap-3 text-left" role="status">
                         <span aria-hidden="true" class="material-symbols-rounded text-[20px]">check_circle</span>Du bist abgemeldet. Alles ist gespeichert.
                     </p>
                 {/if}
                 <h2 class="text-headline-small">Anmelden</h2>
+                {#if hinweis}<p class="mt-2 text-body-large" role="alert">{hinweis} Melde dich noch einmal an, dann geht es hier weiter.</p>{/if}
                 <p class="mt-2 mb-8 text-body-large text-md-on-surface-variant">
                     {#if sitzung.start?.probe}Zum Ausprobieren: Anmeldename <b class="text-md-on-surface">admin</b>, Passwort <b class="text-md-on-surface">probe</b>
                     {:else}Mit deinem Schulkonto{/if}

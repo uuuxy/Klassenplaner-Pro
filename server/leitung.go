@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"runtime/debug"
 	"time"
 
 	"github.com/coder/websocket"
@@ -135,23 +136,37 @@ func (l *leitung) horche(ctx, offen context.Context, c *websocket.Conn, p *plan)
 			l.ende(err)
 			return
 		}
-		var e eingang
-		if err := json.Unmarshal(roh, &e); err != nil {
+		l.bearbeite(p, roh)
+	}
+}
+
+// bearbeite nimmt eine Nachricht an. Trifft sie auf einen Fall, an den niemand gedacht hat, kostet das nur
+// dieses Fenster die Leitung. Gewöhnliche Anfragen schützt Go von selbst so, hier risse der Fehler sonst den
+// ganzen Server mit und damit alle, die gerade arbeiten.
+func (l *leitung) bearbeite(p *plan, roh []byte) {
+	defer func() {
+		if fehler := recover(); fehler != nil {
+			slog.Error("Programmfehler, das Fenster wird getrennt", "plan", p.id, "fehler", fehler, "stelle", string(debug.Stack()))
+			// Nicht von selbst wiederkommen lassen: Es schickte dieselbe Nachricht noch einmal.
 			l.beende(string(fensterAlt))
-			return
+			p.liesNeu()
 		}
-		switch e.Typ {
-		case "aenderung":
-			p.verbuche(l, e)
-		case "ersetzen":
-			p.ersetze(l, e)
-		case "davor":
-			p.holeDavor(l, e)
-		case "marke":
-			p.markiere(l, e.Art, e.Kind)
-		default:
-			l.beende(string(fensterAlt))
-			return
-		}
+	}()
+	var e eingang
+	if err := json.Unmarshal(roh, &e); err != nil {
+		l.beende(string(fensterAlt))
+		return
+	}
+	switch e.Typ {
+	case "aenderung":
+		p.verbuche(l, e)
+	case "ersetzen":
+		p.ersetze(l, e)
+	case "davor":
+		p.holeDavor(l, e)
+	case "marke":
+		p.markiere(l, e.Art, e.Kind)
+	default:
+		l.beende(string(fensterAlt))
 	}
 }

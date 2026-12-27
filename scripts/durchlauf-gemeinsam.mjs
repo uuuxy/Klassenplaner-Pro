@@ -3,8 +3,9 @@
  *
  * Startet den echten Server im Probebetrieb mit eigenem, leerem Datenordner und prüft, was erst im
  * Zusammenspiel zu sehen ist: Alle Fenster zeigen dasselbe, ein gezogenes Kind gehört einer Person,
- * vor dem Würfeln wird gefragt, Rückgängig nimmt nur Eigenes zurück, nach einem Ausfall des
- * Servers geht es ohne Verlust weiter, und wer sich abmeldet, lässt nichts Ungespeichertes zurück.
+ * vor dem Würfeln wird gefragt, Rückgängig nimmt nur Eigenes zurück, nach einem Absturz des
+ * Servers geht es ohne Verlust weiter, auch zu zehnt, und wer sich abmeldet, lässt nichts
+ * Ungespeichertes zurück.
  * Dazu Bildschirmfotos, hell und dunkel, auf denen jeder Text gut zu lesen sein muss.
  *
  *   npm run build:server && npm run durchlauf:gemeinsam [-- ausgabeordner]
@@ -23,7 +24,7 @@ const PROGRAMM = path.join(AUSGABE, process.platform === 'win32' ? 'server.exe' 
 
 fs.mkdirSync(AUSGABE, { recursive: true });
 // Bilder eines früheren, vielleicht abgebrochenen Laufs sähen aus, als gehörten sie zu diesem.
-for (const name of fs.readdirSync(AUSGABE)) if (/^[ab]\d\d-.*\.png$/.test(name)) fs.rmSync(path.join(AUSGABE, name));
+for (const name of fs.readdirSync(AUSGABE)) if (/^[abc]\d\d-.*\.png$/.test(name)) fs.rmSync(path.join(AUSGABE, name));
 // Mit IMAGE steht statt des Programms von hier ein Docker-Image auf dem Prüfstand.
 const IMAGE = process.env.IMAGE;
 if (!IMAGE) execFileSync('go', ['build', '-o', PROGRAMM, '.'], { cwd: path.join(WURZEL, 'server'), stdio: 'inherit' });
@@ -99,6 +100,21 @@ class Buehne {
         const zu = new Promise(ok => this.server.once('exit', ok));
         this.beende();
         await zu;
+    }
+
+    /** Mitten aus der Arbeit, ohne Abschied. Einen Container kann man von hier aus nur beenden. */
+    async stuerzAb() {
+        const zu = new Promise(ok => this.server.once('exit', ok));
+        this.server.kill(IMAGE ? 'SIGTERM' : 'SIGKILL');
+        await zu;
+    }
+
+    /** Anmeldungen stehen nur im Speicher des Servers. Alle melden sich dort neu an, wo sie gerade waren. */
+    async alleMeldenSichNeuAn() {
+        await Promise.all(this.fenster.map(async f => {
+            await f.zeigt('Deine Anmeldung ist abgelaufen');
+            await this.meldeAn(f);
+        }));
     }
 
     /** Ein angehaltener Server nähme das Ende sonst nicht wahr und hielte den Anschluss für immer besetzt. */
@@ -290,22 +306,38 @@ async function betrieb(buehne, melde) {
     await meier.zeigt('R. Winter hat eine neue Schülerliste geladen');
     await gleich('Nach dem Hochladen', buero, meier, schulz);
 
-    melde('Der Server fällt aus und kommt wieder');
-    const kind = (await kinderIn(meier))[3];
-    await ziehe(meier, kind, wohin(await klasseVon(meier, kind)));
-    const vorAusfall = await gleich('Vor dem Ausfall', meier, schulz);
-    await buehne.halte();
+    melde('Der Server stürzt ab: Was gerade noch geschah, wird nachgereicht');
+    // Wer sich in diesem Fenster vorhin ab- und wieder angemeldet hat, soll das nicht noch einmal lesen.
+    const aydin = await buehne.als('d.aydin', '/?plan=j7&abgemeldet');
+    await gleich('Vor dem Absturz', aydin, meier, schulz);
+    const kinder = await kinderIn(meier);
+    const [kind, getippt, fremdes] = [kinder[3], kinder[5], kinder[7]];
+    const aufDerPlatte = (id) => JSON.parse(fs.readFileSync(path.join(buehne.daten, 'j7', 'plan.json'), 'utf8')).dokument.kind[id];
+    const waehle = (f, id) => f.werte(`document.getElementById('student-card-${id}').click()`);
+    await Promise.all([waehle(meier, kind), waehle(schulz, getippt), waehle(aydin, fremdes)]);
+    await schulz.klick('Bearbeiten');
+    await schulz.werte(`(f => { f.focus(); f.select(); })([...document.querySelectorAll('.feld')].find(f => f.textContent.trim().startsWith('Bisherige Klasse')).querySelector('input'))`);
+    await schulz.sende('Input.insertText', { text: '6x-halb' });
+    await buehne.stuerzAb();
+    // Die Fenster haben es noch nicht bemerkt.
+    await Promise.all([meier, aydin].map(f => f.klick('Fixieren$')));
     await Promise.all(buehne.fenster.map(f => f.zeigt('Keine Verbindung zum Server')));
     await meier.schuss('keine-verbindung');
     await buehne.starte();
-    // Anmeldungen stehen nur im Speicher des Servers.
-    await Promise.all(buehne.fenster.map(async f => {
-        await f.zeigt('Deine Anmeldung ist abgelaufen');
-        await f.klick('Neu laden');
-        await buehne.meldeAn(f);
-    }));
-    pruefe('Nichts ist verloren', (await gleich('Nach dem Ausfall', meier, schulz)) === vorAusfall);
+    await meier.zeigt('Deine Anmeldung ist abgelaufen');
+    await meier.schuss('neu-anmelden');
+    await aydin.zeigt('Deine Anmeldung ist abgelaufen');
+    pruefe('Dort steht nicht, alles sei gespeichert', !(await aydin.werte(`document.body.innerText.includes('Du bist abgemeldet')`)));
+    // Hier meldet sich jemand anders an. Unter diesem Namen darf nichts von vorher erscheinen.
+    aydin.person = 'k.meier';
+    await buehne.alleMeldenSichNeuAn();
+    await gleich('Nach dem Absturz', meier, schulz, aydin);
     await meier.zeigt('3 arbeiten mit');
+    await bis('Die Änderung von danach gilt', () => aufDerPlatte(kind).isLocked === true);
+    await bis('Halb Getipptes ist da', () => aufDerPlatte(getippt).alteKlasse === '6x-halb');
+    await Promise.all(buehne.fenster.map(f => f.zeigt('Gespeichert')));
+    pruefe('Nichts gilt unter fremdem Namen', !aufDerPlatte(fremdes).isLocked);
+    await schulz.klick('^Fertig$');
 
     melde('Sekretariat und Schulleitung');
     const leitung = await buehne.als('t.vogel');
@@ -369,10 +401,60 @@ async function betrieb(buehne, melde) {
     await admin.zeigt('Du bist abgemeldet');
 }
 
+/** Mehr arbeiten nie zugleich an einem Plan. Zehn Personen, zehn Fenster, und alle greifen auf einmal zu. */
+async function zuZehnt(buehne, melde) {
+    melde('Zehn Personen öffnen denselben Plan');
+    await buehne.starte();
+    const admin = await buehne.als('admin');
+    await admin.klick('Mit erfundenen Kindern');
+    const neue = ['l.sommer', 'o.herbst', 'p.lenz', 'h.frost'];
+    for (const konto of neue) {
+        const code = await admin.werte(`fetch('/api/rollen', { method: 'POST', headers: { 'X-Klassenplaner': '1' }, body: '${JSON.stringify({ konto, rolle: 'klasse6' })}' }).then(a => a.status)`);
+        pruefe(`${konto} darf mitarbeiten (${code})`, code < 300);
+    }
+    const buero = await buehne.als('r.winter');
+    const alle = [admin, ...await Promise.all(['k.meier', 'a.schulz', 'd.aydin', 't.vogel', ...neue].map(wer => buehne.als(wer)))];
+    await Promise.all([...alle, buero].map(f => f.zeigt('10 arbeiten mit')));
+    await gleich('Am Anfang', ...alle, buero);
+    await admin.werte(`document.querySelector('[aria-label*="arbeiten mit"]').focus()`);
+    await admin.taste('ArrowDown');
+    await admin.schuss('wer-mitarbeitet');
+    await admin.taste('Escape');
+
+    melde('Alle verschieben im selben Augenblick ein anderes Kind');
+    const kinder = await kinderIn(admin);
+    const zuege = await Promise.all(alle.map(async (f, i) => ({ f, kind: kinder[i * 3], ziel: wohin(await klasseVon(f, kinder[i * 3])) })));
+    const gezogen = await Promise.all(zuege.map(({ f, kind, ziel }) => ziehe(f, kind, ziel)));
+    pruefe('Alle konnten ziehen', gezogen.every(Boolean));
+    await gleich('Nach neun Zügen zugleich', ...alle, buero);
+    for (const { f, kind, ziel } of zuege) pruefe(`Der Zug von ${f.person} gilt`, (await klasseVon(buero, kind)) === ziel);
+
+    melde('Alle würfeln auf einmal, und mittendrin stürzt der Server ab');
+    await Promise.all(alle.map(async f => {
+        await f.klick('Neu würfeln');
+        await f.klick('^Fortfahren$');
+    }));
+    await gleich('Nach dem Würfeln', ...alle, buero);
+    const vorher = await brett(admin);
+    await Promise.all(zuege.map(({ f, kind }) => f.werte(`document.getElementById('student-card-${kind}').click()`)));
+    await buehne.stuerzAb();
+    await Promise.all(alle.map(f => f.klick('(Fixieren|Lösen)$')));
+    await buehne.starte();
+    await buehne.alleMeldenSichNeuAn();
+    await Promise.all([...alle, buero].map(f => f.zeigt('10 arbeiten mit')));
+    await bis('Alles ist nachgereicht', async () => {
+        const jetzt = JSON.parse(await brett(buero)).flatMap(([, z]) => z), davor = JSON.parse(vorher).flatMap(([, z]) => z);
+        const fest = (b, kind) => b.find(z => z.startsWith(`student-card-${kind} `)).endsWith(' fixiert');
+        return zuege.every(({ kind }) => fest(jetzt, kind) !== fest(davor, kind));
+    });
+    await gleich('Nach dem Absturz', ...alle, buero);
+    await admin.schuss('zu-zehnt');
+}
+
 // Beide Abläufe hängen nicht voneinander ab und laufen gleichzeitig, jeder mit seinem Server.
 const browser = await starteBrowser(AUSGABE, 9334);
 let gescheitert = false;
-await Promise.all([['a', 8097, zusammen], ['b', 8098, betrieb]].map(async ([reihe, port, ablauf]) => {
+const fahre = (...ablaeufe) => Promise.all(ablaeufe.map(async ([reihe, port, ablauf]) => {
     const buehne = new Buehne(reihe, port);
     let schritt = 0;
     try {
@@ -386,6 +468,9 @@ await Promise.all([['a', 8097, zusammen], ['b', 8098, betrieb]].map(async ([reih
         buehne.beende();
     }
 }));
+await fahre(['a', 8097, zusammen], ['b', 8098, betrieb]);
+// Danach, denn zehn Fenster lasten einen Rechner allein schon aus.
+await fahre(['c', 8099, zuZehnt]);
 await browser.beende();
 for (const name of fs.readdirSync(AUSGABE)) {
     if (name.startsWith('probedaten-')) fs.rmSync(path.join(AUSGABE, name), { recursive: true, force: true });

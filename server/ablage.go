@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -217,5 +218,25 @@ func schreibeDatei(pfad string, roh []byte) error {
 	if err = errors.Join(err, f.Sync(), f.Close()); err != nil {
 		return errors.Join(err, os.Remove(f.Name()))
 	}
-	return os.Rename(f.Name(), pfad)
+	if err := os.Rename(f.Name(), pfad); err != nil {
+		return err
+	}
+	sichereNamen(filepath.Dir(pfad))
+	return nil
+}
+
+// sichereNamen bringt auch das Umbenennen auf die Platte. Der Inhalt steht da schon, aber manches Dateisystem
+// nähme nach einem Stromausfall noch den alten, obwohl alle Fenster „Gespeichert“ zeigten. Gelingt es nicht,
+// gilt die Änderung trotzdem: Der neue Stand ist geschrieben. Windows kennt das für Ordner nicht.
+func sichereNamen(ordner string) {
+	if runtime.GOOS == "windows" {
+		return
+	}
+	d, err := os.Open(ordner)
+	if err == nil {
+		err = errors.Join(d.Sync(), d.Close())
+	}
+	if err != nil {
+		slog.Warn("Ordner nicht gesichert", "fehler", err)
+	}
 }

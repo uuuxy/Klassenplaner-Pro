@@ -88,8 +88,10 @@ class Fenster implements Testfenster {
         this.abgleich.aendere(art, '', sanft);
     }
 
+    get ws() { return (this.leitung as unknown as { ws?: WebSocket }).ws; }
+
     verbinde() {
-        (this.leitung as unknown as { ws?: WebSocket }).ws?.close();
+        this.ws?.close();
     }
 }
 
@@ -101,16 +103,26 @@ describe.skipIf(!mitGo)('Mit dem echten Server', () => {
         server = spawn(path.join(ordner, 'server'), ['-probe'], { env: { ...process.env, PORT: String(port), DATEN: path.join(ordner, 'daten') }, stdio: 'ignore' });
         await bis('Der Server antwortet', () => fetch(`http://127.0.0.1:${port}/healthz`).then(a => a.ok, () => false));
     }
-    async function halte() {
+    async function halte(womit?: NodeJS.Signals) {
         const s = server;
         server = undefined;
         // Kam der Bau schon nicht zustande, gibt es nichts zu beenden.
-        if (s?.kill()) await new Promise(ok => s.once('exit', ok));
+        if (s?.kill(womit)) await new Promise(ok => s.once('exit', ok));
     }
+    /** Der neue Server kennt niemanden mehr, also melden sich alle noch einmal an. */
+    async function starteNeu() {
+        const alte = alle.map(f => f.ws);
+        await starte();
+        // Ein ausgelasteter Mac verschweigt einem Programm manchmal, dass die Gegenseite weg ist, gemessen bei einer von
+        // tausend Leitungen. Im Programm deckt das die nächste Änderung auf, spätestens die Stille, siehe
+        // leitung.test.ts. Hier meldet es der Test, statt so lange zu warten.
+        for (const [i, f] of alle.entries()) if (f.ws === alte[i]) f.ws?.onclose?.({ code: 1006, reason: '' } as CloseEvent);
+        await Promise.all(alle.map(f => f.meldeAn()));
+    }
+    const platte = () => JSON.parse(readFileSync(path.join(ordner, 'daten', 'j7', 'plan.json'), 'utf8'));
     async function erwarteGleichstand() {
         await bis('Alles ist bestätigt', () => alle.every(f => f.verbunden && f.abgleich.offen.length === 0 && f.abgleich.nr === alle[0].abgleich.nr));
-        const platte = JSON.parse(readFileSync(path.join(ordner, 'daten', 'j7', 'plan.json'), 'utf8'));
-        const plan = alsDokument(platte.dokument);
+        const plan = alsDokument(platte().dokument);
         expect(Object.keys(plan.kind).length).toBeGreaterThan(0);
         for (const f of alle) expect(liesZustand(f.ds)).toEqual(plan);
     }
@@ -121,8 +133,9 @@ describe.skipIf(!mitGo)('Mit dem echten Server', () => {
         if (bau.status !== 0) throw new Error(bau.stderr);
         port = await freierPort();
         await starte();
-        // Das Sekretariat darf nicht einteilen: Seine Züge lehnt der Server ab, und auch danach stimmt alles.
-        for (const wer of ['k.meier', 'a.schulz', 't.vogel', 'r.winter']) alle.push(new Fenster(wer));
+        // Mehr als zehn arbeiten nie zugleich an einem Plan, manche davon mit zwei Geräten. Das Sekretariat darf
+        // nicht einteilen: Seine Züge lehnt der Server ab, und auch danach stimmt alles.
+        for (const wer of ['k.meier', 'a.schulz', 't.vogel', 'd.aydin', 'admin', 'k.meier', 'a.schulz', 't.vogel', 'd.aydin', 'r.winter']) alle.push(new Fenster(wer));
         vi.stubGlobal('WebSocket', MitCookie);
         await Promise.all(alle.map(f => f.meldeAn()));
         await bis('Alle sind verbunden', () => alle.every(f => f.verbunden));
@@ -140,13 +153,31 @@ describe.skipIf(!mitGo)('Mit dem echten Server', () => {
         rmSync(ordner, { recursive: true, force: true });
     });
 
-    it('führt vier Fenster zum selben Plan, der auch auf der Platte steht', async () => {
-        const zufall = wuerfel(20261223);
-        for (let runde = 0; runde < 600; runde++) {
+    /** Alle durcheinander, manchmal schneller, als der Server antwortet. */
+    async function arbeite(runden: number, zufall: (bis: number) => number) {
+        for (let runde = 0; runde < runden; runde++) {
             zufallsschritt(alle[zufall(alle.length)], zufall);
             if (zufall(3) === 0) await pause(zufall(4));
         }
+    }
+
+    it('führt zehn Fenster zum selben Plan, der auch auf der Platte steht', async () => {
+        await arbeite(600, wuerfel(20261223));
         await erwarteGleichstand();
+    });
+
+    it('verliert auch dann nichts, wenn der Server mitten in der Arbeit abstürzt', async () => {
+        const zufall = wuerfel(1227);
+        for (let absturz = 0; absturz < 5; absturz++) {
+            await arbeite(60, zufall);
+            const bestaetigt = Math.max(...alle.map(f => f.abgleich.nr));
+            await halte('SIGKILL');
+            expect(platte().nr).toBeGreaterThanOrEqual(bestaetigt);
+            // Bis ein Fenster den Abriss bemerkt, geht die Arbeit darin weiter.
+            for (let runde = 0; runde < 20; runde++) zufallsschritt(alle[zufall(alle.length)], zufall);
+            await starteNeu();
+            await erwarteGleichstand();
+        }
     });
 
     it('macht nach einem Neustart des Servers ohne Verlust weiter', async () => {
@@ -155,8 +186,7 @@ describe.skipIf(!mitGo)('Mit dem echten Server', () => {
         // Was jetzt noch geschieht, ist erst einmal nur im eigenen Fenster.
         for (let runde = 0; runde < 40; runde++) zufallsschritt(alle[zufall(3)], zufall);
         await aus;
-        await starte();
-        await Promise.all(alle.map(f => f.meldeAn()));
+        await starteNeu();
         await erwarteGleichstand();
     });
 });

@@ -86,6 +86,23 @@ func oeffnePlan(id string, ablage planablage, jetzt func() time.Time) (*plan, er
 	return p, nil
 }
 
+// liesNeu holt den Plan wieder von der Platte, nachdem eine Änderung mittendrin abbrach: Dort steht nur, was
+// ganz übernommen ist. Alle Fenster verbinden sich neu und bekommen dabei diesen Stand.
+func (p *plan) liesNeu() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	neu, err := oeffnePlan(p.id, p.ablage, p.jetzt)
+	if err != nil {
+		slog.Error("Plan nicht neu gelesen", "plan", p.id, "fehler", err)
+		return
+	}
+	p.stand, p.verlauf, p.vorher = neu.stand, neu.verlauf, neu.vorher
+	for _, l := range p.leute {
+		l.ende(nil)
+	}
+	p.leute = nil
+}
+
 func neueKennung() string { return strings.ToLower(rand.Text()) }
 
 // ── Nachrichten ──────────────────────────────────────────────────────────────

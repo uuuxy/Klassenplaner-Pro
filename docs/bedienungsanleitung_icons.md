@@ -28,7 +28,7 @@ gilt es, sobald du es verlässt oder das Fenster schließt.
 | --- | --- |
 | Gespeichert | Alles ist sicher. |
 | Speichert … | Deine letzte Änderung ist gerade unterwegs zum Server. |
-| Keine Verbindung | Der Server ist nicht zu erreichen. Es geht von selbst weiter, sobald er wieder da ist. |
+| Keine Verbindung | Der Server ist nicht zu erreichen. Lass das Fenster offen, dann geht nichts verloren: Es macht von selbst weiter, sobald er wieder da ist. Manchmal musst du dich dafür neu anmelden. |
 | Nicht gespeichert | Der Browser lässt das Speichern nicht zu. Nimm im Menü „Plan als Datei sichern“, bevor du das Fenster schließt. |
 
 **Rückgängig** nimmt jede Änderung einzeln zurück: mit dem Pfeil über den Klassen oder mit `Strg+Z`, am
