@@ -91,6 +91,7 @@ export interface UndoState {
     klassenNamen?: Record<string, string>;
     /** Welcher Wurf je Zweig gerade zu sehen ist (siehe DomainState.wuerfe). */
     aktiverWurf?: Record<'R' | 'H', number>;
+    spalten?: Record<string, string>;
     /** Zu welcher geladenen Liste der Stand gehört (siehe DomainState.datenbestand). */
     datenbestand?: number;
 }
@@ -143,6 +144,8 @@ export interface ProjectData {
     spanischAusgleichen?: boolean;
     csvHeaders?: string;
     csvSeparator?: string;
+    /** Unter welcher Überschrift der Liste eine Angabe steht (siehe Spaltennamen in csvParser.ts). */
+    spalten?: Record<string, string>;
     customCapacities?: Record<string, number>;
     /** Anzeigenamen je Klassenschlüssel, z.B. '05G1' -> '5a'. Nur wo vergeben. */
     klassenNamen?: Record<string, string>;

@@ -12,7 +12,7 @@
     let konflikt = $derived(domainState.hasConflict(student));
     let beziehung = $derived(domainState.beziehung(student));
     let gewaehlt = $derived(uiState.gewaehltId === student.id);
-    let passtZurSuche = $derived(student.fullname.toLowerCase().includes(uiState.searchQuery.toLowerCase()));
+    let passtZurSuche = $derived(uiState.passt(student.fullname));
 
     const TON = {
         selbst: 'bg-md-secondary-container text-md-on-secondary-container',

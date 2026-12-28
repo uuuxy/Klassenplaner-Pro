@@ -1,3 +1,5 @@
+import { ladeHerunter } from './dateien';
+import { kurseNachZweig, PROFILE } from './profile';
 import type { DomainState } from './state/domain.svelte';
 import { BOARD_ANSICHTEN, type UIState } from './state/ui.svelte';
 import type { Student } from './types';
@@ -68,13 +70,12 @@ function alsRohdaten(val: unknown): Record<string, string> {
 }
 
 function buildStudent(s: RohSchueler, schulform: string): Student {
-    const isR = schulform === 'R';
     // Für die raw-Felder gilt: ist der Wert nicht gesetzt, wird der aufgelöste Wert
     // als Ausgangsbasis übernommen (Altprojekte kannten die raw-Felder noch nicht).
     const rawOder = (raw: unknown, fallback: unknown) =>
         raw !== undefined ? sauber(raw) : sauber(fallback);
 
-    return {
+    return kurseNachZweig({
         id: typeof s.id === 'number' ? s.id : Number(s.id),
         nachname: sauber(s.nachname, false),
         vorname: sauber(s.vorname, false),
@@ -93,8 +94,8 @@ function buildStudent(s: RohSchueler, schulform: string): Student {
         rawDn1: rawOder(s.rawDn1, s.dn1),
         rawDn2: rawOder(s.rawDn2, s.dn2),
         schulform: schulform,
-        bku: isR ? alsWahrheitswert(s.bku) : false,
-        spanisch: isR ? alsWahrheitswert(s.spanisch) : false,
+        bku: alsWahrheitswert(s.bku),
+        spanisch: alsWahrheitswert(s.spanisch),
         zugewiesenZu: s.zugewiesenZu ? sauber(s.zugewiesenZu, false) : null,
         isLocked: alsWahrheitswert(s.isLocked),
         hasFSP: alsWahrheitswert(s.hasFSP),
@@ -102,7 +103,7 @@ function buildStudent(s: RohSchueler, schulform: string): Student {
         schulzweigempfehlung: s.schulzweigempfehlung ? sauber(s.schulzweigempfehlung, false) : undefined,
         customTags: alsRecord(s.customTags),
         rawData: alsRohdaten(s.rawData)
-    };
+    });
 }
 
 export function repairStudentData(roh: unknown): Student {
@@ -201,6 +202,7 @@ export function saveStateToLocalStorage(domainState: DomainState, uiState: UISta
             settingsH: domainState.settingsH,
             csvHeaders: domainState.csvHeaders,
             csvSeparator: domainState.csvSeparator,
+            spalten: domainState.spalten,
             customCapacities: domainState.customCapacities,
             klassenNamen: domainState.klassenNamen,
             activeTab: uiState.activeTab,
@@ -311,7 +313,7 @@ export function loadStateFromLocalStorage(domainState: DomainState, uiState: UIS
                 domainState.selectedProfile = parsed.selectedProfile;
             } else if (parsed.rawStudentsData && parsed.rawStudentsData.length > 0) {
                 // Legacy state: default to J7
-                domainState.selectedProfile = { id: 'j7', title: 'Jahrgang 7 (R/H)', tags: ['BKU', 'Spanisch'], showGS: false, defaultMaxGym: null, defaultMaxFoe: null };
+                domainState.selectedProfile = PROFILE.j7;
             } else {
                 domainState.selectedProfile = null;
             }
@@ -324,6 +326,7 @@ export function loadStateFromLocalStorage(domainState: DomainState, uiState: UIS
             domainState.fspSplitModeH = parsed.fspSplitModeH ?? parsed.fspSplitMode ?? false;
             domainState.csvHeaders = parsed.csvHeaders ?? '';
             domainState.csvSeparator = parsed.csvSeparator ?? ';';
+            domainState.spalten = parsed.spalten ?? {};
             domainState.customCapacities = parsed.customCapacities ?? {};
             domainState.klassenNamen = parsed.klassenNamen ?? {};
             if (parsed.settingsR) {
@@ -348,9 +351,6 @@ export function loadStateFromLocalStorage(domainState: DomainState, uiState: UIS
             if (['R', 'H'].includes(parsed.activeTab)) uiState.activeTab = parsed.activeTab;
             if (['board', 'dashboard'].includes(parsed.currentView)) uiState.currentView = parsed.currentView;
             if (BOARD_ANSICHTEN.includes(parsed.boardAnsicht)) uiState.boardAnsicht = parsed.boardAnsicht;
-            
-            const names = domainState.rawStudentsData.map(s => s.fullname.toLowerCase());
-            domainState.allNamesInList = new Set(names);
             
             const nachgebessert = uebernehmeKlassen(domainState, parsed.klassen);
             domainState.recalculateRelations();
@@ -398,7 +398,7 @@ export function importProjectData(domainState: DomainState, uiState: UIState, da
         domainState.selectedProfile = data.selectedProfile;
     } else {
         // Legacy project: default to J7
-        domainState.selectedProfile = { id: 'j7', title: 'Jahrgang 7 (R/H)', tags: ['BKU', 'Spanisch'], showGS: false, defaultMaxGym: null, defaultMaxFoe: null };
+        domainState.selectedProfile = PROFILE.j7;
     }
 
     domainState.defaultMaxGym = data.defaultMaxGym ?? 30;
@@ -409,6 +409,7 @@ export function importProjectData(domainState: DomainState, uiState: UIState, da
     domainState.fspSplitModeH = (data as any).fspSplitModeH ?? (data as any).fspSplitMode ?? false;
     domainState.csvHeaders = data.csvHeaders || '';
     domainState.csvSeparator = data.csvSeparator || ';';
+    domainState.spalten = data.spalten ?? {};
     if (data.settingsR) {
         domainState.settingsR = {
             prioritaetWuensche: data.settingsR.prioritaetWuensche ?? 'ausgewogen',
@@ -443,9 +444,6 @@ export function importProjectData(domainState: DomainState, uiState: UIState, da
     domainState.customCapacities = data.customCapacities || {};
     domainState.klassenNamen = data.klassenNamen || {};
 
-    const names = domainState.rawStudentsData.map(s => s.fullname.toLowerCase());
-    domainState.allNamesInList = new Set(names);
-
     uebernehmeKlassen(domainState, data.klassen);
     domainState.recalculateRelations();
     domainState.updateStatus();
@@ -474,23 +472,13 @@ export function exportProjectData(domainState: DomainState) {
         settingsH: snap(domainState.settingsH),
         csvHeaders: domainState.csvHeaders,
         csvSeparator: domainState.csvSeparator,
+        spalten: snap(domainState.spalten),
         customCapacities: snap(domainState.customCapacities),
         klassenNamen: snap(domainState.klassenNamen)
     };
 
-    const jsonString = JSON.stringify(dataToSave, null, 2);
-    const blob = new Blob([jsonString], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    
-    const now = new Date();
-    const dateStr = now.toISOString().split('T')[0];
-    const timeStr = `${String(now.getHours()).padStart(2, '0')}-${String(now.getMinutes()).padStart(2, '0')}`;
-    a.download = `Klassenplanung_${currentProfileId.toUpperCase()}_${dateStr}_${timeStr}.json`;
-    
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    // Datum und Uhrzeit von hier: `toISOString` zählt nach Weltzeit und nennt nach Mitternacht noch den Vortag.
+    const jetzt = new Date(), zwei = (zahl: number) => String(zahl).padStart(2, '0');
+    const wann = [jetzt.getFullYear(), zwei(jetzt.getMonth() + 1), zwei(jetzt.getDate())].join('-') + `_${zwei(jetzt.getHours())}-${zwei(jetzt.getMinutes())}`;
+    ladeHerunter(JSON.stringify(dataToSave, null, 2), `Klassenplanung_${currentProfileId.toUpperCase()}_${wann}.json`, 'application/json');
 }

@@ -19,7 +19,7 @@
     let showBemerkung = $state(false);
 
     /** Es läuft eine Suche, und dieses Kind ist nicht gemeint. */
-    let suchtAnderes = $derived(!student.fullname.toLowerCase().includes(uiState.searchQuery.toLowerCase()));
+    let suchtAnderes = $derived(!uiState.passt(student.fullname));
 
     let hasConflict = $derived(domainState.hasConflict(student));
     let [w1Stand, w2Stand, w3Stand] = $derived(domainState.wunschstand(student));
@@ -63,9 +63,7 @@
         if (student.schulform === 'schwebend' || partner?.schulform === 'schwebend') {
             return { kurz: 'Zweig steht nicht fest', grund: 'Noch nicht zu entscheiden: Der Zweig eines der beiden Kinder steht nicht fest.' };
         }
-        const j5 = domainState.selectedProfile?.id === 'j5';
-        const zweig = partner?.schulform === 'R' ? (j5 ? 'Gymnasium' : 'Realschule') : (j5 ? 'Förderklasse' : 'Hauptschule');
-        return { kurz: 'anderer Zweig', grund: `Unmöglich: Das Wunschkind ist im Zweig ${zweig}.` };
+        return { kurz: 'anderer Zweig', grund: `Unmöglich: Das Wunschkind ist im Zweig ${domainState.zweige[partner?.schulform === 'R' ? 'R' : 'H']}.` };
     }
 
     /** Woher das Kind kommt und was es mitbringt, in einer Zeile. Nichts davon ist ein Signal, also bleibt es grau. */
@@ -127,14 +125,14 @@
 
 {#snippet geschlecht()}
     {#if student.geschlecht === 'M' || student.geschlecht === 'W'}
-        {@const junge = student.geschlecht === 'M'}
+        {const junge = $derived(student.geschlecht === 'M')}
         <span role="img" class="material-symbols-rounded text-[16px] {junge ? 'text-balken-jungen' : 'text-balken-maedchen'}" title={junge ? 'männlich' : 'weiblich'}>{junge ? 'male' : 'female'}</span>
     {/if}
 {/snippet}
 
 {#snippet wunsch(nummer: number, name: string | undefined, stand: Wunschstand | null)}
     {#if name}
-        {@const w = erklaere(name, stand)}
+        {const w = $derived(erklaere(name, stand))}
         <div class="flex items-start gap-1.5" title={w.grund}>
             <span role="img" aria-label={w.grund} class="material-symbols-rounded text-[16px] {w.farbe ?? ''}">{w.icon}</span>
             <span class="min-w-0 wrap-anywhere">
@@ -147,8 +145,8 @@
 
 {#snippet trennung(name: string | undefined)}
     {#if name}
-        {@const zusammen = verletzt(name)}
-        {@const unbekannt = domainState.isUnknownName(name)}
+        {const zusammen = $derived(verletzt(name))}
+        {const unbekannt = $derived(domainState.isUnknownName(name))}
         <div class="flex items-start gap-1.5 {zusammen ? 'text-md-error font-medium' : ''}" title={unbekannt ? UNBEKANNT : undefined}>
             <span aria-hidden="true" class="material-symbols-rounded text-[16px] {unbekannt ? 'text-md-warnung' : ''}">{unbekannt ? 'help' : 'block'}</span>
             <span class="min-w-0 wrap-anywhere">

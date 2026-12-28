@@ -27,6 +27,7 @@ export function beispiel(anzahl = 16): Dokument {
     ds.selectProfile('j7');
     ds.rawStudentsData = Array.from({ length: anzahl }, (_, i) => kind(i + 1));
     ds.csvHeaders = 'Nachname;Bemerkung';
+    ds.spalten = { nachname: 'Nachname' };
     ds.rebuildKlassenFromData();
     return liesZustand(ds);
 }

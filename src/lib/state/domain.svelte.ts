@@ -1,6 +1,7 @@
 import type { Student, Klasse, UndoState, ProjectData, Profile, SchoolFormSettings, Kennzahlen, Wurf } from '../types';
+import { kurseNachZweig, PROFILE, zweignamen } from '../profile';
 import { toastState } from '../toast.svelte';
-import { decodeCSVBuffer, parseCSV, type SpaltenZuordnung } from '../parser/csvParser';
+import { decodeCSVBuffer, parseCSV, type Spaltennamen, type SpaltenZuordnung } from '../parser/csvParser';
 import { resolveStudentName, buildNameIndex } from '../algorithm/nameResolver';
 import { cleanName, tryFixUTF8Garbage, generateStudentKey, zaehleAuf } from '../utils/stringUtils';
 import { secureRandom } from '../utils/mathUtils';
@@ -20,18 +21,12 @@ import {
 import { uiState } from './ui.svelte';
 import type { Anschluss } from './anschluss';
 
-const PROFILES = {
-    J7: { id: 'j7', title: 'Jahrgang 7 (R/H)', tags: ['BKU', 'Spanisch'], showGS: false, defaultMaxGym: null, defaultMaxFoe: null },
-    J5: { id: 'j5', title: 'Jahrgang 5 (Gym/Fö)', tags: ['Bläserklasse', 'Singklasse', 'VM', 'THA'], showGS: true, defaultMaxGym: 30, defaultMaxFoe: 23 }
-};
-
 export class DomainState {
     /** In der Serverfassung die Verbindung zu den anderen, in der Einzeldatei leer. */
     anschluss = $state.raw<Anschluss | null>(null);
 
     rawStudentsData = $state<Student[]>([]);
     klassen = $state<Klasse[]>([]);
-    allNamesInList = $state<Set<string>>(new Set());
     unmatchedWishes = $state<string[]>([]);
     undoStack = $state<UndoState[]>([]);
     /**
@@ -42,6 +37,8 @@ export class DomainState {
     redoStack = $state<UndoState[]>([]);
 
     selectedProfile = $state<Profile | null>(null);
+    /** Wie die beiden Zweige in diesem Jahrgang heißen. */
+    zweige = $derived(zweignamen(this.selectedProfile?.id));
     defaultMaxGym = $state(30);
     defaultMaxFoe = $state(23);
 
@@ -81,6 +78,8 @@ export class DomainState {
     });
     csvHeaders = $state('');
     csvSeparator = $state(';');
+    /** Unter welcher Überschrift der eingelesenen Liste eine Angabe steht. Danach richten sich die Ausgaben. */
+    spalten = $state.raw<Spaltennamen>({});
     customCapacities = $state<Record<string, number>>({});
 
     /**
@@ -235,7 +234,7 @@ export class DomainState {
             return;
         }
         const isJ5 = profileId === 'j5';
-        this.selectedProfile = isJ5 ? PROFILES.J5 : PROFILES.J7;
+        this.selectedProfile = isJ5 ? PROFILE.j5 : PROFILE.j7;
         
         if (isJ5) {
             this.numR = 5;
@@ -300,6 +299,7 @@ export class DomainState {
             customCapacities: $state.snapshot(this.customCapacities),
             klassenNamen: $state.snapshot(this.klassenNamen),
             aktiverWurf: $state.snapshot(this.aktiverWurf),
+            spalten: this.spalten,
             datenbestand: this.datenbestand
         };
     }
@@ -335,6 +335,7 @@ export class DomainState {
         if (zustand.customCapacities) this.customCapacities = zustand.customCapacities;
         this.klassenNamen = zustand.klassenNamen ?? {};
         this.aktiverWurf = zustand.aktiverWurf ?? { R: 0, H: 0 };
+        this.spalten = zustand.spalten ?? {};
         if (zustand.datenbestand !== this.datenbestand) {
             this.verwirfWuerfe();
             this.datenbestand = zustand.datenbestand ?? this.datenbestand;
@@ -358,7 +359,6 @@ export class DomainState {
     baueAbgeleitetes() {
         this.verknuepfeKlassenMitSchuelern();
 
-        this.allNamesInList = new Set(this.rawStudentsData.map(s => s.fullname.toLowerCase()));
         this.recalculateRelations();
         this.updateStatus();
     }
@@ -447,8 +447,8 @@ export class DomainState {
             rawDn1: cleanName(tryFixUTF8Garbage(newStudent.dn1 || "")),
             rawDn2: cleanName(tryFixUTF8Garbage(newStudent.dn2 || "")),
             schulform: newStudent.schulform || "R",
-            bku: (newStudent.schulform || "R") === 'R' ? (newStudent.bku || false) : false,
-            spanisch: (newStudent.schulform || "R") === 'R' ? (newStudent.spanisch || false) : false,
+            bku: newStudent.bku || false,
+            spanisch: newStudent.spanisch || false,
             zugewiesenZu: null,
             isLocked: false,
             hasFSP: newStudent.hasFSP || false,
@@ -458,13 +458,11 @@ export class DomainState {
             rawData: {}
         };
 
-        this.rawStudentsData.push(angaben);
+        this.rawStudentsData.push(kurseNachZweig(angaben));
         // Ab hier mit dem Eintrag aus dem Zustand weiterarbeiten, nicht mit `angaben` –
         // sonst stünde in der Klasse ein zweites Objekt (siehe verknuepfeKlassenMitSchuelern).
         const student = this.rawStudentsData[this.rawStudentsData.length - 1];
 
-        this.allNamesInList.add(student.fullname.toLowerCase());
-        this.allNamesInList = new Set(this.allNamesInList);
 
         // Im Dialog gewählte Klasse: eintragen und fixieren, wie beim Ziehen.
         const wunschKlasse = newStudent.zugewiesenZu
@@ -508,7 +506,6 @@ export class DomainState {
         this.saveUndoState();
         
         const s = this.rawStudentsData[index];
-        const oldFullname = s.fullname;
         
         if (data.nachname !== undefined) s.nachname = cleanName(tryFixUTF8Garbage(data.nachname), false);
         if (data.vorname !== undefined) s.vorname = cleanName(tryFixUTF8Garbage(data.vorname), false);
@@ -533,12 +530,6 @@ export class DomainState {
         if (data.schulzweigempfehlung !== undefined) s.schulzweigempfehlung = cleanName(tryFixUTF8Garbage(data.schulzweigempfehlung), false);
         if (data.customTags !== undefined) s.customTags = { ...s.customTags, ...data.customTags };
 
-        if (oldFullname.toLowerCase() !== s.fullname.toLowerCase()) {
-            this.allNamesInList.delete(oldFullname.toLowerCase());
-            this.allNamesInList.add(s.fullname.toLowerCase());
-            this.allNamesInList = new Set(this.allNamesInList);
-        }
-
         const alteSchulform = s.schulform;
         if (data.schulform !== undefined && data.schulform !== s.schulform) {
             const wasAssigned = s.zugewiesenZu !== null;
@@ -557,11 +548,7 @@ export class DomainState {
             s.schulform = data.schulform;
         }
 
-        // K1-Fix: BKU/Spanisch-Reset NACH dem Schulformwechsel, damit R→H korrekt greift
-        if (s.schulform === 'H') {
-            s.bku = false;
-            s.spanisch = false;
-        }
+        kurseNachZweig(s); // erst nach dem Wechsel des Zweigs
 
         // Klassenzuweisung aus dem Dialog. Der Dialog schickt das Formular
         // vollständig, also auch ein unverändertes zugewiesenZu. Nach einem
@@ -588,7 +575,7 @@ export class DomainState {
         } else if (ziel && !zielPasst && alteSchulform === s.schulform) {
             // Nur bei bewusster Wahl warnen – nach einem Zweigwechsel ist das
             // mitgeschickte alte Ziel kein Benutzerfehler.
-            toastState.add(`Schulform-Konflikt: ${s.fullname} kann nicht in ${ziel.name} eingetragen werden.`, 'error');
+            toastState.add(`Schulform-Konflikt: ${s.fullname} kann nicht in ${this.anzeigeName(ziel.name)} eingetragen werden.`, 'error');
         }
 
         if (s.zugewiesenZu) {
@@ -627,8 +614,6 @@ export class DomainState {
         
         this.saveUndoState();
         const s = this.rawStudentsData[index];
-        this.allNamesInList.delete(s.fullname.toLowerCase());
-        this.allNamesInList = new Set(this.allNamesInList);
         
         if (s.zugewiesenZu) {
             const k = this.klassen.find(kl => kl.name === s.zugewiesenZu);
@@ -826,7 +811,7 @@ export class DomainState {
 
     isUnknownName(name: string): boolean {
         if (!name) return false;
-        return !this.allNamesInList.has(cleanName(name).toLowerCase());
+        return !this.studentByLowerName.has(cleanName(name).toLowerCase());
     }
 
     importProject(data: ProjectData) {
@@ -858,7 +843,7 @@ export class DomainState {
         this.rawStudentsData = result.students;
         this.csvHeaders = result.csvHeaders;
         this.csvSeparator = result.csvSeparator;
-        this.allNamesInList = result.allNamesInList;
+        this.spalten = result.spalten;
         this.fspSplitModeR = false;
         this.fspSplitModeH = false;
 
@@ -868,9 +853,9 @@ export class DomainState {
 
     /** Kinder des Plans, die auf der neuen Liste fehlen und beim Aktualisieren herausfielen. */
     fehlenAufListe(buffer: ArrayBuffer, zuordnung?: SpaltenZuordnung): Student[] {
-        const { students, error } = parseCSV(decodeCSVBuffer(buffer), this.selectedProfile?.tags || [], zuordnung);
+        const liste = parseCSV(decodeCSVBuffer(buffer), this.selectedProfile?.tags || [], zuordnung);
         // Eine unlesbare Liste meldet das Aktualisieren selbst und ändert dabei nichts.
-        return error ? [] : vergleicheListen(this.rawStudentsData, students).fehlen;
+        return liste.error ? [] : vergleicheListen(this.rawStudentsData, this.spalten, liste).fehlen;
     }
 
     smartSyncCSVFromBuffer(buffer: ArrayBuffer, zuordnung?: SpaltenZuordnung) {
@@ -887,36 +872,31 @@ export class DomainState {
         this.saveUndoState();
 
         this.anschluss?.benenne('liste');
-        const { neu, fehlen } = vergleicheListen(this.rawStudentsData, result.students);
+        const { neu, fehlen } = vergleicheListen(this.rawStudentsData, this.spalten, result);
         // Die Verschmelzungsregeln stehen in schuelerSync.ts.
-        this.rawStudentsData = verschmelzeSchueler(this.rawStudentsData, result.students, this.anschluss?.neueId);
+        this.rawStudentsData = verschmelzeSchueler(this.rawStudentsData, this.spalten, result, this.anschluss?.neueId);
         this.csvHeaders = result.csvHeaders;
         this.csvSeparator = result.csvSeparator;
-
-        // Rebuild allNamesInList
-        const names = this.rawStudentsData.map(s => s.fullname.toLowerCase());
-        this.allNamesInList = new Set(names);
+        this.spalten = result.spalten;
 
         // Recalculate relations (friend/separation matches)
         this.recalculateRelations();
 
-        // Sync with class members lists
-        this.klassen.forEach(k => {
-            k.mitglieder = [];
-        });
+        // Wer laut neuer Liste in den anderen Zweig gehört, bliebe sonst in seiner alten Klasse sitzen, sogar fixiert.
+        for (const k of this.klassen) k.mitglieder = [];
         const ohneKlasse: Student[] = [];
-        this.rawStudentsData.forEach(s => {
-            if (s.zugewiesenZu) {
-                const k = this.klassen.find(kl => kl.name === s.zugewiesenZu);
-                if (k) {
-                    k.mitglieder.push(s);
-                } else {
-                    ohneKlasse.push(s);
-                    s.zugewiesenZu = null;
-                    s.isLocked = false;
-                }
+        const gewechselt: Student[] = [];
+        for (const s of this.rawStudentsData) {
+            if (!s.zugewiesenZu) continue;
+            const k = this.klassen.find(kl => kl.name === s.zugewiesenZu);
+            if (k && k.typ === s.schulform) {
+                k.mitglieder.push(s);
+                continue;
             }
-        });
+            (k ? gewechselt : ohneKlasse).push(s);
+            s.zugewiesenZu = null;
+            s.isLocked = false;
+        }
 
         // Neue bzw. (nach dem Sync) nicht zugeordnete Schüler in Klassen einsortieren.
         // Bestehende – ggf. manuelle – Zuweisungen bleiben erhalten. Verhindert, dass
@@ -947,6 +927,13 @@ export class DomainState {
         if (ohneKlasse.length > 0) {
             toastState.add(
                 `Die bisherige Klasse gibt es nicht mehr, deshalb neu verteilt: ${zaehleAuf(ohneKlasse)}.`,
+                'warning',
+                10000
+            );
+        }
+        if (gewechselt.length > 0) {
+            toastState.add(
+                `Laut Liste jetzt in einem anderen Zweig, die alte Klasse passt nicht mehr: ${zaehleAuf(gewechselt)}.`,
                 'warning',
                 10000
             );
@@ -1100,7 +1087,7 @@ export class DomainState {
         const unmatched = new Set<string>();
         this.rawStudentsData.forEach(s => {
             [s.w1, s.w2, s.w3, s.dn1, s.dn2].filter(x => x).forEach(name => {
-                if (!this.allNamesInList.has(name!.toLowerCase())) {
+                if (!this.studentByLowerName.has(name!.toLowerCase())) {
                     unmatched.add(name!);
                 }
             });
@@ -1151,10 +1138,7 @@ export class DomainState {
 
         let classTypeMatches = student.schulform === targetKlasse.typ;
         if (!classTypeMatches) {
-            const isJ5 = this.selectedProfile?.id === 'j5';
-            const sfName = student.schulform === 'R' ? (isJ5 ? 'Gymnasium' : 'Realschule') : (isJ5 ? 'Förderklasse' : 'Hauptschule');
-            const targetSfName = targetKlasse.typ === 'R' ? (isJ5 ? 'Gymnasialklasse' : 'Realschulklasse') : (isJ5 ? 'Förderklasse' : 'Hauptschulklasse');
-            toastState.add(`Schulform-Konflikt: ${student.fullname} (${sfName}) kann nicht in eine ${targetSfName} verschoben werden.`, 'error');
+            toastState.add(`Schulform-Konflikt: ${student.fullname} kann nicht in ${this.anzeigeName(targetKlasse.name)} verschoben werden.`, 'error');
             return;
         }
 
@@ -1292,12 +1276,12 @@ export class DomainState {
     leere() {
         this.rawStudentsData = [];
         this.klassen = [];
-        this.allNamesInList = new Set();
         this.unmatchedWishes = [];
         this.fspSplitModeR = false;
         this.fspSplitModeH = false;
         uiState.searchQuery = '';
         this.csvHeaders = '';
+        this.spalten = {};
         this.selectedProfile = null;
         // Manuell gesetzte Klassenkapazitäten gehörten zum alten Jahrgang und würden sich
         // sonst beim nächsten Import als "Geisterwerte" auf gleichnamige Klassen legen.

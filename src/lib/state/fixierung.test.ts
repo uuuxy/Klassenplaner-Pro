@@ -48,7 +48,6 @@ describe('Fixieren nach einer Verteilung', () => {
             ...Array.from({ length: 60 }, (_, i) => mk(i + 1)),
             ...Array.from({ length: 20 }, (_, i) => mk(i + 101, { schulform: 'H' }))
         ];
-        state.allNamesInList = new Set(state.rawStudentsData.map(s => s.fullname.toLowerCase()));
         wuerfeln();
     });
     afterEach(() => vi.useRealTimers());

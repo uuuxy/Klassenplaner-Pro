@@ -31,7 +31,7 @@ export function getLevenshteinDistance(a: string, b: string): number {
  * O(n²) pro recalculateRelations()-Lauf, und der läuft bei JEDER Schüleränderung.
  * Der Index wird einmal pro Lauf gebaut und über `resolveStudentName` weitergereicht.
  */
-export interface NameIndex {
+interface NameIndex {
     /** Kleingeschriebener Vollname → Schüler in Listenreihenfolge (für Exact-Match). */
     byLowerName: Map<string, Student[]>;
     /** Schulform → vorbereitete Einträge (Tokens bereits zerlegt). */

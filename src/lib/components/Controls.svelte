@@ -12,17 +12,8 @@
 
     /** Suchtreffer im Zweig: Wer im anderen sucht, sieht hier, dass er dort fündig wird. */
     function treffer(typ: 'R' | 'H'): number {
-        const suche = uiState.searchQuery.trim().toLowerCase();
-        return suche ? domainState.rawStudentsData.filter(s => s.schulform === typ && s.fullname.toLowerCase().includes(suche)).length : 0;
+        return uiState.suchworte.length > 0 ? domainState.rawStudentsData.filter(s => s.schulform === typ && uiState.passt(s.fullname)).length : 0;
     }
-
-    let branchLabels = $derived.by(() => {
-        const isJ5 = domainState.selectedProfile?.id === 'j5';
-        return {
-            R: isJ5 ? 'Gymnasium' : 'Realschule',
-            H: isJ5 ? 'Förderklasse' : 'Hauptschule'
-        };
-    });
 
     // Weicht eine Verteilungs-Einstellung vom Standard ab, bekommt der
     // Einstellungen-Knopf einen Punkt - so bleibt die Abweichung sichtbar,
@@ -44,7 +35,7 @@
     <Knopfgruppe name="Schulzweig" class="mr-1">
         {#each ['R', 'H'] as const as typ (typ)}
             <button type="button" aria-pressed={uiState.activeTab === typ} onclick={() => uiState.activeTab = typ}>
-                {branchLabels[typ]}
+                {domainState.zweige[typ]}
                 {#if treffer(typ) > 0}
                     <span class="min-w-4 px-1 rounded-md-full bg-md-primary text-md-on-primary text-label-small" title="Suchtreffer">{treffer(typ)}</span>
                 {/if}

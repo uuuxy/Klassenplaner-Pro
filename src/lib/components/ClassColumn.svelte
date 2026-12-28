@@ -2,13 +2,13 @@
     import type { Klasse } from '../types';
     import { uiState } from '../state/index';
     import { ablageziel } from '../state/ziehen';
+    import { nachName } from '../utils/reihenfolge';
     import KlassenKopf from './KlassenKopf.svelte';
     import StudentCard from './StudentCard.svelte';
 
     let { klasse }: { klasse: Klasse } = $props();
 
-    let sortiert = $derived([...klasse.mitglieder].sort((a, b) =>
-        a.nachname.localeCompare(b.nachname, 'de') || a.vorname.localeCompare(b.vorname, 'de')));
+    let sortiert = $derived([...klasse.mitglieder].sort(nachName));
     let zieltHierher = $state(false);
     let kompakt = $derived(uiState.boardAnsicht === 'kompakt');
 </script>

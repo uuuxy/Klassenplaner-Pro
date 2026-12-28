@@ -1,4 +1,5 @@
 import { secureRandom } from '../utils/mathUtils';
+import { nachSchluessel } from '../utils/reihenfolge';
 import type { Student, Klasse, SchoolFormSettings } from '../types';
 import { MAX_BKU_PER_CLASS } from '../types';
 import { addToMap, getFromMap } from './namensIndex';
@@ -29,7 +30,7 @@ function ortsgebundeneZuerst(a: Student, b: Student): number {
     return gebunden(b) - gebunden(a);
 }
 
-export function runSinglePass(
+function runSinglePass(
     scope: 'ALL' | 'R' | 'H',
     targetKlassenArray: Klasse[],
     rawStudentsData: Student[],
@@ -396,7 +397,7 @@ export function shuffleAndDistribute(
     }
 
 
-    targetKlassenArray.sort((a, b) => a.name.localeCompare(b.name));
+    targetKlassenArray.sort(nachSchluessel);
 
     const rahmen = erstelleRahmen(rawStudentsData, { settingsR, settingsH, fspSplitModeR, fspSplitModeH, profile });
     const { grundschuleGroups, nameMap } = rahmen;

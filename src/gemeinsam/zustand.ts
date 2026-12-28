@@ -27,9 +27,9 @@ const PLAN = [
     'csvHeaders', 'csvSeparator', 'numR', 'numH', 'fspSplitModeR', 'fspSplitModeH', 'defaultMaxGym', 'defaultMaxFoe'
 ] as const;
 
-/** Angaben, die der Plan je Klasse oder je Einstellung führt: `platz:07R1`, `settingsR:strengesBkuLimit`. */
+/** Angaben, die der Plan je Klasse, Einstellung oder Spalte führt: `platz:07R1`, `settingsR:strengesBkuLimit`, `spalte:vorname`. */
 const SAMMLUNGEN = {
-    settingsR: 'settingsR', settingsH: 'settingsH', platz: 'customCapacities', name: 'klassenNamen', aktiverWurf: 'aktiverWurf'
+    settingsR: 'settingsR', settingsH: 'settingsH', platz: 'customCapacities', name: 'klassenNamen', aktiverWurf: 'aktiverWurf', spalte: 'spalten'
 } as const;
 
 // ── Zustand → Dokument ────────────────────────────────────────────────────────

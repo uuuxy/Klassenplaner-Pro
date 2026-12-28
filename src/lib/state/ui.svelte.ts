@@ -1,3 +1,4 @@
+import { enthaelt, inWorte } from '../suche';
 import type { Student } from '../types';
 
 export const BOARD_ANSICHTEN = ['uebersicht', 'ausfuehrlich', 'kompakt'] as const;
@@ -5,6 +6,10 @@ export type BoardAnsicht = (typeof BOARD_ANSICHTEN)[number];
 
 export class UIState {
     searchQuery = $state('');
+    /** Was gesucht wird, in einzelnen Worten. Leer, solange niemand sucht. */
+    suchworte = $derived(inWorte(this.searchQuery));
+    /** Ist dieser Name gemeint? Ohne Suche sind es alle. */
+    passt = (name: string) => enthaelt(name, this.suchworte);
     activeTab = $state<'R' | 'H'>('R');
     hoveredStudent = $state<Student | null>(null);
     currentView = $state<'board' | 'dashboard'>('board');

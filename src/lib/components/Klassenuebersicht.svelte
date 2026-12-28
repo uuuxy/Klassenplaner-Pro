@@ -2,6 +2,7 @@
     import type { Klasse } from '../types';
     import { uiState, domainState } from '../state/index';
     import { ablageziel } from '../state/ziehen';
+    import { nachName } from '../utils/reihenfolge';
     import KlassenKopf from './KlassenKopf.svelte';
     import UebersichtSeite from './UebersichtSeite.svelte';
     import UebersichtZeile from './UebersichtZeile.svelte';
@@ -18,8 +19,7 @@
     let zielKlasse = $state<string | null>(null);
     let groessteKlasse = $derived(Math.max(1, ...klassen.map(k => k.mitglieder.length)));
 
-    const sortiert = (k: Klasse) => [...k.mitglieder].sort((a, b) =>
-        a.nachname.localeCompare(b.nachname, 'de') || a.vorname.localeCompare(b.vorname, 'de'));
+    const sortiert = (k: Klasse) => [...k.mitglieder].sort(nachName);
 
     function tastatur(e: KeyboardEvent) {
         if (e.key === 'Escape' && !uiState.isEditorOpen) uiState.gewaehltId = null;

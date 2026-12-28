@@ -1,6 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import * as XLSX from 'xlsx-js-style';
-import { baueMappe, downloadMultiSheetXLSX, richteDruckEin, xlsxBufferToCSV } from './excelUtils';
+import { baueMappe, richteDruckEin, xlsxBufferToCSV } from './excelUtils';
 
 describe('excelUtils.ts tests', () => {
     it('converts basic excel structure to CSV string correctly', () => {
@@ -91,84 +91,6 @@ describe('excelUtils.ts tests', () => {
         it('liest sich wieder ein wie jede andere Liste', () => {
             const csv = xlsxBufferToCSV(baueMappe([{ name: 'A', rows: klassen([2]), spaltenJeKlasse: 3 }]).buffer);
             expect(csv).toContain('Kind1;x');
-        });
-    });
-
-    // Übernommen aus PR #108: der Download-Pfad war bisher ungetestet. Er ist reine
-    // DOM-Arbeit (Blob anlegen, <a> erzeugen, klicken, aufräumen) und lässt sich nur
-    // über Mocks prüfen – die Reihenfolge ist aber wichtig: ohne appendChild vor click()
-    // löst Safari den Download nicht aus, ohne revokeObjectURL leckt die Blob-URL.
-    describe('Download-Funktionen', () => {
-        const MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-
-        let createObjectURLMock: ReturnType<typeof vi.fn>;
-        let revokeObjectURLMock: ReturnType<typeof vi.fn>;
-        let clickMock: ReturnType<typeof vi.fn>;
-        let appendChildSpy: ReturnType<typeof vi.spyOn>;
-        let removeChildSpy: ReturnType<typeof vi.spyOn>;
-        let ankerElement: { href: string; download: string; click: ReturnType<typeof vi.fn> };
-        let originalBlob: typeof Blob;
-        let originalCreateObjectURL: typeof URL.createObjectURL;
-        let originalRevokeObjectURL: typeof URL.revokeObjectURL;
-
-        beforeEach(() => {
-            originalBlob = globalThis.Blob;
-            globalThis.Blob = vi.fn().mockImplementation(function (
-                this: Record<string, unknown>, content: unknown, options: unknown
-            ) {
-                this.content = content;
-                this.options = options;
-            }) as unknown as typeof Blob;
-
-            originalCreateObjectURL = globalThis.URL.createObjectURL;
-            originalRevokeObjectURL = globalThis.URL.revokeObjectURL;
-            createObjectURLMock = vi.fn().mockReturnValue('blob:test-url');
-            revokeObjectURLMock = vi.fn();
-            globalThis.URL.createObjectURL = createObjectURLMock as unknown as typeof URL.createObjectURL;
-            globalThis.URL.revokeObjectURL = revokeObjectURLMock as unknown as typeof URL.revokeObjectURL;
-
-            clickMock = vi.fn();
-            ankerElement = { href: '', download: '', click: clickMock };
-
-            // In der Node-Testumgebung gibt es kein document – minimal nachbilden.
-            if (typeof globalThis.document === 'undefined') {
-                (globalThis as { document?: unknown }).document = {
-                    createElement: vi.fn(),
-                    body: { appendChild: vi.fn(), removeChild: vi.fn() }
-                };
-            }
-
-            vi.spyOn(globalThis.document, 'createElement')
-                .mockReturnValue(ankerElement as unknown as HTMLElement);
-            appendChildSpy = vi.spyOn(globalThis.document.body, 'appendChild')
-                .mockImplementation((() => null) as never);
-            removeChildSpy = vi.spyOn(globalThis.document.body, 'removeChild')
-                .mockImplementation((() => null) as never);
-        });
-
-        afterEach(() => {
-            globalThis.Blob = originalBlob;
-            globalThis.URL.createObjectURL = originalCreateObjectURL;
-            globalThis.URL.revokeObjectURL = originalRevokeObjectURL;
-            vi.restoreAllMocks();
-        });
-
-        it('downloadMultiSheetXLSX verarbeitet mehrere Blätter samt Formatierung', () => {
-            downloadMultiSheetXLSX([
-                { name: 'Blatt1', rows: [['K1'], ['W1']] },
-                { name: 'Blatt2', rows: [['K2'], ['W2']], styles: [{ cell: 'A1', style: {} }] }
-            ], 'test-multi.xlsx');
-
-            expect(globalThis.Blob).toHaveBeenCalled();
-            expect((globalThis.Blob as unknown as { mock: { calls: unknown[][] } }).mock.calls[0][1])
-                .toEqual({ type: MIME });
-
-            expect(document.createElement).toHaveBeenCalledWith('a');
-            expect(ankerElement.download).toBe('test-multi.xlsx');
-            expect(appendChildSpy).toHaveBeenCalled();
-            expect(clickMock).toHaveBeenCalled();
-            expect(removeChildSpy).toHaveBeenCalled();
-            expect(revokeObjectURLMock).toHaveBeenCalledWith('blob:test-url');
         });
     });
 });

@@ -34,7 +34,6 @@ beforeEach(() => {
     ];
     alle.forEach((s, i) => { s.w1 = alle[(i * 7 + 3) % 60].fullname; });
     state.rawStudentsData = alle;
-    state.allNamesInList = new Set(alle.map(s => s.fullname.toLowerCase()));
     uiState.activeTab = 'R';
     uiState.hoveredStudent = null;
     uiState.gewaehltId = null;

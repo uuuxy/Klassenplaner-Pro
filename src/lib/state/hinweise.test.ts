@@ -15,7 +15,6 @@ function mk(id: number, name: string, zugewiesenZu: string | null, opts: Partial
 function setze(alle: Student[], klassen: [name: string, max: number][]) {
     domainState.selectProfile('j7');
     domainState.rawStudentsData = alle;
-    domainState.allNamesInList = new Set(alle.map(s => s.fullname.toLowerCase()));
     domainState.klassen = klassen.map(([name, max]) => ({ name, typ: name[2], max, targetSpan: 0, mitglieder: [] }));
     domainState.klassen.forEach(k => k.mitglieder.push(...domainState.rawStudentsData.filter(s => s.zugewiesenZu === k.name)));
 }

@@ -171,7 +171,7 @@ export function findeProfilkinderAmFalschenPlatz(
     return gefunden;
 }
 
-export interface Kapazitaetsbedarf {
+interface Kapazitaetsbedarf {
     typ: string;
     zweig: string;
     /** Belegung in Plätzen – FSP-Schüler zählen doppelt. */

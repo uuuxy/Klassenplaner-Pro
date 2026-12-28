@@ -11,13 +11,18 @@ du mit der Maus auf einem Zeichen oder Knopf stehen, erklärt es sich selbst.
    sind alle Kinder schon einmal verteilt.
 3. **Neu würfeln**, so oft du magst. Jeder Wurf ist ein anderer Vorschlag.
 4. **Nachbessern.** Zieh ein Kind in eine andere Klasse, oder klick es an und nimm einen der
-   Vorschläge. Was du von Hand setzt, bleibt beim nächsten Würfeln stehen.
+   Vorschläge. Mit dem Finger hältst du es zum Ziehen kurz gedrückt. Was du von Hand setzt, bleibt
+   beim nächsten Würfeln stehen.
 5. **Drucken oder ausgeben**, im Menü oben rechts (drei Punkte).
 
 Die Liste braucht nur Nachnamen und Vornamen. Alles andere darf fehlen: Geschlecht, bisherige Klasse,
 Schulzweig, drei Wünsche, zwei Trennungen, Förderschwerpunkt, Bekenntnisunterricht, Spanisch,
 Grundschule, Bläser- und Singklasse. Weitere Spalten stören nicht und stehen später wieder in der Liste
 für LUSD und LANIS.
+
+**Kommt später eine neue Liste,** lädst du sie im Menü mit „Schülerliste laden“ und nimmst **Aktualisieren**.
+Übernommen wird, was sich auf der Liste geändert hat. Klassen, Fixierungen und was du von Hand eingetragen
+hast, bleiben.
 
 ## Speichern
 
@@ -124,6 +129,9 @@ Alles steht im Menü oben rechts.
 - **Klassenlisten für Excel:** alle Klassen nebeneinander, für jeden Zweig eine Tabelle. Welche Spalten
   hineinkommen, wählst du vorher aus. Gedruckt kommt auch hier jede Klasse auf ein eigenes Blatt.
 - **Liste für LUSD und LANIS:** eine CSV-Datei mit allen Spalten deiner Liste und der neuen Klasse.
+
+Überall steht der Stand des Plans: Was du im Programm berichtigt hast und welche Kinder du hinzugefügt
+hast, kommt mit heraus.
 
 ## Gemeinsam bearbeiten
 

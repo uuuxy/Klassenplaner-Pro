@@ -4,6 +4,7 @@
     import type { Wunschstand } from '../algorithm/wunschstand';
     import { mehrzahl } from '../utils/stringUtils';
     import type { Klasse, Student } from '../types';
+    import { nachName } from '../utils/reihenfolge';
 
     /**
      * Druckansicht.
@@ -19,19 +20,10 @@
      */
 
     let isJ5 = $derived(domainState.selectedProfile?.id === 'j5');
-    let branchLabel = $derived(
-        uiState.activeTab === 'R'
-            ? (isJ5 ? 'Gymnasium' : 'Realschule')
-            : (isJ5 ? 'Förderklasse' : 'Hauptschule')
-    );
+    let branchLabel = $derived(domainState.zweige[uiState.activeTab]);
     let klassen = $derived(domainState.klassen.filter(k => k.typ === uiState.activeTab));
 
-    function sortiert(k: Klasse): Student[] {
-        return [...k.mitglieder].sort((a, b) => {
-            const n = a.nachname.localeCompare(b.nachname, 'de');
-            return n !== 0 ? n : a.vorname.localeCompare(b.vorname, 'de');
-        });
-    }
+    const sortiert = (k: Klasse): Student[] => [...k.mitglieder].sort(nachName);
 
     /** Merkmale als kurze Kürzel - auf Papier zählt Kompaktheit. */
     function merkmale(s: Student): string {
@@ -88,7 +80,7 @@
 
 <div class="hidden print:block" bind:this={ansicht}>
     {#each klassen as k (k.name)}
-        {@const schueler = sortiert(k)}
+        {const schueler = $derived(sortiert(k))}
         {#if schueler.length > 0}
             <table class="druck-tabelle">
                 <thead>
@@ -118,8 +110,8 @@
                 </thead>
                 <tbody>
                     {#each schueler as s, i (s.id)}
-                        {@const staende = domainState.wunschstand(s)}
-                        {@const konflikt = domainState.hasConflict(s)}
+                        {const staende = $derived(domainState.wunschstand(s))}
+                        {const konflikt = $derived(domainState.hasConflict(s))}
                         <tr class={konflikt ? 'zeile-konflikt' : ''}>
                             <td class="sp-nr">{i + 1}</td>
                             <td class="sp-name"><strong>{s.nachname}</strong>, {s.vorname}</td>
@@ -128,7 +120,7 @@
                             <td class="sp-merkmale">{merkmale(s)}</td>
                             <td class="sp-wuensche">
                                 {#each [s.w1, s.w2, s.w3] as wunsch, nr}
-                                    {@const stand = staende[nr]}
+                                    {const stand = $derived(staende[nr])}
                                     {#if wunsch}<span class="wunsch">{wunsch}{stand ? ZEICHEN[stand] : ''}</span>{/if}
                                 {/each}
                                 {#if s.dn1 || s.dn2}

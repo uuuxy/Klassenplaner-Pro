@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { parseCSV, decodeCSVBuffer } from './csvParser';
+import { parseCSV, decodeCSVBuffer, erkenneSpalten } from './csvParser';
 
 describe('csvParser.ts tests', () => {
 
@@ -460,6 +460,36 @@ describe('csvParser.ts tests', () => {
 });
 
 describe('Geschlecht-Erkennung', () => {
+    it('rät keine Spalte, die eine Anschrift oder schon etwas anderes ist', () => {
+        const lies = (kopf: string, zeile: string) => {
+            const { spalten, students: [s] } = parseCSV(`${kopf}\n${zeile}`, ['BKU', 'Spanisch']);
+            return { spalten, s, geraten: erkenneSpalten(kopf.split(';'), ['BKU', 'Spanisch']).geraten };
+        };
+        // Straße und Postleitzahl standen einmal als erster Wunsch im Plan. Anschriften kommen nie herein.
+        const mitAnschrift = lies('Nachname;Vorname;Geschlecht;Klasse;Straße;PLZ;Ort;Telefon', 'Ahorn;Mia;w;6a;Musterweg 5;12345;Musterstadt;0123');
+        expect(JSON.stringify(mitAnschrift.s)).not.toMatch(/Muster|123/);
+        expect(mitAnschrift.geraten).toEqual([]);
+
+        const ohneKlasse = lies('Nachname;Vorname;Geschlecht;Wunsch 1', 'Ahorn;Mia;w;Birke Tom');
+        expect([ohneKlasse.s.alteKlasse, ohneKlasse.s.w1, ohneKlasse.geraten]).toEqual(['', 'Birke Tom', []]);
+
+        // Ein Wunsch in zwei Spalten ist eine Angabe: Bleibt eine übrig, ist sie auch keiner.
+        expect(lies('Nachname;Vorname;Geschlecht;Klasse;Straße;Konfession', 'Ahorn;Mia;w;6a;Musterweg 5;ev').s.w1).toBe('');
+        // Ohne eine solche Spalte bleibt es beim Raten, das Fenster beim Einlesen fragt danach.
+        expect(lies('Nachname;Vorname;Geschlecht;Klasse;Freund;Rufname', 'Ahorn;Mia;w;6a;Birke;Tom')).toMatchObject({ s: { w1: 'Birke Tom' }, geraten: ['w1Name', 'w1Vorname'] });
+    });
+
+    it.each([
+        ['Name;Klasse;Geschlecht', '"Ahorn, Mia";6a;w'],
+        ['Name;Klasse;Geschlecht', 'Ahorn Mia;6a;w'],
+        ['Klasse;Nachname, Vorname;Geschlecht', '6a;"Ahorn, Mia";w'],
+        ['Kind;Klasse;Geschlecht', '"Ahorn, Mia";6a;w'],
+        ['Nachname, Vorname;Klasse;Geschlecht', '"Ahorn, Mia";6a;w']
+    ])('liest beide Namen aus einer Spalte: %s', (kopf, zeile) => {
+        const { students: [s] } = parseCSV(`${kopf}\n${zeile}`, ['BKU', 'Spanisch']);
+        expect([s.nachname, s.vorname, s.fullname, s.alteKlasse, s.geschlecht]).toEqual(['Ahorn', 'Mia', 'Ahorn Mia', '6a', 'W']);
+    });
+
     it('markiert geratenes Geschlecht, wenn keine Spalte vorhanden ist', () => {
         // Keine Geschlechts-Spalte -> Ableitung aus der Endung des Vornamens.
         const csv = 'Nachname;Vorname\nMüller;Andrea\nSchmidt;Ben\n';
@@ -483,5 +513,17 @@ describe('Geschlecht-Erkennung', () => {
         expect(andrea.geschlechtGeraten).toBe(false);
         expect(ben.geschlecht).toBe('W');
         expect(ben.geschlechtGeraten).toBe(false);
+    });
+});
+
+describe('Trennzeichen', () => {
+    it('hält Kommas in den Überschriften nicht für das Trennzeichen', () => {
+        const mitKomma = 'Name, Vorname;Wunsch 1 (Name, Vorname);Wunsch 2 (Name, Vorname)';
+        expect(parseCSV(`${mitKomma}\nAhorn, Mia;Birke, Tom;\nBirke, Tom;;`, [], {
+            ...erkenneSpalten(mitKomma.split(';')), vorname: 0
+        }).students.map(s => [s.nachname, s.vorname, s.rawW1])).toEqual([['Ahorn', 'Mia', 'Tom Birke'], ['Birke', 'Tom', '']]);
+        expect(parseCSV('Nachname,Vorname,"Bemerkung; frei"\nAhorn,Mia,"a;b"').students[0].rawData).toEqual({
+            Nachname: 'Ahorn', Vorname: 'Mia', 'Bemerkung; frei': 'a;b'
+        });
     });
 });

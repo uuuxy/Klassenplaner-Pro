@@ -39,7 +39,7 @@ const PAUSEN = [300, 1000, 2000, 5000];
 /** Der Server meldet sich alle zehn Sekunden (`pulsTakt`). Bleibt es länger still, ist die Leitung tot. */
 const STILLE = 25_000;
 
-export interface Empfang {
+interface Empfang {
     nachricht(n: Nachricht): void;
     /** Die Leitung ist weg. Neue Versuche laufen schon. */
     getrennt(): void;

@@ -10,54 +10,18 @@
   import Kachel from './lib/components/Kachel.svelte';
   import Kopfleiste from './lib/components/Kopfleiste.svelte';
   import ThemeSchalter from './lib/components/ThemeSchalter.svelte';
-  import ImportAssistent from './lib/components/ImportAssistent.svelte';
+  import Einlesen from './lib/components/Einlesen.svelte';
   import ConfirmModal from './lib/components/ConfirmModal.svelte';
   import Herkunft from './lib/components/Herkunft.svelte';
-  import { analysiereDatei, decodeCSVBuffer, type SpaltenZuordnung } from './lib/parser/csvParser';
   import Toast from './lib/components/Toast.svelte';
   import StudentEditorModal from './lib/components/StudentEditorModal.svelte';
   import { uiState, domainState } from './lib/state/index';
-  import { liesProjektdatei, liesSchuelerliste } from './lib/dateien';
+  import { jahrgang } from './lib/profile';
   import { toastState } from './lib/toast.svelte';
   import { pruefeAnderesFenster } from './lib/persistence';
 
-  // $state, weil die Komponente durch die Runes unten im Runes-Modus läuft und
-  // bind:this-Referenzen dort reaktiv deklariert sein müssen.
-  let emptyFileInput = $state<HTMLInputElement>();
-  let emptyProjectInput = $state<HTMLInputElement>();
-
-  // Import-Assistent für den Erstimport (leerer Startbildschirm).
-  let showAssistent = $state(false);
-  let analyse = $state<ReturnType<typeof analysiereDatei> | null>(null);
-  let pendingBuffer = $state<ArrayBuffer | null>(null);
-
-  async function handleFile(e: Event) {
-      const input = e.target as HTMLInputElement;
-      const datei = input.files?.[0];
-      input.value = ''; // sonst löst dieselbe Datei beim zweiten Mal nichts aus
-      const inhalt = datei && await liesSchuelerliste(datei);
-      if (!inhalt) return;
-
-      // Nicht sofort importieren: erst die erkannte Spaltenzuordnung zeigen.
-      pendingBuffer = inhalt;
-      analyse = analysiereDatei(decodeCSVBuffer(inhalt), domainState.selectedProfile?.tags ?? []);
-      showAssistent = true;
-  }
-
-  function fuehreImportAus(zuordnung: SpaltenZuordnung) {
-      showAssistent = false;
-      if (pendingBuffer) domainState.importCSVFromBuffer(pendingBuffer, zuordnung);
-      pendingBuffer = null;
-      analyse = null;
-  }
-
-  async function handleProjectImport(e: Event) {
-      const input = e.target as HTMLInputElement;
-      const datei = input.files?.[0];
-      input.value = '';
-      const projekt = datei && await liesProjektdatei(datei, domainState.selectedProfile?.id);
-      if (projekt) domainState.importProject(projekt);
-  }
+  // $state, weil der Startbildschirm und mit ihm dieser Baustein kommt und geht.
+  let einlesen = $state<ReturnType<typeof Einlesen>>();
 
   /**
    * Wer mitten im Tippen schliesst, soll auch das letzte Feld gespeichert haben. Das Feld nur zu
@@ -139,7 +103,7 @@
     <StatsPanel />
   {/if}
 {:else}
-  <Kopfleiste zusatz={domainState.selectedProfile ? (domainState.selectedProfile.id === 'j5' ? 'Jahrgang 5' : 'Jahrgang 7') : ''}>
+  <Kopfleiste zusatz={domainState.selectedProfile ? jahrgang(domainState.selectedProfile.id) : ''}>
     {#snippet rechts()}
       {#if domainState.anschluss}<domainState.anschluss.Kopf />{/if}
       <ThemeSchalter />
@@ -163,14 +127,14 @@
             ? 'Lade die Schülerliste aus Excel oder als CSV. Danach steht sie sofort für alle bereit, die diesen Plan bearbeiten.'
             : 'Lade eine Schülerliste aus Excel oder als CSV, oder öffne einen gesicherten Plan. Alle Daten bleiben auf diesem Rechner.'}
         </p>
-        <input type="file" accept=".csv,.xlsx,.xls" class="hidden" bind:this={emptyFileInput} onchange={handleFile}>
-        <input type="file" accept=".json" class="hidden" bind:this={emptyProjectInput} onchange={handleProjectImport}>
+        <!-- Gehört zum Startbildschirm und geht mit ihm: Lädt jemand anders inzwischen eine Liste, soll diese sie nicht ersetzen. -->
+        <Einlesen bind:this={einlesen} />
         <div class="flex flex-wrap justify-center gap-2">
-          <button type="button" class="knopf voll" onclick={() => emptyFileInput?.click()}>
+          <button type="button" class="knopf voll" onclick={() => einlesen?.waehleListe()}>
             <span aria-hidden="true" class="material-symbols-rounded">upload_file</span>Schülerliste laden
           </button>
           {#if domainState.darfEinteilen}
-            <button type="button" class="knopf rand" onclick={() => emptyProjectInput?.click()}>
+            <button type="button" class="knopf rand" onclick={() => einlesen?.waehlePlan()}>
               <span aria-hidden="true" class="material-symbols-rounded">folder_open</span>Plan aus Datei öffnen
             </button>
           {/if}
@@ -185,18 +149,6 @@
     <div class="mt-10"><Herkunft /></div>
   </main>
 {/if}
-
-<!-- In der Serverfassung kann jemand anders schneller sein: Dann liegt schon eine Liste da, und diese hier wischte sie weg. -->
-<ImportAssistent
-  show={showAssistent && !domainState.isDataLoaded}
-  headers={analyse?.headers ?? []}
-  vorschau={analyse?.vorschau ?? []}
-  zeilen={analyse?.zeilen ?? 0}
-  zuordnung={analyse?.zuordnung!}
-  profileTags={domainState.selectedProfile?.tags ?? []}
-  onConfirm={fuehreImportAus}
-  onCancel={() => { showAssistent = false; pendingBuffer = null; analyse = null; }}
-/>
 
 {#if uiState.isEditorOpen}
   <StudentEditorModal />

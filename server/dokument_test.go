@@ -172,12 +172,16 @@ func TestSekretariatPflegtNurDieListe(t *testing.T) {
 	neu := eintrag{"nachname": "Bauer", "vorname": "Emil", feldZweig: "R", feldKlasse: nil, feldFest: false}
 	inKlasse := eintrag{"nachname": "Bauer", "vorname": "Emil", feldZweig: "R", feldKlasse: "R1"}
 	erlaubt := map[string][]teil{
-		"Name":                {feld("1", "nachname", "Kaya", "Kaya-Yıldız")},
-		"Wunsch":              {feld("1", "rawW1", "", "Demir, Elif")},
-		"neues Kind":          {{Bereich: bereichKind, ID: "9", Neu: neu}},
-		"Kind löschen":        {{Bereich: bereichKind, ID: "1"}},
-		"Zweigwechsel":        {feld("2", feldZweig, "R", "H"), feld("2", feldKlasse, "R2", nil), feld("2", feldFest, true, false)},
-		"Spalten der Tabelle": {{Bereich: bereichPlan, ID: bereichPlan, Feld: "csvHeaders", Neu: "Name;Vorname"}},
+		"Name":         {feld("1", "nachname", "Kaya", "Kaya-Yıldız")},
+		"Wunsch":       {feld("1", "rawW1", "", "Demir, Elif")},
+		"neues Kind":   {{Bereich: bereichKind, ID: "9", Neu: neu}},
+		"Kind löschen": {{Bereich: bereichKind, ID: "1"}},
+		"Zweigwechsel": {feld("2", feldZweig, "R", "H"), feld("2", feldKlasse, "R2", nil), feld("2", feldFest, true, false)},
+		"Spalten der Tabelle": {
+			{Bereich: bereichPlan, ID: bereichPlan, Feld: "csvHeaders", Neu: "Name;Vorname"},
+			{Bereich: bereichPlan, ID: bereichPlan, Feld: "spalte:nachname", Neu: "Name"},
+			{Bereich: bereichPlan, ID: bereichPlan, Feld: "spalte:merkmal:Bläserklasse", Neu: "Bläser"},
+		},
 	}
 	for was, teile := range erlaubt {
 		if _, _, err := klein().uebernimm(teile, false, sekretariat()); err != nil {

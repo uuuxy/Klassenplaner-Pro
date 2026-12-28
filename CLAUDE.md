@@ -24,7 +24,7 @@ J5-Profil. Für die Anzeige werden daraus „Gymnasium" und „Förderklasse".
 | `npm run verify` | Typprüfung, Tests und Bau beider Fassungen, braucht Go – **vor jedem Commit** |
 | `npm test` | nur die Tests der Oberfläche |
 | `npm run build` | erzeugt `dist/Klassenplaner-Pro.html` |
-| `npm run durchlauf` | fährt die gebaute App im Browser durch und prüft Icons, Kontraste, Speichern und Druck |
+| `npm run durchlauf` | fährt die gebaute App im Browser durch und prüft Icons, Kontraste, Speichern, Druck und das Ziehen mit dem Finger |
 | `npm run probe` | startet die Serverfassung zum Ausprobieren auf <http://localhost:8095>, Anmeldename `admin`, Passwort `probe` |
 | `docker compose -f docker-compose.local.yml up -d --build` | dasselbe im Container, ohne Node und Go auf dem Rechner |
 | `npm run test:server` | nur `go vet` und die Tests des Servers |
@@ -102,7 +102,10 @@ src/
       nameResolver.ts     Tippfehler in Wunschnamen auflösen
     parser/csvParser.ts   Spaltenerkennung und Einlesen
     persistence.ts        Speichern im Browser, Projektdatei laden und speichern
-    dateien.ts            ausgewählte Dateien einlesen, mit verständlichen Meldungen
+    dateien.ts            ausgewählte Dateien einlesen, mit verständlichen Meldungen, und fertige anbieten
+    ausgabe.ts            Klassenlisten für Excel, Liste für LUSD und LANIS
+    profile.ts            die beiden Jahrgänge und wie ihre Zweige heißen
+    suche.ts              wann ein Name zur Suche passt
     fokus.ts              mit Pfeiltasten wandern, Fokus holen und zurückgeben
     state/                reaktiver Zustand (Svelte 5 Runes)
       domain.svelte.ts    Schüler, Klassen, Einstellungen, Undo
@@ -115,7 +118,7 @@ src/
       anschluss.ts        die Stelle, an der sich die Serverfassung einklinkt
     components/           Oberfläche; Klassenuebersicht.svelte ist die Standardansicht. Gemeinsame
                           Bausteine: Kopfleiste, Dialog, Menue und Menuepunkt, Knopfgruppe, KlassenKopf,
-                          Speicherstand
+                          Speicherstand, Einlesen
   gemeinsam/              nur Serverfassung
     zustand.ts            übersetzt zwischen Zustand und gemeinsamem Dokument
     abgleich.ts           eigene und fremde Änderungen, Rückgängig
@@ -273,6 +276,19 @@ mit zehn echten Browserfenstern macht `npm run durchlauf:gemeinsam`.
   `src/app.css` gestaltet. Die erzeugte Datei unter `src/assets/` enthält nur die
   Schriftbindung. Die Regel muss in `@layer components` stehen: Ohne Ebene gewinnt sie
   gegen jede Tailwind-Klasse, und alle Icons stehen bei 24 Pixeln.
+- **Die Datei ist nicht der Plan.** `rawData` hält die eingelesene Zeile fest und ändert sich beim Bearbeiten
+  nicht. Beide Ausgaben schrieben daraus ab: Berichtigtes fehlte, und ein von Hand hinzugefügtes Kind stand in der
+  Liste für LUSD als leere Zeile. `ausgabe.ts` gleicht deshalb jede Zeile mit dem Kind ab. Welche Spalte welche
+  Angabe trägt, steht in `spalten`.
+- **Beim Aktualisieren gilt, was sich auf der Liste geändert hat, nicht die ganze Liste.** Wünsche stehen oft in keiner,
+  sondern sind von Hand eingetragen, und waren danach alle weg. `schuelerSync.ts` vergleicht deshalb Zelle für Zelle mit
+  der letzten Liste. Und zwei Kinder können gleich heißen: Wer nach dem Namen zuordnet, darf jedes nur einmal vergeben.
+- **Geraten wird nur, was noch nichts ist.** Sagt eine Überschrift nichts, rät `erkenneSpalten` nach der Stelle, und das
+  Fenster beim Einlesen fragt nach. Dabei standen einmal Straße und Telefonnummer als Wünsche im Plan, obwohl Anschriften
+  nie hereinkommen dürfen.
+- **Ziehen mit dem Finger** übernimmt außer auf dem iPad `mobile-drag-drop`, Samsungs Browser und Firefox auf Android
+  können es bis heute nicht selbst. Die Bibliothek nimmt ein Ziel nur an, wenn schon `dragenter` bestätigt wird, und
+  braucht für die Haltezeit eine eigene Suche nach dem Kind (`grundlagen.ts`).
 - **Schüler gibt es nur einmal.** Svelte legt um jedes einfache Objekt, das in einen
   `$state` gelangt, eine eigene Hülle. Klassen werden deshalb immer aus
   `rawStudentsData` befüllt (`verknuepfeKlassenMitSchuelern`). Kamen dieselben

@@ -5,6 +5,24 @@ import { toastState } from '../toast.svelte';
 
 describe('DomainState Smart Sync tests', () => {
 
+    it('nimmt ein Kind aus seiner Klasse, wenn die neue Liste es in den anderen Zweig setzt', () => {
+        const zeilen = ['Nachname;Vorname;Geschlecht;Schulform', 'Ahorn;Mia;w;R', 'Birke;Tom;m;R', 'Linde;Max;m;H'];
+        const lies = (liste: string[]) => new TextEncoder().encode(liste.join('\n')).buffer as ArrayBuffer;
+        const state = new DomainState();
+        state.selectProfile('j7');
+        state.klassen = (['R', 'H'] as const).map(typ => ({ name: `07${typ}1`, typ, max: 30, targetSpan: 0, mitglieder: [] }));
+        state.smartSyncCSVFromBuffer(lies(zeilen));
+        const [, tom, max] = state.rawStudentsData;
+        expect([tom.zugewiesenZu, max.zugewiesenZu]).toEqual(['07R1', '07H1']);
+        max.isLocked = true;
+
+        state.smartSyncCSVFromBuffer(lies([zeilen[0], zeilen[1], 'Birke;Tom;m;', 'Linde;Max;m;R']));
+        // Max gehört jetzt nach oben. Bei Tom steht der Zweig nicht mehr fest, also hat er keine Klasse.
+        expect([max.schulform, max.zugewiesenZu, max.isLocked]).toEqual(['R', '07R1', false]);
+        expect([tom.schulform, tom.zugewiesenZu]).toEqual(['schwebend', null]);
+        expect(state.klassen.map(k => k.mitglieder.map(s => s.nachname))).toEqual([['Ahorn', 'Linde'], []]);
+    });
+
     it('successfully merges CSV data into existing state (Smart Sync rules)', () => {
         const state = new DomainState();
         
@@ -181,7 +199,6 @@ describe('DomainState Smart Sync tests', () => {
         k1.mitglieder = [s1, s2];
         
         // Rebuild name index and recalculate relations
-        state.allNamesInList = new Set(['müller max', 'schmidt anna']);
         state.recalculateRelations();
 
         const [max, anna] = state.rawStudentsData;

@@ -1,5 +1,6 @@
 // Die schlanke Fassung: Das ganze zod bringt 100 KB in die Einzeldatei, diese hier 26.
 import * as z from 'zod/mini';
+import { jahrgang } from './profile';
 import type { ProjectData } from './types';
 
 const SchoolFormSettingsSchema = z.object({
@@ -37,6 +38,7 @@ const ProjectDataSchema = z.object({
     spanischAusgleichen: z.optional(z.boolean()),
     csvHeaders: z.optional(z.string()),
     csvSeparator: z.optional(z.string()),
+    spalten: z.optional(z.record(z.string(), z.string())),
     customCapacities: z.optional(z.record(z.string(), z.number())),
     klassenNamen: z.optional(z.record(z.string(), z.string())),
 }); // Using default behavior (strip) to silently drop unknown keys, preventing prototype pollution while remaining backward-compatible.
@@ -52,6 +54,5 @@ export function validateProjectData(data: unknown): ProjectData {
 export function jahrgangsKonflikt(data: ProjectData, profilId: string | undefined): string | null {
     const dateiProfil = data.profileId || data.selectedProfile?.id || 'j7';
     if (!profilId || dateiProfil === profilId) return null;
-    const name = dateiProfil === 'j5' ? 'Jahrgang 5' : 'Jahrgang 7';
-    return `Fehler: Diese Datei gehört zum Profil '${name}'. Bitte wähle das passende Profil im Startbildschirm, um diese Datei zu laden.`;
+    return `Fehler: Diese Datei gehört zum Profil '${jahrgang(dateiProfil)}'. Bitte wähle das passende Profil im Startbildschirm, um diese Datei zu laden.`;
 }

@@ -3,10 +3,8 @@ import { domainState } from './domain.svelte';
 import { sammleWarnungen } from './warnungen.svelte';
 import type { Student } from '../types';
 
-/** allNamesInList wird beim Import gesetzt, nicht abgeleitet – im Test von Hand. */
 function setze(alle: Student[]) {
     domainState.rawStudentsData = alle;
-    domainState.allNamesInList = new Set(alle.map(s => s.fullname.toLowerCase()));
 }
 
 function mk(id: number, name: string, opts: Partial<Student> = {}): Student {

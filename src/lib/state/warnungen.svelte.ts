@@ -31,12 +31,8 @@ export function konfliktGrund(a: Student, b: Student): string | null {
  * Liegt hier statt in der Komponente, damit die Regeln prüfbar sind.
  */
 export function sammleWarnungen() {
-        // Die Zweige heissen im J5-Profil anders als im J7-Profil.
         const istJ5 = domainState.selectedProfile?.id === 'j5';
-        const trackNames = {
-            R: istJ5 ? 'Gymnasium' : 'Realschule',
-            H: istJ5 ? 'Förderklasse' : 'Hauptschule'
-        };
+        const trackNames = domainState.zweige;
 
         const separationConflicts = domainState.trennungsKonflikte.map(paar => ({ ...paar, grund: konfliktGrund(paar.s1, paar.s2) }));
         const typoWarnings: { s: Student; field: string; name: string }[] = [];
@@ -82,18 +78,18 @@ export function sammleWarnungen() {
 
         // 3. Alle Warnungen pro Schüler evaluieren
         domainState.rawStudentsData.forEach(s => {
-            // Tippfehler (existiert nicht in allNamesInList)
-            if (s.w1 && !domainState.allNamesInList.has(s.w1.toLowerCase())) typoWarnings.push({ s, field: 'Erstwunsch (W1)', name: s.w1 });
-            if (s.w2 && !domainState.allNamesInList.has(s.w2.toLowerCase())) typoWarnings.push({ s, field: 'Zweitwunsch (W2)', name: s.w2 });
-            if (s.w3 && !domainState.allNamesInList.has(s.w3.toLowerCase())) typoWarnings.push({ s, field: 'Drittwunsch (W3)', name: s.w3 });
-            if (s.dn1 && !domainState.allNamesInList.has(s.dn1.toLowerCase())) typoWarnings.push({ s, field: 'Trennung (T1)', name: s.dn1 });
-            if (s.dn2 && !domainState.allNamesInList.has(s.dn2.toLowerCase())) typoWarnings.push({ s, field: 'Trennung (T2)', name: s.dn2 });
+            // Tippfehler (so heißt niemand auf der Liste)
+            if (s.w1 && !domainState.studentByLowerName.has(s.w1.toLowerCase())) typoWarnings.push({ s, field: 'Erstwunsch (W1)', name: s.w1 });
+            if (s.w2 && !domainState.studentByLowerName.has(s.w2.toLowerCase())) typoWarnings.push({ s, field: 'Zweitwunsch (W2)', name: s.w2 });
+            if (s.w3 && !domainState.studentByLowerName.has(s.w3.toLowerCase())) typoWarnings.push({ s, field: 'Drittwunsch (W3)', name: s.w3 });
+            if (s.dn1 && !domainState.studentByLowerName.has(s.dn1.toLowerCase())) typoWarnings.push({ s, field: 'Trennung (T1)', name: s.dn1 });
+            if (s.dn2 && !domainState.studentByLowerName.has(s.dn2.toLowerCase())) typoWarnings.push({ s, field: 'Trennung (T2)', name: s.dn2 });
 
             // Mehrdeutigkeiten & Falscher Schulzweig
             const checkAmbiguityAndTrack = (wishName: string, field: string) => {
                 if (!wishName) return;
                 const lower = wishName.toLowerCase();
-                if (!domainState.allNamesInList.has(lower)) {
+                if (!domainState.studentByLowerName.has(lower)) {
                     const cands = findCandidates(lower, domainState.rawStudentsData);
                     if (cands.length > 1) {
                         ambiguityWarnings.push({ s, field, name: wishName, candidates: cands.map(c => c.fullname) });
@@ -118,7 +114,7 @@ export function sammleWarnungen() {
             const checkAmbiguityOnly = (wishName: string, field: string) => {
                 if (!wishName) return;
                 const lower = wishName.toLowerCase();
-                if (!domainState.allNamesInList.has(lower)) {
+                if (!domainState.studentByLowerName.has(lower)) {
                     const cands = findCandidates(lower, domainState.rawStudentsData);
                     if (cands.length > 1) {
                         ambiguityWarnings.push({ s, field, name: wishName, candidates: cands.map(c => c.fullname) });

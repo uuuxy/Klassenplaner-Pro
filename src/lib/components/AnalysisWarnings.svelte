@@ -4,11 +4,11 @@
 
     /** Alles, was an der Einteilung oder an der Liste nicht stimmt. Ein Klick auf ein Kind führt zu ihm. */
     let hinweise = $derived(sammleHinweise());
-    let suche = $derived(uiState.searchQuery.trim().toLowerCase());
+    let suche = $derived(uiState.suchworte.length > 0);
 
     /** Nach der Suche in der Kopfzeile gefiltert. Hinweise ohne Aufzählung betreffen kein einzelnes Kind. */
     let gefiltert = $derived(!suche ? hinweise : hinweise
-        .map(h => ({ ...h, eintraege: h.eintraege.filter(e => `${e.titel} ${e.text ?? ''}`.toLowerCase().includes(suche)) }))
+        .map(h => ({ ...h, eintraege: h.eintraege.filter(e => uiState.passt(`${e.titel} ${e.text ?? ''}`)) }))
         .filter(h => h.eintraege.length > 0));
 </script>
 

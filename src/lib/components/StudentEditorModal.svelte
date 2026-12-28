@@ -32,7 +32,6 @@
     let getippt = $state<{ name: Textfeld; text: string } | null>(null);
 
     let j5 = $derived(domainState.selectedProfile?.id === 'j5');
-    let zweige = $derived(j5 ? { R: 'Gymnasium', H: 'Förderklasse' } : { R: 'Realschule', H: 'Hauptschule' });
     /** Klassen des gewählten Zweigs; steht er nicht fest, gibt es keine. */
     let klassen = $derived(domainState.klassen.filter(k => k.typ === angaben.schulform));
     let staende = $derived(kind ? domainState.wunschstand(kind) : []);
@@ -105,7 +104,7 @@
 {/snippet}
 
 {#snippet wunsch(name: Textfeld, beschriftung: string, stand: (typeof staende)[number] = null)}
-    {@const unbekannt = !!angaben[name] && domainState.isUnknownName(angaben[name])}
+    {const unbekannt = $derived(!!angaben[name] && domainState.isUnknownName(angaben[name]))}
     {@render text(name, beschriftung, {
         ausListe: true, fehler: unbekannt,
         hinweis: unbekannt && !istNeu ? 'Steht nicht in der Schülerliste' : stand ? WUNSCHTEXT[stand] : ''
@@ -127,8 +126,8 @@
             <label class="feld">
                 <span>Schulzweig</span>
                 <select value={angaben.schulform} onchange={(e) => setze({ schulform: e.currentTarget.value, ...(istNeu ? { zugewiesenZu: null } : {}) })}>
-                    <option value="R">{zweige.R}</option>
-                    <option value="H">{zweige.H}</option>
+                    <option value="R">{domainState.zweige.R}</option>
+                    <option value="H">{domainState.zweige.H}</option>
                     <option value="schwebend">Steht noch nicht fest</option>
                 </select>
             </label>
@@ -177,7 +176,7 @@
                         {@render haken(tag, !!angaben.customTags?.[tag], an => setze({ customTags: { ...angaben.customTags, [tag]: an } }))}
                     {/each}
                 {:else}
-                    {@const nurOben = angaben.schulform === 'H'}
+                    {const nurOben = $derived(angaben.schulform === 'H')}
                     {@render haken('Bekenntnisunterricht (BKU)', !!angaben.bku, bku => setze({ bku }), nurOben)}
                     {@render haken('Spanisch', !!angaben.spanisch, spanisch => setze({ spanisch }), nurOben)}
                 {/if}

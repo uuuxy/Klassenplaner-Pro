@@ -386,10 +386,6 @@ export class Mitarbeit implements Anschluss {
     }
 
     get benennung(): Benennung {
-        const j5 = this.ds.selectedProfile?.id === 'j5';
-        return {
-            klasse: k => this.ds.anzeigeName(k),
-            zweig: j5 ? { R: 'Gymnasium', H: 'Förderklasse' } : { R: 'Realschule', H: 'Hauptschule' }
-        };
+        return { klasse: k => this.ds.anzeigeName(k), zweig: this.ds.zweige };
     }
 }

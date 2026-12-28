@@ -38,7 +38,7 @@ export function istUeberfuellt(klasse: Klasse, sammelklasse: boolean): boolean {
 }
 
 /** Plätze, die in dieser Klasse Kinder mit Förderschwerpunkt belegen. */
-export function ibPlaetze(klasse: Klasse): number {
+function ibPlaetze(klasse: Klasse): number {
     return klasse.mitglieder.reduce((summe, m) => summe + (m.hasFSP ? platzbedarf(m) : 0), 0);
 }
 

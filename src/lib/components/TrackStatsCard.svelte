@@ -42,8 +42,7 @@
         { kurz: '', titel: 'ohne Wunsch', wert: (k: Klasse) => zaehle(k, s => domainState.istOhneWunsch(s)) }
     ].filter(sp => sp.kurz || (!klein && klassen.some(k => sp.wert(k) > 0))));
 
-    let suche = $derived(uiState.searchQuery.trim().toLowerCase());
-    const hatTreffer = (k: Klasse) => !!suche && k.mitglieder.some(m => m.fullname.toLowerCase().includes(suche));
+    const hatTreffer = (k: Klasse) => uiState.suchworte.length > 0 && k.mitglieder.some(m => uiState.passt(m.fullname));
 </script>
 
 <section class="flex flex-col {klein ? 'gap-4' : 'flaeche p-6 max-sm:p-4 gap-6'}">
@@ -94,7 +93,7 @@
                 </thead>
                 <tbody>
                     {#each klassen as k (k.name)}
-                        {@const plaetze = getEffectiveSize(k)}
+                        {const plaetze = $derived(getEffectiveSize(k))}
                         <tr class="border-b border-md-outline-variant last:border-0 {hatTreffer(k) ? 'bg-md-secondary-container text-md-on-secondary-container' : ''}">
                             <th scope="row" class="py-2 text-left whitespace-nowrap {klein ? '' : 'px-2'}">{domainState.anzeigeName(k.name)}</th>
                             <td class="py-2 px-1.5 whitespace-nowrap {domainState.istUeberfuellt(k) ? 'text-md-error font-medium' : ''}">{klein ? `${plaetze}/${k.max}` : `${plaetze} von ${k.max}`}</td>

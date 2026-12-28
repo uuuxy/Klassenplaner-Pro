@@ -25,7 +25,7 @@
 </script>
 
 {#snippet gewicht(name: string, wert: 'ausgewogen' | 'hoch' | 'absolut', hinweis: string)}
-    {@const einstellung = uiState.activeTab === 'R' ? domainState.settingsR : domainState.settingsH}
+    {const einstellung = $derived(uiState.activeTab === 'R' ? domainState.settingsR : domainState.settingsH)}
     <button type="button" title={hinweis} aria-pressed={einstellung.prioritaetWuensche === wert} onclick={() => stelleUm(() => { einstellung.prioritaetWuensche = wert; })}>{name}</button>
 {/snippet}
 
@@ -55,13 +55,13 @@
 <!-- Einklappbares Panel mit allen Verteilungs-Einstellungen. Öffnet über den
      "Einstellungen"-Knopf in der Werkzeugleiste (aria-controls verweist hierher). -->
 {#if uiState.showDistributionSettings && domainState.darfEinteilen}
-    {@const typ = uiState.activeTab}
+    {const typ = $derived(uiState.activeTab)}
     <div id="verteilungs-einstellungen" class="flaeche p-6 mt-3 grid gap-x-10 gap-y-6 md:grid-cols-2 2xl:grid-cols-4 print:hidden">
         <section>
-            {@render abschnitt(`Klassen (${isJ5 ? (typ === 'R' ? 'Gymnasium' : 'Förderklasse') : (typ === 'R' ? 'Realschule' : 'Hauptschule')})`)}
+            {@render abschnitt(`Klassen (${domainState.zweige[typ]})`)}
             {@render zaehler('Anzahl Klassen', typ === 'R' ? domainState.numR : domainState.numH, aendereKlassenzahl)}
             {#if isJ5}
-                {@const plaetze = typ === 'R' ? domainState.defaultMaxGym : domainState.defaultMaxFoe}
+                {const plaetze = $derived(typ === 'R' ? domainState.defaultMaxGym : domainState.defaultMaxFoe)}
                 {@render zaehler('Plätze je Klasse', plaetze, um => domainState.updateDefaultClassCapacity(typ, plaetze + um))}
             {/if}
         </section>
@@ -96,9 +96,9 @@
         <section>
             {@render abschnitt('IB-Kinder auf mehrere Klassen verteilen')}
             <div class="flex flex-col gap-3">
-                {@render schalter(isJ5 ? 'Gymnasium' : 'Realschule', ibHinweis,
+                {@render schalter(domainState.zweige.R, ibHinweis,
                     domainState.fspSplitModeR, () => stelleUm(() => { domainState.fspSplitModeR = !domainState.fspSplitModeR; }, 'R'))}
-                {@render schalter(isJ5 ? 'Förderklasse' : 'Hauptschule',
+                {@render schalter(domainState.zweige.H,
                     isJ5 ? 'Aus: Alle IB-Kinder kommen in die 05F1, auch wenn die Plätze dort nicht reichen und Wünsche offen bleiben.' : ibHinweis,
                     domainState.fspSplitModeH, () => stelleUm(() => { domainState.fspSplitModeH = !domainState.fspSplitModeH; }, 'H'))}
             </div>

@@ -3,11 +3,22 @@ import { jahrgangsKonflikt, validateProjectData } from './projectValidation';
 import { toastState } from './toast.svelte';
 import { xlsxBufferToCSV } from './utils/excelUtils';
 
+/** Bietet eine fertige Datei zum Speichern an. Safari klickt nur Verweise, die wirklich auf der Seite stehen. */
+export function ladeHerunter(inhalt: BlobPart, name: string, typ: string) {
+    const url = URL.createObjectURL(new Blob([inhalt], { type: typ }));
+    const verweis = document.createElement('a');
+    verweis.href = url;
+    verweis.download = name;
+    document.body.appendChild(verweis);
+    verweis.click();
+    document.body.removeChild(verweis);
+    URL.revokeObjectURL(url);
+}
+
 /**
  * Dateien einlesen, die jemand ausgewählt hat: Schülerlisten und Projektdateien.
  *
- * Beides geht vom Startbildschirm und aus dem Menü und stand deshalb je zweimal da. Klappt
- * etwas nicht, erscheint eine Meldung, mit der eine Lehrkraft etwas anfangen kann, und das
+ * Klappt etwas nicht, erscheint eine Meldung, mit der eine Lehrkraft etwas anfangen kann, und das
  * Ergebnis ist null. Die technische Ursache steht in der Konsole.
  */
 function melde(text: string): null {

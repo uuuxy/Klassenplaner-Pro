@@ -1,5 +1,6 @@
-import { cleanName, tryFixUTF8Garbage } from '../utils/stringUtils';
+import { kurseNachZweig } from '../profile';
 import type { Student } from '../types';
+import { cleanName, tryFixUTF8Garbage } from '../utils/stringUtils';
 
 // Persönliche Adress-/Kontaktdaten dürfen aus Datenschutzgründen niemals
 // importiert werden (und landen damit auch nicht im Export). Schulstandort-
@@ -9,6 +10,9 @@ function isAddressColumn(headerLower: string): boolean {
     if (h === 'ort' || h === 'stadt' || h === 'wohnort' || h === 'plz' || h === 'ort/stadt') return true;
     return /stra(ß|ss)e|str\.|hausnummer|haus-?nr|postleitzahl|adresse|anschrift|telefon|tel\.|handy|mobil|festnetz|rufnummer|e-?mail/.test(h);
 }
+
+/** Unsere eigene Spalte aus einer früheren Ausgabe. Als Teil der Liste gelesen, hielte sie jeder für die bisherige Klasse. */
+const istEigeneSpalte = (header: string) => ['klasse_neu', 'neue klasse'].includes(header.trim().toLowerCase());
 
 function getFullName(cols: string[], iN: number, iV: number) {
     let n = iN >= 0 ? (cols[iN]?.trim() || "") : "";
@@ -137,11 +141,16 @@ export function decodeCSVBuffer(buffer: ArrayBuffer): string {
     return bestText;
 }
 
+/** Unter welcher Überschrift eine Angabe steht: `{ nachname: 'Familienname' }`. Merkmale des Profils heißen `merkmal:VM`. */
+export type Spaltennamen = Record<string, string>;
+
 export interface ParsedCSVResult {
     students: Student[];
+    spalten: Spaltennamen;
+    /** Wie `spalten`, samt denen, die nur nach der Stelle geraten sind. */
+    quellen: Spaltennamen;
     csvHeaders: string;
     csvSeparator: string;
-    allNamesInList: Set<string>;
     warnings: string[];
     error: string | null;
 }
@@ -287,12 +296,12 @@ export function erkenneSpalten(headerCols: string[], profileTags: string[] = [])
         if (idx !== -1) tags[tag] = idx;
     }
 
-    return {
+    const felder: Omit<SpaltenZuordnung, 'tags' | 'geraten'> = {
         nachname: findHeaderIdx(h => (h.includes('nachname') || h.includes('name')) && !h.includes('vorname') && !isW(h) && !isD(h), 0, 'nachname'),
         vorname: findHeaderIdx(h => h.includes('vorname') && !isW(h) && !isD(h), 1, 'vorname'),
         geschlecht: findHeaderIdx(h => h.includes('geschlecht') || h === 'sex' || h === 'w/m' || h === 'm/w', 2, 'geschlecht'),
         alteKlasse: findHeaderIdx(
-            h => (h.includes('klasse') || h.includes('alte') || h.includes('bisherige')) && !isW(h) && !isD(h) && !h.includes('bläser') && !h.includes('sing'),
+            h => (h.includes('klasse') || h.includes('alte') || h.includes('bisherige')) && !isW(h) && !isD(h) && !h.includes('bläser') && !h.includes('sing') && !istEigeneSpalte(h),
             profileTags.includes('Bläserklasse') ? -1 : 3, 'alteKlasse'),
         schulform: findHeaderIdx(isSchulformHeader, 12, 'schulform'),
         gym: findHeaderIdx(h => h === 'gym' || h === 'gymnasium', -1),
@@ -303,10 +312,29 @@ export function erkenneSpalten(headerCols: string[], profileTags: string[] = [])
         spanisch: findHeaderIdx(h => h.includes('spanisch'), istJ5 ? -1 : 14, 'spanisch'),
         fsp: findHeaderIdx(h => h.includes('fsp') || h.includes('förderschwerpunkt') || h.includes('inklusion') || h.includes('ib') || h.includes('sonderpäd') || h.includes('förderbedarf'), 15, 'fsp'),
         grundschule: findHeaderIdx(h => h.includes('grundschule') || h.includes('abgebende') || h === 'gs' || h.includes('grund schule') || h.includes('herkunftsschule'), -1),
-        schulzweigempfehlung: findHeaderIdx(h => h.includes('eignung') || h.includes('empfehlung') || h.includes('schulzweigempfehlung'), -1),
-        tags,
-        geraten
+        schulzweigempfehlung: findHeaderIdx(h => h.includes('eignung') || h.includes('empfehlung') || h.includes('schulzweigempfehlung'), -1)
     };
+
+    // Geraten wird nur, was noch nichts anderes ist, und eine Anschrift nie: Hatte eine Liste keine Wünsche, standen Straße
+    // und Postleitzahl als Wunsch im Plan. In einer ohne Klassen war der erste Wunsch die bisherige Klasse.
+    type Feld = keyof typeof felder;
+    const istName = (feld: string) => feld === 'nachname' || feld === 'vorname';
+    const vergeben = (feld: Feld) => isAddressColumn(headerColsLower[felder[feld]]) || istEigeneSpalte(headerCols[felder[feld]])
+        || Object.values(tags).includes(felder[feld])
+        || Object.entries(felder).some(([f, i]) => i === felder[feld] && !geraten.includes(f) && !(istName(f) && istName(feld)));
+    const angabe = (feld: string) => feld.replace(/(Vorn|N)ame$/, ''); // Ein Wunsch in zwei Spalten ist eine Angabe.
+    const daneben = new Set((geraten as Feld[]).filter(vergeben).map(angabe));
+    for (const feld of (geraten as Feld[]).filter(f => daneben.has(angabe(f)))) {
+        if (istName(feld)) {
+            // Ohne Namen geht es nicht. Hat nur einer von beiden eine Spalte, stehen beide darin: „Ahorn, Mia“.
+            const andere = feld === 'vorname' ? 'nachname' : 'vorname';
+            if (felder[andere] >= 0 && !daneben.has(andere)) felder[feld] = felder[andere];
+        } else {
+            felder[feld] = -1;
+            geraten.splice(geraten.indexOf(feld), 1);
+        }
+    }
+    return { ...felder, tags, geraten };
 }
 
 /** Kopfzeilen einer Datei ermitteln (inkl. Trennzeichen und Vorschauzeilen). */
@@ -326,12 +354,13 @@ export function analysiereDatei(csvText: string, profileTags: string[] = []) {
     };
 }
 
-/** Trennzeichen anhand der ersten physischen Zeile bestimmen. */
+/**
+ * Trennzeichen nach der ersten Zeile. Ein Strichpunkt geht vor, wie viele Kommas auch dastehen: Mit der Überschrift
+ * „Wunsch 1 (Name, Vorname)“ galt eine Liste sonst als kommagetrennt und war unlesbar. In Anführungszeichen zählt keins.
+ */
 function ermittleSeparator(csvText: string): string {
-    const ersteZeile = (csvText.split(/\r?\n/, 1)[0]) || '';
-    const semikolons = (ersteZeile.match(/;/g) || []).length;
-    const kommas = (ersteZeile.match(/,/g) || []).length;
-    return kommas > semikolons ? ',' : ';';
+    const kopf = csvText.split(/\r?\n/, 1)[0].replace(/"[^"]*("|$)/g, '');
+    return kopf.includes(',') && !kopf.includes(';') ? ',' : ';';
 }
 
 /** Entfernt angehängte "Neue Klasse"-Spalten (kommen aus einem früheren Export). */
@@ -345,18 +374,9 @@ export function parseCSV(csvText: string, profileTags: string[] = [], zuordnungV
     let rawStudentsData: Student[] = [];
     let warnings: string[] = [];
     let error: string | null = null;
-    let allNamesInList = new Set<string>();
+    const spalten: Spaltennamen = {}, quellen: Spaltennamen = {};
 
-    // Separator anhand der ersten physischen Zeile bestimmen (Header enthält i.d.R.
-    // keine Quotes/Umbrüche). Danach die gesamte Datei RFC-4180-konform zerlegen.
-    let separator = ';';
-    {
-        const firstPhysicalLine = (csvText.split(/\r?\n/, 1)[0]) || '';
-        const semicolons = (firstPhysicalLine.match(/;/g) || []).length;
-        const commas = (firstPhysicalLine.match(/,/g) || []).length;
-        if (commas > semicolons) separator = ',';
-    }
-
+    const separator = ermittleSeparator(csvText);
     const allRows = parseCSVRows(csvText, separator);
     const nonEmptyRows = allRows.filter(r => r.some(c => (c || '').trim() !== ''));
 
@@ -384,8 +404,8 @@ export function parseCSV(csvText: string, profileTags: string[] = [], zuordnungV
     const seenHeaders = new Map<string, number>();
     headerCols.forEach((header) => {
         const h = header.trim();
-        // Leere Header und Adress-/Kontaktspalten überspringen (kein rawData-Key).
-        if (!h || isAddressColumn(h.toLowerCase())) { headerKeyByIndex.push(''); return; }
+        // Leere Header, Adress-/Kontaktspalten und die eigene überspringen (kein rawData-Key).
+        if (!h || isAddressColumn(h.toLowerCase()) || istEigeneSpalte(h)) { headerKeyByIndex.push(''); return; }
         const count = seenHeaders.get(h) || 0;
         seenHeaders.set(h, count + 1);
         headerKeyByIndex.push(count === 0 ? h : `${h} (${count + 1})`);
@@ -409,6 +429,18 @@ export function parseCSV(csvText: string, profileTags: string[] = [], zuordnungV
 
     const tagIndices = Object.entries(zuordnung.tags).map(([tag, idx]) => ({ tag, idx }));
 
+    // Die Ausgabe schreibt geänderte Angaben später unter diese Überschriften. Was nur nach der Stelle geraten ist,
+    // gehört nicht dazu: Dort kann auch das Geburtsdatum stehen, und das überschriebe sie dann.
+    for (const { schluessel, pflicht } of FELD_BESCHRIFTUNGEN) {
+        const name = headerKeyByIndex[zuordnung[schluessel] as number];
+        if (!name) continue;
+        quellen[schluessel] = name;
+        if (pflicht || !zuordnung.geraten.includes(schluessel)) spalten[schluessel] = name;
+    }
+    for (const { tag, idx } of tagIndices) {
+        if (headerKeyByIndex[idx]) quellen[`merkmal:${tag}`] = spalten[`merkmal:${tag}`] = headerKeyByIndex[idx];
+    }
+
     // Die Zweig-Spalte ist nur dann massgeblich, wenn sie wirklich per Kopfzeile
     // erkannt (oder vom Nutzer gesetzt) wurde - nicht wenn sie nur geraten ist.
     const hasSchulformHeader = idxSchulform >= 0 && !zuordnung.geraten.includes('schulform');
@@ -422,8 +454,6 @@ export function parseCSV(csvText: string, profileTags: string[] = [], zuordnungV
     } else if (!isActiveJ5 && hasJ5Headers && !hasJ7Headers) {
         warnings.push("Warnung: Die CSV-Datei enthält Spalten für 'Bläser' oder 'Singklasse', was auf das Profil 'Jahrgang 5' hindeutet. Du befindest dich aktuell im Profil 'Jahrgang 7'.");
     }
-
-    // allNamesInList will be populated after reading all students
 
     for (let rowIndex = 1; rowIndex < nonEmptyRows.length; rowIndex++) {
         let cols = nonEmptyRows[rowIndex];
@@ -455,6 +485,11 @@ export function parseCSV(csvText: string, profileTags: string[] = [], zuordnungV
             } else {
                 vorname = cleanName(splitVorname, false);
             }
+        } else if (idxVorname === idxNachname) {
+            // Beide in einer Spalte, aber ohne Komma: „Ahorn Mia“ hieß sonst Ahorn Mia Ahorn Mia.
+            const worte = rawNachname.trim().split(/\s+/);
+            vorname = worte.length > 1 ? cleanName(worte.pop()!, false) : '';
+            nachname = cleanName(worte.join(' '), false);
         } else {
             nachname = cleanName(rawNachname, false);
             vorname = cleanName(rawVorname, false);
@@ -505,11 +540,6 @@ export function parseCSV(csvText: string, profileTags: string[] = [], zuordnungV
         
         let bku = isCheckboxChecked(cols[idxBku]);
         let spanisch = isCheckboxChecked(cols[idxSpanisch]);
-
-        if (schulform === 'H' && profileTags.includes('BKU')) {
-            bku = false;
-            spanisch = false;
-        }
 
         // J5-Profil hat keine BKU/Spanisch-Spalten; Fallback-Spaltenwerte zurücksetzen
         if (isActiveJ5) {
@@ -574,7 +604,7 @@ export function parseCSV(csvText: string, profileTags: string[] = [], zuordnungV
             }
         }
 
-        rawStudentsData.push({
+        rawStudentsData.push(kurseNachZweig({
             id: rowIndex,
             nachname: nachname,
             vorname: vorname,
@@ -603,9 +633,8 @@ export function parseCSV(csvText: string, profileTags: string[] = [], zuordnungV
             customTags: customTags,
             statusUngeklaert: statusUngeklaert,
             rawData: rawData
-        });
+        }));
         
-        allNamesInList.add(fullname.toLowerCase());
     }
 
     // Check for duplicate names
@@ -640,11 +669,28 @@ export function parseCSV(csvText: string, profileTags: string[] = [], zuordnungV
 
     return {
         students: rawStudentsData,
+        spalten,
+        quellen,
         csvHeaders,
         csvSeparator: separator,
-        allNamesInList,
         warnings,
         error
     };
 }
 
+/**
+ * Was zu diesen Kindern in der Datei stand: liest die gemerkten Zeilen noch einmal, genau wie beim Einlesen.
+ * Wer von Hand dazukam, hat keine Zeile und fehlt im Ergebnis.
+ */
+export function liesWieInDerDatei(kinder: Student[], kopf: string[], spalten: Spaltennamen, profileTags: string[]): Map<number, Student> {
+    const mitZeile = kinder.filter(s => kopf.some(k => s.rawData?.[k]));
+    const zeile = (zellen: string[]) => zellen.map(z => `"${z.replaceAll('"', '""')}"`).join(';');
+    const stelle = (feld: string) => kopf.indexOf(spalten[feld]);
+    const zuordnung = {
+        ...Object.fromEntries(FELD_BESCHRIFTUNGEN.map(f => [f.schluessel, stelle(f.schluessel)])),
+        tags: Object.fromEntries(profileTags.map(t => [t, stelle(`merkmal:${t}`)]).filter(([, i]) => (i as number) >= 0)),
+        geraten: []
+    } as unknown as SpaltenZuordnung;
+    const { students } = parseCSV([kopf, ...mitZeile.map(s => kopf.map(k => s.rawData[k] ?? ''))].map(zeile).join('\n'), profileTags, zuordnung);
+    return new Map(students.map(s => [mitZeile[s.id - 1].id, s]));
+}

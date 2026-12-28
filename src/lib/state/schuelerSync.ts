@@ -1,71 +1,101 @@
+import type { ParsedCSVResult, Spaltennamen } from '../parser/csvParser';
+import { kurseNachZweig } from '../profile';
 import type { Student } from '../types';
 import { generateStudentKey } from '../utils/stringUtils';
+
+/** Die neue Liste: ihre Kinder und unter welcher Überschrift welche Angabe steht. */
+type Liste = Pick<ParsedCSVResult, 'students' | 'quellen'>;
+
+const NAME = ['nachname', 'vorname'];
+const ZWEIG = ['schulform', 'gym', 'schulzweigempfehlung', 'merkmal:Bläserklasse', 'merkmal:Singklasse'];
+const wunsch = (feld: string) => [`${feld}Name`, `${feld}Vorname`];
+
+/**
+ * In welchen Spalten steht, was wir von einem Kind wissen. Ist eine davon anders als auf der letzten Liste, gilt die neue.
+ * Fehlt hier eine Angabe, käme keine Änderung an ihr je an. Deshalb besteht der Typ auf jeder.
+ */
+const STEHT_IN: Record<Exclude<keyof Student, 'id' | 'zugewiesenZu' | 'isLocked' | 'customTags' | 'rawData'>, string[]> = {
+    nachname: NAME, vorname: NAME, fullname: NAME,
+    geschlecht: ['geschlecht'], geschlechtGeraten: ['geschlecht'],
+    alteKlasse: ['alteKlasse'], grundschule: ['grundschule'], schulzweigempfehlung: ['schulzweigempfehlung'],
+    schulform: ZWEIG, statusUngeklaert: ZWEIG,
+    // Beides hängt am Zweig: Kommt ein Kind in die Realschule, zählt wieder, was dazu in der Liste steht.
+    bku: ['bku', 'merkmal:BKU', ...ZWEIG], spanisch: ['spanisch', 'merkmal:Spanisch', ...ZWEIG],
+    hasFSP: ['fsp'],
+    w1: wunsch('w1'), w2: wunsch('w2'), w3: wunsch('w3'), dn1: wunsch('dn1'), dn2: wunsch('dn2'),
+    rawW1: wunsch('w1'), rawW2: wunsch('w2'), rawW3: wunsch('w3'), rawDn1: wunsch('dn1'), rawDn2: wunsch('dn2')
+};
+
+const zelle = (s: Student, spalte: string | undefined) => (spalte && s.rawData?.[spalte]) || '';
+
+/** Pläne aus Fassungen vor 1.2.5 wissen nicht mehr, was wo stand. Dort zählen die Überschriften der neuen Liste. */
+const spaltenBisher = (gemerkt: Spaltennamen, liste: Liste) => (Object.keys(gemerkt).length > 0 ? gemerkt : liste.quellen);
+
+/**
+ * Wer auf der neuen Liste wer im Plan ist: nach dem Namen im Plan, sonst nach dem auf der letzten Liste. Wurde er im
+ * Programm berichtigt, steht er auf der neuen oft noch falsch. Heißen zwei Kinder gleich, entscheiden die übrigen
+ * Spalten. Jedes wird nur einmal vergeben: Einmal verschmolzen zwei, und eines war ohne Meldung weg.
+ */
+function ordneZu(plan: Student[], bisher: Spaltennamen, liste: Liste): Map<Student, Student> {
+    const wer = new Map<Student, Student>(), vergeben = new Set<Student>();
+    const einig = (neu: Student, kind: Student) => Object.entries(neu.rawData).filter(([spalte, z]) => z && z === zelle(kind, spalte)).length;
+
+    function vergib(heisst: (neu: Student) => string, hiess: (kind: Student) => string) {
+        const gleichnamige = new Map<string, Student[]>();
+        for (const kind of plan) {
+            const name = hiess(kind);
+            if (name && !vergeben.has(kind)) gleichnamige.set(name, [...(gleichnamige.get(name) ?? []), kind]);
+        }
+        const paare = liste.students.filter(neu => !wer.has(neu))
+            .flatMap(neu => (gleichnamige.get(heisst(neu)) ?? []).map(kind => ({ neu, kind, einig: einig(neu, kind) })));
+        for (const { neu, kind } of paare.sort((a, b) => b.einig - a.einig)) {
+            if (wer.has(neu) || vergeben.has(kind)) continue;
+            wer.set(neu, kind);
+            vergeben.add(kind);
+        }
+    }
+    const imPlan = (s: Student) => generateStudentKey(s.nachname, s.vorname);
+    // Leer, wenn es keine Zeile gibt oder die Spalte keine Überschrift hat. Dann passt es auf niemanden.
+    const aufDerListe = (spalten: Spaltennamen) => (s: Student) =>
+        zelle(s, spalten.nachname) && generateStudentKey(zelle(s, spalten.nachname), zelle(s, spalten.vorname));
+    vergib(imPlan, imPlan);
+    vergib(aufDerListe(liste.quellen), aufDerListe(bisher));
+    return wer;
+}
 
 /**
  * Verschmilzt eine neu eingelesene Schülerliste mit dem laufenden Stand.
  *
- * Der Anwendungsfall ist die Aktualisierung mitten in der Arbeit: Die Sekretärin
- * schickt eine korrigierte Liste, aber ein Teil der Einteilung steht schon und
- * einzelne Kinder sind fixiert. Das darf nicht verloren gehen.
+ * Der Anwendungsfall ist die Aktualisierung mitten in der Arbeit: Das Sekretariat schickt eine korrigierte Liste, aber
+ * ein Teil der Einteilung steht schon, einzelne Kinder sind fixiert, und die Wünsche hat jemand von Hand eingetragen.
+ * Das darf nicht verloren gehen.
  *
- * Drei Regeln, nach dem Schlüssel aus Nach- und Vorname:
- *  1. Bekannt: Die Sachdaten werden aus der Datei übernommen, Klassenzuweisung und
- *     Fixierung bleiben, wie sie sind.
- *  2. Neu: Wird ohne Zuweisung und ohne Fixierung aufgenommen und nimmt damit an der
- *     nächsten Verteilung teil.
- *  3. Nicht mehr enthalten: Fällt weg – wer die Schule verlässt, verschwindet aus
- *     der Einteilung.
+ *  1. Bekannt: Übernommen wird, was sich seit der letzten Liste geändert hat. Sonst bleibt, was im Plan steht. Früher galt
+ *     immer die Liste, und hatte sie keine Spalte für Wünsche, waren danach alle eingetragenen weg.
+ *  2. Neu: Wird ohne Zuweisung und ohne Fixierung aufgenommen und nimmt damit an der nächsten Verteilung teil.
+ *  3. Nicht mehr enthalten: Fällt weg – wer die Schule verlässt, verschwindet aus der Einteilung.
  *
- * Die Rohfelder (rawW1 usw.) werden bewusst mitgeführt: Die Namensauflösung läuft
- * nach dem Verschmelzen erneut und braucht die Eingabewerte aus der Datei, nicht
- * die bereits aufgelösten Namen des alten Stands.
- *
- * `neueId` vergibt in der Serverfassung die Nummern der Neuzugänge, sonst wird weitergezählt.
+ * `gemerkt` sind die Spalten der letzten Liste. `neueId` vergibt in der Serverfassung die Nummern der Neuzugänge,
+ * sonst wird weitergezählt.
  */
-export function verschmelzeSchueler(vorhandene: Student[], ausDatei: Student[], neueId?: () => number): Student[] {
-    const bekannt = new Map<string, Student>();
-    for (const s of vorhandene) {
-        bekannt.set(generateStudentKey(s.nachname, s.vorname), s);
-    }
+export function verschmelzeSchueler(plan: Student[], gemerkt: Spaltennamen, liste: Liste, neueId?: () => number): Student[] {
+    const bisher = spaltenBisher(gemerkt, liste);
+    const wer = ordneZu(plan, bisher, liste);
+    let hoechsteId = plan.reduce((max, s) => Math.max(max, s.id), 0);
 
-    let hoechsteId = vorhandene.reduce((max, s) => (s.id > max ? s.id : max), 0);
-    const ergebnis: Student[] = [];
+    return liste.students.map(neu => {
+        const kind = wer.get(neu);
+        if (!kind) return { ...neu, id: neueId?.() ?? ++hoechsteId, zugewiesenZu: null, isLocked: false };
 
-    for (const ausCsv of ausDatei) {
-        const treffer = bekannt.get(generateStudentKey(ausCsv.nachname, ausCsv.vorname));
-
-        if (treffer) {
-            // Regel 1: Sachdaten übernehmen, Zuweisung und Fixierung behalten.
-            treffer.nachname = ausCsv.nachname;
-            treffer.vorname = ausCsv.vorname;
-            treffer.fullname = ausCsv.fullname;
-            treffer.geschlecht = ausCsv.geschlecht;
-            treffer.alteKlasse = ausCsv.alteKlasse;
-            treffer.w1 = ausCsv.w1;
-            treffer.w2 = ausCsv.w2;
-            treffer.w3 = ausCsv.w3;
-            treffer.dn1 = ausCsv.dn1;
-            treffer.dn2 = ausCsv.dn2;
-            treffer.rawW1 = ausCsv.rawW1 ?? ausCsv.w1;
-            treffer.rawW2 = ausCsv.rawW2 ?? ausCsv.w2;
-            treffer.rawW3 = ausCsv.rawW3 ?? ausCsv.w3;
-            treffer.rawDn1 = ausCsv.rawDn1 ?? ausCsv.dn1;
-            treffer.rawDn2 = ausCsv.rawDn2 ?? ausCsv.dn2;
-            treffer.schulform = ausCsv.schulform;
-            treffer.bku = ausCsv.bku;
-            treffer.spanisch = ausCsv.spanisch;
-            treffer.hasFSP = ausCsv.hasFSP;
-            treffer.grundschule = ausCsv.grundschule;
-            treffer.customTags = ausCsv.customTags;
-            ergebnis.push(treffer);
-        } else {
-            // Regel 2: Neuzugang, noch keiner Klasse zugewiesen.
-            ergebnis.push({ ...ausCsv, id: neueId?.() ?? ++hoechsteId, zugewiesenZu: null, isLocked: false });
-        }
-    }
-
-    // Regel 3 ergibt sich von selbst: Wer nicht in der Datei stand, ist nicht im Ergebnis.
-    return ergebnis;
+        const geaendert = (angaben: string[]) =>
+            angaben.some(a => liste.quellen[a] && zelle(neu, liste.quellen[a]) !== zelle(kind, bisher[a]));
+        const uebernommen = Object.entries(STEHT_IN).filter(([, spalten]) => geaendert(spalten)).map(([feld]) => [feld, neu[feld as keyof Student]]);
+        const merkmale = Object.entries(neu.customTags ?? {}).filter(([tag]) => geaendert([`merkmal:${tag}`]));
+        return kurseNachZweig(Object.assign(kind, Object.fromEntries(uebernommen), {
+            customTags: { ...kind.customTags, ...Object.fromEntries(merkmale) },
+            rawData: neu.rawData
+        }));
+    });
 }
 
 /**
@@ -74,12 +104,8 @@ export function verschmelzeSchueler(vorhandene: Student[], ausDatei: Student[], 
  * Wer fehlt, fällt nach Regel 3 heraus. Schickt das Sekretariat nur die Nachzügler, leert das
  * den ganzen Plan; früher meldete das Programm dazu Erfolg. Deshalb fragt es jetzt vorher nach.
  */
-export function vergleicheListen(vorhandene: Student[], ausDatei: Student[]) {
-    const schluessel = (s: Student) => generateStudentKey(s.nachname, s.vorname);
-    const imPlan = new Set(vorhandene.map(schluessel));
-    const inDatei = new Set(ausDatei.map(schluessel));
-    return {
-        neu: ausDatei.filter(s => !imPlan.has(schluessel(s))),
-        fehlen: vorhandene.filter(s => !inDatei.has(schluessel(s)))
-    };
+export function vergleicheListen(plan: Student[], gemerkt: Spaltennamen, liste: Liste): { neu: Student[]; fehlen: Student[] } {
+    const wer = ordneZu(plan, spaltenBisher(gemerkt, liste), liste);
+    const geblieben = new Set(wer.values());
+    return { neu: liste.students.filter(s => !wer.has(s)), fehlen: plan.filter(s => !geblieben.has(s)) };
 }

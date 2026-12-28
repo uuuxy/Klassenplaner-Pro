@@ -143,20 +143,5 @@ export function baueMappe(sheets: Tabellenblatt[]): Uint8Array<ArrayBuffer> {
     return new Uint8Array(XLSX.CFB.write(datei, { type: 'array', fileType: 'zip', compression: true }));
 }
 
-function ladeHerunter(inhalt: Uint8Array<ArrayBuffer>, filename: string): void {
-    const blob = new Blob([inhalt], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    // M8-Fix: Safari/iOS braucht ein angehängtes Element, damit click() funktioniert
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-}
-
-/** Erstellt eine .xlsx-Datei mit mehreren Tabellenblättern und startet den Download. */
-export function downloadMultiSheetXLSX(sheets: Tabellenblatt[], filename: string): void {
-    ladeHerunter(baueMappe(sheets), filename);
-}
+/** `A1`, `AB12`: Zeile und Spalte zählen ab null. */
+export const zellname = (r: number, c: number) => XLSX.utils.encode_cell({ r, c });

@@ -190,6 +190,8 @@ func regelFuer(bereich, name string) (feldregel, bool) {
 		return feldregel{einteilung: true, gueltig: oderLeer(text(40))}, true
 	case strings.TrimSuffix(vorAktiverWurf, ":"):
 		return feldregel{einteilung: true, gueltig: zahlen(0, 1e6)}, true
+	case "spalte":
+		return feldregel{gueltig: oderLeer(text(200))}, true
 	}
 	return feldregel{}, false
 }

@@ -28,7 +28,6 @@ function aufbau() {
     const [r1, r2, h1] = st.klassen;
     const [anna] = st.rawStudentsData;
     r1.mitglieder.push(anna);
-    st.allNamesInList = new Set([anna.fullname.toLowerCase()]);
     return { st, anna, r1, r2, h1 };
 }
 

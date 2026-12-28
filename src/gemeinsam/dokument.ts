@@ -6,7 +6,7 @@
  * Ein leeres Feld fehlt im Dokument. `null` steht nur in Änderungen und heißt dort „nichts".
  */
 export type Eintrag = Record<string, unknown>;
-export type Bereich = 'kind' | 'klasse' | 'plan' | 'wurf';
+type Bereich = 'kind' | 'klasse' | 'plan' | 'wurf';
 export type Dokument = Record<Bereich, Record<string, Eintrag>>;
 
 /** Die kleinste Änderung: ein Feld eines Eintrags. Ohne `f` ist der ganze Eintrag gemeint. */
@@ -18,7 +18,7 @@ export interface Teil {
     neu: unknown;
 }
 
-export const BEREICHE: readonly Bereich[] = ['plan', 'klasse', 'kind', 'wurf'];
+const BEREICHE: readonly Bereich[] = ['plan', 'klasse', 'kind', 'wurf'];
 
 export function leeresDokument(): Dokument {
     return { kind: {}, klasse: {}, plan: {}, wurf: {} };

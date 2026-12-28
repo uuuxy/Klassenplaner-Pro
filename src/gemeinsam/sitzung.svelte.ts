@@ -1,3 +1,5 @@
+import { jahrgang } from '../lib/profile';
+
 /** Wer an diesem Fenster sitzt, und Anfragen an den Server. */
 
 export type PlanId = 'j5' | 'j7';
@@ -15,7 +17,7 @@ export interface Ich {
     vergibtRollen: boolean;
 }
 
-export const PLANNAME: Record<PlanId, string> = { j5: 'Jahrgang 5', j7: 'Jahrgang 7' };
+export const PLANNAME: Record<PlanId, string> = { j5: jahrgang('j5'), j7: jahrgang('j7') };
 
 export const sitzung = $state({
     start: null as Start | null,
