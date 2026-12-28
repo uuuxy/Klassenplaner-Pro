@@ -52,7 +52,6 @@ sicherst du ihn zuletzt als Datei und nimmst dann „Plan löschen“.
 | --- | --- |
 | Übersicht | alle Klassen eines Zweigs nebeneinander, eine Zeile je Kind |
 | Ausführlich | ganze Karten mit allen Wünschen und Trennungen |
-| Kompakt | breite Spalten, eine Zeile je Kind |
 
 ### Zeichen hinter dem Namen
 
@@ -133,12 +132,19 @@ Alles steht im Menü oben rechts.
 Überall steht der Stand des Plans: Was du im Programm berichtigt hast und welche Kinder du hinzugefügt
 hast, kommt mit heraus.
 
+## Den Plan abschließen
+
+Steht die Einteilung fest, nimm im Menü „Plan abschließen“. Danach ändert niemand mehr etwas aus Versehen.
+Ansehen, drucken, ausgeben und sichern geht weiter. Kommt doch noch etwas, klick über den Klassen auf
+**Wieder öffnen**.
+
 ## Gemeinsam bearbeiten
 
 Mit Server arbeiten mehrere gleichzeitig am selben Plan.
 
 - Oben rechts steht, wer gerade mitarbeitet. Ein Klick darauf öffnet auch den **Verlauf**: wer wann was
-  geändert hat.
+  geändert hat. Dort holst du auch einen Plan zurück: den von vor einer neuen Liste und, wenn euer Server
+  Tagesstände aufhebt, den vom Ende eines früheren Tages.
 - Zieht jemand ein Kind, trägt es bei allen anderen die Farbe und den Namen dieser Person. Solange kann
   es niemand sonst nehmen.
 - Rückgängig nimmt nur deine eigenen Schritte zurück.

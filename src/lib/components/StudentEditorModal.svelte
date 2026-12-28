@@ -43,6 +43,8 @@
             toastState.add('Dieses Kind steht nicht mehr in der Liste.', 'warning');
             uiState.closeEditor();
         }
+        // Wer es war, steht in der Meldung darüber.
+        if (domainState.abgeschlossen) uiState.closeEditor();
     });
 
     function setze(aenderung: Partial<Student>) {

@@ -335,7 +335,7 @@ func TestOberflaeche(t *testing.T) {
 func TestEinstellungen(t *testing.T) {
 	leere := func() {
 		for _, name := range []string{"HOST", "PORT", "DATEN", "ADMINS", "ERLAUBTE_NETZE", "APP_ENV", "LDAP_URL", "LDAP_BIND_DN", "LDAP_BIND_PASSWORT",
-			"LDAP_BASIS_DN", "LDAP_FILTER", "LDAP_CA_DATEI"} {
+			"LDAP_BASIS_DN", "LDAP_FILTER", "LDAP_CA_DATEI", "TAGESSTAENDE"} {
 			t.Setenv(name, "")
 		}
 	}
@@ -353,6 +353,16 @@ func TestEinstellungen(t *testing.T) {
 	t.Setenv("ERLAUBTE_NETZE", "10.1.2.0/24,keller")
 	if _, err := ladeKonfiguration(true); err == nil {
 		t.Error("eine Netzliste mit Tippfehler ließe jemanden stillschweigend draußen")
+	}
+	leere()
+	if k, err := ladeKonfiguration(true); err != nil || k.Tagesstaende != 0 {
+		t.Errorf("ab Werk hebt der Server keinen Tagesstand auf: %d %v", k.Tagesstaende, err)
+	}
+	for angabe, erlaubt := range map[string]bool{"14": true, "0": true, "zwei Wochen": false, "-1": false, "3650": false} {
+		t.Setenv("TAGESSTAENDE", angabe)
+		if _, err := ladeKonfiguration(true); (err == nil) != erlaubt {
+			t.Errorf("TAGESSTAENDE=%s: %v", angabe, err)
+		}
 	}
 	leere()
 	t.Setenv("LDAP_URL", "ldaps://verzeichnis.example")

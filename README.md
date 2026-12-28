@@ -12,7 +12,7 @@ CSV, das Programm verteilt die Kinder und achtet dabei auf
   Spanisch.
 
 Das Ergebnis lässt sich von Hand ändern, auswerten, drucken, als Tabelle ausgeben und als
-Projektdatei sichern.
+Projektdatei sichern. Steht es fest, schließt du den Plan ab, und nichts ändert sich mehr aus Versehen.
 
 Gespeichert wird von selbst, jede Änderung in dem Augenblick, in dem sie geschieht. Wie alles
 bedient wird, steht in der [Bedienungsanleitung](docs/bedienungsanleitung_icons.md), auch

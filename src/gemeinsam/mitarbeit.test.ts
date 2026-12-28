@@ -129,6 +129,7 @@ describe('Mitarbeit', () => {
         einzeln.rawStudentsData = [kind(1, '07R3'), kind(2, '07R1')] as Student[];
         einzeln.rebuildKlassenFromData();
         einzeln.klassenNamen = { '07R3': '7c' };
+        einzeln.setzeAbgeschlossen(true);
         einzeln.exportProject();
 
         const { ds, raus } = fenster();
@@ -138,6 +139,7 @@ describe('Mitarbeit', () => {
         expect(raus[0]).toMatchObject({ typ: 'ersetzen', art: 'projekt', dokument: liesZustand(einzeln) });
         ds.exportProject();
         expect(JSON.parse(dateien[1])).toEqual(JSON.parse(dateien[0]));
+        expect(ds.abgeschlossen).toBe(true);
         vi.unstubAllGlobals();
         vi.restoreAllMocks();
     });
@@ -218,6 +220,36 @@ describe('Mitarbeit', () => {
         for (let i = 0; i < 10; i++) m.empfange(von(SCHULZ.p, [setzt(1, '07R1', '07R2')], { art: 'wuerfeln', zweig: 'R' }));
         expect(meldungen()).toEqual(['A. Schulz hat neu gewürfelt (Realschule).']);
         expect(m.zeichen.size).toBe(0);
+    });
+
+    it('sagt, wer den Plan abgeschlossen hat, und lässt ihn dann, wie er ist', async () => {
+        const { ds, m, raus, von, kind } = fenster();
+        ds.moveStudent(2, '07R3');
+        await gleichDanach();
+        const frage = vi.fn();
+        ds.nachRueckfrage('Neu würfeln', frage);
+        const abschluss = (alt: unknown, neu: unknown) => [{ b: 'plan', id: 'plan', f: 'abgeschlossen', alt, neu }];
+        m.empfange(von(SCHULZ.p, abschluss(null, true), { art: 'abschliessen' }));
+        expect(meldungen()).toEqual(['A. Schulz hat den Plan abgeschlossen.']);
+        expect([ds.kannEinteilen, ds.darfEinteilen, ds.canUndo]).toEqual([false, true, false]);
+
+        // Die Rückfrage stand schon offen, und das Kind war gerade in der Hand.
+        raus.length = 0;
+        m.beantworte(true);
+        ds.moveStudent(1, '07R3');
+        await gleichDanach();
+        expect(frage).not.toHaveBeenCalled();
+        expect(kind(1).zugewiesenZu).toBe('07R1');
+        expect(raus).toEqual([]);
+
+        ds.setzeAbgeschlossen(false);
+        await gleichDanach();
+        expect(raus).toMatchObject([{ typ: 'aenderung', art: 'oeffnen', teile: abschluss(true, null) }]);
+        // Rückgängig meint weiter das Verschieben von vorhin.
+        expect([ds.kannEinteilen, ds.canUndo]).toEqual([true, true]);
+        ds.undo();
+        expect(kind(2).zugewiesenZu).toBe('07R2');
+        expect(ds.abgeschlossen).toBe(false);
     });
 
     it('nimmt eigene Schritte zurück und sagt, wenn jemand anders dazwischenkam', async () => {

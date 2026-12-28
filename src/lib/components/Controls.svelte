@@ -6,8 +6,7 @@
 
     const ANSICHTEN: { ansicht: BoardAnsicht; icon: string; text: string; hinweis: string }[] = [
         { ansicht: 'uebersicht', icon: 'view_week', text: 'Übersicht', hinweis: 'Alle Klassen nebeneinander, Einzelheiten zum angeklickten Kind' },
-        { ansicht: 'ausfuehrlich', icon: 'view_agenda', text: 'Ausführlich', hinweis: 'Ganze Karten mit Wünschen und Trennungen' },
-        { ansicht: 'kompakt', icon: 'density_small', text: 'Kompakt', hinweis: 'Breite Spalten, eine Zeile je Kind' }
+        { ansicht: 'ausfuehrlich', icon: 'view_agenda', text: 'Ausführlich', hinweis: 'Ganze Karten mit Wünschen und Trennungen' }
     ];
 
     /** Suchtreffer im Zweig: Wer im anderen sucht, sieht hier, dass er dort fündig wird. */
@@ -77,11 +76,20 @@
             </button>
         </div>
 
-        <button type="button" class="knopf max-lg:px-2.5" onclick={() => uiState.openEditor()} aria-label="Kind hinzufügen" title="Kind hinzufügen">
-            <span aria-hidden="true" class="material-symbols-rounded">person_add</span><span class="max-lg:hidden">Kind hinzufügen</span>
-        </button>
+        {#if domainState.abgeschlossen}
+            <span class="flex items-center gap-1.5 px-2 text-body-medium text-md-on-surface-variant" title="Bis ihn jemand wieder öffnet, der den Jahrgang einteilen darf, lässt sich am Plan nichts ändern.">
+                <span aria-hidden="true" class="material-symbols-rounded text-[20px]">task_alt</span>Plan abgeschlossen
+            </span>
+            {#if domainState.darfEinteilen}
+                <button type="button" class="knopf ton" onclick={() => domainState.setzeAbgeschlossen(false)}>Wieder öffnen</button>
+            {/if}
+        {:else}
+            <button type="button" class="knopf max-lg:px-2.5" onclick={() => uiState.openEditor()} aria-label="Kind hinzufügen" title="Kind hinzufügen">
+                <span aria-hidden="true" class="material-symbols-rounded">person_add</span><span class="max-lg:hidden">Kind hinzufügen</span>
+            </button>
+        {/if}
 
-        {#if domainState.darfEinteilen}
+        {#if domainState.kannEinteilen}
             <button
                 type="button"
                 class="knopf relative max-lg:px-2.5 {uiState.showDistributionSettings ? 'ton' : ''}"
@@ -103,7 +111,7 @@
             >
                 <span aria-hidden="true" class="material-symbols-rounded">casino</span>Neu würfeln
             </button>
-        {:else}
+        {:else if !domainState.abgeschlossen}
             <span class="px-2 text-body-medium text-md-on-surface-variant" title="Die Einteilung ändern die Lehrkräfte, die diesen Jahrgang planen.">Einteilung nur zum Ansehen</span>
         {/if}
     </div>

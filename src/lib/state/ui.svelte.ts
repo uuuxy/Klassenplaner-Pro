@@ -1,7 +1,7 @@
 import { enthaelt, inWorte } from '../suche';
 import type { Student } from '../types';
 
-export const BOARD_ANSICHTEN = ['uebersicht', 'ausfuehrlich', 'kompakt'] as const;
+export const BOARD_ANSICHTEN = ['uebersicht', 'ausfuehrlich'] as const;
 export type BoardAnsicht = (typeof BOARD_ANSICHTEN)[number];
 
 export class UIState {
@@ -39,7 +39,6 @@ export class UIState {
      *    das angeklickte Kind. Zum Prüfen und Nachbessern, deshalb der Standard.
      *  - `ausfuehrlich`: Karten mit Wünschen und Trennungen. Bei einem vollen Jahrgang rund
      *    6.700 Pixel hoch, von 133 Kindern sind dann 7 gleichzeitig zu sehen.
-     *  - `kompakt`: die breiten Spalten, aber eine Zeile je Kind.
      *
      * Liegt bewusst im UI-Zustand und nicht in der Projektdatei: Die Einstellung gehört
      * zum Gerät, nicht zum Jahrgang. Am Schreibtisch die Übersicht, am Smartboard die

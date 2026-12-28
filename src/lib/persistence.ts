@@ -205,6 +205,7 @@ export function saveStateToLocalStorage(domainState: DomainState, uiState: UISta
             spalten: domainState.spalten,
             customCapacities: domainState.customCapacities,
             klassenNamen: domainState.klassenNamen,
+            abgeschlossen: domainState.abgeschlossen,
             activeTab: uiState.activeTab,
             currentView: uiState.currentView,
             boardAnsicht: uiState.boardAnsicht
@@ -329,6 +330,7 @@ export function loadStateFromLocalStorage(domainState: DomainState, uiState: UIS
             domainState.spalten = parsed.spalten ?? {};
             domainState.customCapacities = parsed.customCapacities ?? {};
             domainState.klassenNamen = parsed.klassenNamen ?? {};
+            domainState.abgeschlossen = parsed.abgeschlossen === true;
             if (parsed.settingsR) {
                 domainState.settingsR = parsed.settingsR;
             } else {
@@ -443,6 +445,7 @@ export function importProjectData(domainState: DomainState, uiState: UIState, da
     }
     domainState.customCapacities = data.customCapacities || {};
     domainState.klassenNamen = data.klassenNamen || {};
+    domainState.abgeschlossen = data.abgeschlossen === true;
 
     uebernehmeKlassen(domainState, data.klassen);
     domainState.recalculateRelations();
@@ -474,7 +477,8 @@ export function exportProjectData(domainState: DomainState) {
         csvSeparator: domainState.csvSeparator,
         spalten: snap(domainState.spalten),
         customCapacities: snap(domainState.customCapacities),
-        klassenNamen: snap(domainState.klassenNamen)
+        klassenNamen: snap(domainState.klassenNamen),
+        abgeschlossen: domainState.abgeschlossen
     };
 
     // Datum und Uhrzeit von hier: `toISOString` zählt nach Weltzeit und nennt nach Mitternacht noch den Vortag.

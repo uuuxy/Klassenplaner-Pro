@@ -6,14 +6,12 @@
     import { musikprofil } from '../algorithm/klassen';
 
     /**
-     * `kompakt` schaltet auf eine Zeile je Kind um. Bewusst dieselbe Komponente mit
-     * einer Eigenschaft statt einer zweiten Karte: Zwei Fassungen desselben Inhalts
-     * sind in diesem Projekt schon dreimal auseinandergelaufen.
-     *
      * `detail` ist die Karte des gewählten Kindes neben der Übersicht: Sie steht für sich,
-     * alles ist ohne Überfahren zu sehen, und die ID bleibt der Zeile im Board.
+     * alles ist ohne Überfahren zu sehen, und die ID bleibt der Zeile im Board. Bewusst dieselbe
+     * Komponente mit einer Eigenschaft statt einer zweiten Karte: Zwei Fassungen desselben Inhalts
+     * sind in diesem Projekt schon dreimal auseinandergelaufen.
      */
-    let { student, kompakt = false, detail = false }: { student: Student; kompakt?: boolean; detail?: boolean } = $props();
+    let { student, detail = false }: { student: Student; detail?: boolean } = $props();
 
     // Am iPad gibt es kein Überfahren, deshalb lässt sich die Bemerkung auf der Karte aufklappen.
     let showBemerkung = $state(false);
@@ -84,25 +82,6 @@
         return key ? (rd[key] || '').trim() : '';
     });
 
-    /**
-     * In der kompakten Zeile ist für Wünsche und Trennungen kein Platz. Damit sie
-     * trotzdem erreichbar bleiben, stehen sie im Titel-Text – ohne Umschalten in
-     * die ausführliche Ansicht.
-     */
-    let kompaktTitel = $derived.by(() => {
-        const zeilen: string[] = [`${student.nachname}, ${student.vorname}`];
-        if (student.alteKlasse) zeilen[0] += `  (${student.alteKlasse})`;
-        const zeichen = (stand: Wunschstand | null) =>
-            stand ? { erfuellt: '✓', offen: '✗', unmoeglich: '–', unbekannt: '?' }[stand] : '';
-        if (student.w1) zeilen.push(`W1: ${student.w1} ${zeichen(w1Stand)}`);
-        if (student.w2) zeilen.push(`W2: ${student.w2} ${zeichen(w2Stand)}`);
-        if (student.w3) zeilen.push(`W3: ${student.w3} ${zeichen(w3Stand)}`);
-        if (student.dn1) zeilen.push(`Trennung: ${student.dn1}`);
-        if (student.dn2) zeilen.push(`Trennung: ${student.dn2}`);
-        if (bemerkung) zeilen.push(bemerkung);
-        return zeilen.join('\n');
-    });
-
     /** Sitzt das Kind, von dem dieses getrennt sein soll, in derselben Klasse? */
     function verletzt(name: string): boolean {
         const klasse = student.zugewiesenZu ? domainState.klassenByName.get(student.zugewiesenZu) : undefined;
@@ -169,55 +148,35 @@
 
 <div
     id={detail ? undefined : `student-card-${student.id}`}
-    class="group/karte relative text-body-small text-md-on-surface-variant {kompakt
-        ? 'rounded-md-small px-2 py-1.5 pointer-coarse:py-3 hover:bg-md-surface-container'
-        : detail ? 'rounded-md-small p-2 -m-2' : 'rounded-md-medium border border-md-outline-variant p-3'} {suchtAnderes ? 'opacity-25' : ''} {hervorgehoben}"
+    class="group/karte relative text-body-small text-md-on-surface-variant {detail
+        ? 'rounded-md-small p-2 -m-2' : 'rounded-md-medium border border-md-outline-variant p-3'} {suchtAnderes ? 'opacity-25' : ''} {hervorgehoben}"
     role="article"
-    draggable={domainState.darfEinteilen && !suchtAnderes}
+    draggable={domainState.kannEinteilen && !suchtAnderes}
     ondragstart={(e) => beginneZiehen(e, student)}
     onmouseenter={() => { if (!uiState.searchQuery) uiState.hoveredStudent = student; }}
     onmouseleave={() => uiState.hoveredStudent = null}
 >
-    {#if kompakt}
-        <!-- Eine Zeile: der Name und die Zustände, nach denen man beim Nachbessern sucht. Einzelheiten
-             stehen im Titel und in der ausführlichen Ansicht. Rechts bleibt Platz für die Knöpfe, sonst
-             verdeckten sie die Zeichen genau dann, wenn man genauer hinsieht. -->
-        <div class="flex items-center gap-1.5 min-w-0 pr-17 pointer-coarse:pr-24">
-            {@render geschlecht()}
-            <span class="truncate text-body-medium text-md-on-surface" title={kompaktTitel}>{student.nachname}, {student.vorname}</span>
-            <span class="ml-auto flex items-center gap-1 shrink-0">
-                {#if student.grundschule && domainState.selectedProfile?.showGS}
-                    <span class="max-w-20 truncate hidden xl:inline" title="Grundschule">{student.grundschule}</span>
-                {/if}
-                {#if student.hasFSP}<span role="img" class="material-symbols-rounded text-[16px]" title="Förderschwerpunkt">accessibility</span>{/if}
-                {#if student.isLocked}<span role="img" class="material-symbols-rounded text-[16px]" title="Fixiert, bleibt beim Neuwürfeln stehen">lock</span>{/if}
-                {#if ohneWunsch}<span role="img" class="material-symbols-rounded text-[16px] text-md-warnung" title="Kein Wunsch erfüllt">warning</span>{/if}
-                {#if hasConflict}<span role="img" class="material-symbols-rounded text-[16px] text-md-error" title="Trennungs-Konflikt">block</span>{/if}
-            </span>
-        </div>
-    {:else}
-        <div class="flex items-center gap-1.5">
-            {@render geschlecht()}
-            <strong class="min-w-0 wrap-anywhere {detail ? 'text-title-medium' : 'text-title-small'} text-md-on-surface">{student.nachname}, {student.vorname}</strong>
-            {#if student.isLocked}<span role="img" class="material-symbols-rounded text-[16px]" title="Fixiert, bleibt beim Neuwürfeln stehen">lock</span>{/if}
-        </div>
-        {#if angaben}<div class="mt-0.5 pl-5.5 wrap-anywhere">{angaben}</div>{/if}
-        {#if bemerkung && (detail || showBemerkung)}<p class="mt-1.5 px-2 py-1.5 rounded-md-small bg-md-surface-container text-md-on-surface wrap-anywhere">{bemerkung}</p>{/if}
+    <div class="flex items-center gap-1.5">
+        {@render geschlecht()}
+        <strong class="min-w-0 wrap-anywhere {detail ? 'text-title-medium' : 'text-title-small'} text-md-on-surface">{student.nachname}, {student.vorname}</strong>
+        {#if student.isLocked}<span role="img" class="material-symbols-rounded text-[16px]" title="Fixiert, bleibt beim Neuwürfeln stehen">lock</span>{/if}
+    </div>
+    {#if angaben}<div class="mt-0.5 pl-5.5 wrap-anywhere">{angaben}</div>{/if}
+    {#if bemerkung && (detail || showBemerkung)}<p class="mt-1.5 px-2 py-1.5 rounded-md-small bg-md-surface-container text-md-on-surface wrap-anywhere">{bemerkung}</p>{/if}
 
-        <div class="mt-1.5 flex flex-col gap-0.5">
-            {@render wunsch(1, student.w1, w1Stand)}
-            {@render wunsch(2, student.w2, w2Stand)}
-            {@render wunsch(3, student.w3, w3Stand)}
-            {@render trennung(student.dn1)}
-            {@render trennung(student.dn2)}
-        </div>
-        <!-- Beim Überfliegen einer langen Spalte sieht man die kleinen Kreuze nicht, wohl aber diese Zeile. -->
-        {#if hasConflict}{@render auffaellig('error', 'Trennungs-Konflikt', 'text-md-error')}{/if}
-        {#if ohneWunsch}{@render auffaellig('warning', 'Kein Wunsch erfüllt', 'text-md-warnung')}{/if}
-        {#if student.schulform === 'schwebend'}{@render auffaellig('warning', 'Schulzweig steht nicht fest', 'text-md-warnung')}{/if}
-    {/if}
+    <div class="mt-1.5 flex flex-col gap-0.5">
+        {@render wunsch(1, student.w1, w1Stand)}
+        {@render wunsch(2, student.w2, w2Stand)}
+        {@render wunsch(3, student.w3, w3Stand)}
+        {@render trennung(student.dn1)}
+        {@render trennung(student.dn2)}
+    </div>
+    <!-- Beim Überfliegen einer langen Spalte sieht man die kleinen Kreuze nicht, wohl aber diese Zeile. -->
+    {#if hasConflict}{@render auffaellig('error', 'Trennungs-Konflikt', 'text-md-error')}{/if}
+    {#if ohneWunsch}{@render auffaellig('warning', 'Kein Wunsch erfüllt', 'text-md-warnung')}{/if}
+    {#if student.schulform === 'schwebend'}{@render auffaellig('warning', 'Schulzweig steht nicht fest', 'text-md-warnung')}{/if}
 
-    {#if detail}
+    {#if detail && !domainState.abgeschlossen}
         <div class="flex flex-wrap gap-2 mt-3">
             <button type="button" class="knopf klein ton" onclick={() => uiState.openEditor(student)}>
                 <span aria-hidden="true" class="material-symbols-rounded">edit</span>Bearbeiten
@@ -228,20 +187,21 @@
                 </button>
             {/if}
         </div>
-    {:else}
+    {:else if !detail && (bemerkung || !domainState.abgeschlossen)}
         <!-- Über der Karte statt darunter: Eine unsichtbare Leiste belegte je Karte 49 Pixel, bei einer
              vollen Klasse fast 1500 Pixel Scrollweg für nichts. Mit dem Finger ist sie immer zu sehen. -->
         <div
-            class="flex justify-end pointer-coarse:gap-4 rounded-md-full opacity-0 group-hover/karte:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 absolute right-1 {kompakt
-                ? 'top-1/2 -translate-y-1/2' : 'top-1.5 bg-md-surface pointer-coarse:static pointer-coarse:mt-2'}"
+            class="flex justify-end pointer-coarse:gap-4 rounded-md-full opacity-0 group-hover/karte:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 absolute right-1 top-1.5 bg-md-surface pointer-coarse:static pointer-coarse:mt-2"
             role="presentation"
             ondragstart={e => e.stopPropagation()}
         >
-            {#if bemerkung && !kompakt}{@render symbol('sticky_note_2', showBemerkung ? 'Bemerkung ausblenden' : 'Bemerkung anzeigen', () => showBemerkung = !showBemerkung, showBemerkung)}{/if}
-            {#if domainState.darfEinteilen}{@render symbol(student.isLocked ? 'lock' : 'lock_open', schlossHinweis, () => domainState.toggleLock(student.id), student.isLocked)}{/if}
-            {#if !kompakt}{@render symbol('accessibility', student.hasFSP ? 'Förderschwerpunkt entfernen' : 'Förderschwerpunkt eintragen', () => domainState.toggleFSP(student.id), student.hasFSP)}{/if}
-            {@render symbol('edit', 'Bearbeiten', () => uiState.openEditor(student))}
-            {#if !kompakt}{@render symbol('delete', 'Löschen', () => uiState.zuLoeschen = student)}{/if}
+            {#if bemerkung}{@render symbol('sticky_note_2', showBemerkung ? 'Bemerkung ausblenden' : 'Bemerkung anzeigen', () => showBemerkung = !showBemerkung, showBemerkung)}{/if}
+            {#if !domainState.abgeschlossen}
+                {#if domainState.darfEinteilen}{@render symbol(student.isLocked ? 'lock' : 'lock_open', schlossHinweis, () => domainState.toggleLock(student.id), student.isLocked)}{/if}
+                {@render symbol('accessibility', student.hasFSP ? 'Förderschwerpunkt entfernen' : 'Förderschwerpunkt eintragen', () => domainState.toggleFSP(student.id), student.hasFSP)}
+                {@render symbol('edit', 'Bearbeiten', () => uiState.openEditor(student))}
+                {@render symbol('delete', 'Löschen', () => uiState.zuLoeschen = student)}
+            {/if}
         </div>
     {/if}
     {#if domainState.anschluss}<domainState.anschluss.Marke kind={student.id} />{/if}

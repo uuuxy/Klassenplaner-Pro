@@ -2,6 +2,7 @@
     import { untrack } from 'svelte';
     import ConfirmModal from '../lib/components/ConfirmModal.svelte';
     import { holeFokus } from '../lib/fokus';
+    import { domainState } from '../lib/state/index';
     import type { Mitarbeit } from './mitarbeit.svelte';
     import Person from './Person.svelte';
     import { frage, type Absage, type PlanId } from './sitzung.svelte';
@@ -15,7 +16,8 @@
     let suche = $state('');
     let fehler = $state('');
     let geladen = $state(false);
-    let zurueckholen = $state.raw<Verlaufszeile | null>(null);
+    /** Der Plan vor der Änderung mit dieser Nummer soll wiederkommen, die Rückfrage steht offen. */
+    let zurueckholen = $state.raw<{ nr: number; welchen: string } | null>(null);
     let gesucht = $state('');
     let anfrage = 0;
 
@@ -53,6 +55,7 @@
         if (tag(z) === gestern.toDateString()) return 'Gestern';
         return new Date(z.zeit).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
     }
+    const datum = (z: Verlaufszeile) => new Date(z.zeit).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' });
     const uhrzeit = (z: Verlaufszeile) => new Date(z.zeit).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 </script>
 
@@ -79,16 +82,26 @@
         {#if fehler}<p class="text-md-error" role="alert">{fehler}</p>{/if}
         {#each zeilen as z, i (z.nr)}
             {const was = $derived(getan(z.art, z.zweig, m.benennung))}
-            {#if i === 0 || tag(z) !== tag(zeilen[i - 1])}
-                <h3 class="mt-4 mb-1 text-title-small text-md-on-surface-variant">{tagesname(z)}</h3>
+            {const danach = $derived(zeilen[i - 1] as Verlaufszeile | undefined)}
+            {#if !danach || tag(z) !== tag(danach)}
+                <div class="mt-4 mb-1 min-h-8 flex items-center justify-between gap-2">
+                    <h3 class="text-title-small text-md-on-surface-variant">{tagesname(z)}</h3>
+                    <!-- Beim Suchen fehlen Zeilen dazwischen, und der Stand gehörte zu einem anderen Tag. -->
+                    {#if danach?.ersteAmTag && danach.nr === z.nr + 1 && domainState.kannEinteilen}
+                        <button
+                            type="button" class="knopf klein -mr-3" title="Den Plan, wie er am Ende dieses Tages war"
+                            onclick={() => zurueckholen = { nr: danach.nr, welchen: `vom ${datum(z)}, ${uhrzeit(z)} Uhr,` }}
+                        >Stand zurückholen</button>
+                    {/if}
+                </div>
             {/if}
             <div class="flex gap-3 py-2.5">
                 <Person p={z.person.p} text={z.person.kuerzel} klein />
                 <div class="min-w-0 flex-1">
                     <div><span class="font-medium">{z.person.name}</span>{was ? ` hat ${was}` : ''}</div>
                     {#each einzelheiten(z, m.benennung) as satz}<div class="text-md-on-surface-variant wrap-break-word">{satz}</div>{/each}
-                    {#if z.davor && m.darfEinteilen}
-                        <button type="button" class="knopf klein -ml-3" onclick={() => zurueckholen = z}>Stand davor zurückholen</button>
+                    {#if z.davor && domainState.kannEinteilen}
+                        <button type="button" class="knopf klein -ml-3" onclick={() => zurueckholen = { nr: z.nr, welchen: 'von davor' }}>Stand davor zurückholen</button>
                     {/if}
                 </div>
                 <time class="shrink-0 text-body-small leading-5 text-md-on-surface-variant" datetime={z.zeit}>{uhrzeit(z)}</time>
@@ -106,7 +119,7 @@
 
 <ConfirmModal
     show={zurueckholen !== null}
-    title="Den Plan von davor zurückholen?"
+    title="Den Plan {zurueckholen?.welchen} zurückholen?"
     message={`Er ersetzt für alle, was jetzt zu sehen ist. Auch das lässt sich hier im Verlauf wieder zurückholen. ${m.werNochDa}`}
     confirmText="Zurückholen"
     onConfirm={() => { m.holeDavor(zurueckholen!.nr); zurueckholen = null; }}

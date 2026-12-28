@@ -45,13 +45,17 @@ func neueApp(laeuft context.Context, konf konfiguration, statisch fs.FS) (*app, 
 		a.programm = hex.EncodeToString(summe[:8])
 	}
 	for _, id := range planIDs {
-		ablage, err := neueAblage(konf.Daten, id)
+		ablage, err := neueAblage(konf.Daten, id, konf.Tagesstaende)
 		if err != nil {
 			return nil, err
 		}
 		if a.plaene[id], err = oeffnePlan(id, ablage, a.jetzt); err != nil {
 			return nil, err
 		}
+		a.plaene[id].raeumeTage()
+	}
+	if konf.Tagesstaende > 0 {
+		go a.raeumeTage()
 	}
 	var err error
 	if a.rollen, err = ladeRollen(konf.Daten, konf.Admins); err != nil {
@@ -62,6 +66,22 @@ func neueApp(laeuft context.Context, konf konfiguration, statisch fs.FS) (*app, 
 		err = a.rollen.besetzeProbe()
 	}
 	return a, err
+}
+
+// raeumeTage löscht abgelaufene Tagesstände auch dann, wenn niemand mehr am Plan arbeitet.
+func (a *app) raeumeTage() {
+	takt := time.NewTicker(time.Hour)
+	defer takt.Stop()
+	for {
+		select {
+		case <-a.laeuft.Done():
+			return
+		case <-takt.C:
+			for _, p := range a.plaene {
+				p.raeumeTage()
+			}
+		}
+	}
 }
 
 type (

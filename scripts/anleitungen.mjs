@@ -133,7 +133,7 @@ try {
     // Nach der Überschrift, unter der das Bild steht.
     const bilder = {
         'Die Klassen ansehen': { daten: klassen, text: 'Die Übersicht. Rechts stehen die Einzelheiten zum angeklickten Kind. Alle Namen sind erfunden.' },
-        'Ein Kind': { daten: kind, text: '„Bearbeiten“: Jede Angabe gilt sofort.', breite: '62%' },
+        'Ein Kind': { daten: kind, text: '„Bearbeiten“: Jede Angabe gilt sofort.', breite: '54%' },
         'Hinweise': { daten: auswertung, text: 'Die Auswertung mit den Zahlen beider Zweige' }
     };
     for (const [name, pdf = name] of [['bedienungsanleitung_icons'], ['datenschutz'], ['Sortierprinzipien', 'Prinzipien der Klasseneinteilung']]) {

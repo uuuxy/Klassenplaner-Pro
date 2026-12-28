@@ -175,22 +175,44 @@ describe('Board-Ansicht', () => {
     it('übersteht das Speichern und Laden', () => {
         const state = new DomainState();
         state.selectProfile('j7');
-        uiState.boardAnsicht = 'kompakt';
+        uiState.boardAnsicht = 'ausfuehrlich';
         saveStateToLocalStorage(state, uiState);
 
         uiState.boardAnsicht = 'uebersicht';
         expect(loadStateFromLocalStorage(new DomainState(), uiState)).toBe(true);
-        expect(uiState.boardAnsicht).toBe('kompakt');
+        expect(uiState.boardAnsicht).toBe('ausfuehrlich');
     });
 
     it('bleibt bei der Übersicht, wenn der Stand sie nicht kennt oder Unsinn enthält', () => {
-        // "kompakteKarten" stammt aus Ständen vor der Übersicht. Wer so einen öffnet, soll
-        // die neue Ansicht zu sehen bekommen und nicht für immer an der alten hängen.
-        for (const rest of [{ kompakteKarten: true }, { boardAnsicht: 'kacheln' }, {}]) {
+        // "kompakteKarten" stammt aus Ständen vor der Übersicht, "kompakt" gab es bis 1.2.5. Wer so
+        // einen öffnet, soll die Klassen sehen und nicht vor einer leeren Seite stehen.
+        for (const rest of [{ kompakteKarten: true }, { boardAnsicht: 'kompakt' }, { boardAnsicht: 'kacheln' }, {}]) {
             localStorageMock.setItem('klassenplaner_state', JSON.stringify({ rawStudentsData: [], klassen: [], ...rest }));
             loadStateFromLocalStorage(new DomainState(), uiState);
             expect(uiState.boardAnsicht).toBe('uebersicht');
         }
+    });
+});
+
+describe('Abgeschlossener Plan', () => {
+    it('ist es nach dem Neuladen noch, einer von früher ist offen', () => {
+        localStorageMock.clear();
+        const students = [{ id: 1, nachname: 'Ahorn', vorname: 'Mia', schulform: 'R' as const }];
+        const lade = (mehr: object) => importProjectData(state, uiState, validateProjectData({ profileId: 'j7', students, ...mehr }));
+        const state = new DomainState();
+        lade({});
+        expect(state.abgeschlossen).toBe(false);
+        lade({ abgeschlossen: true });
+        expect(state.abgeschlossen).toBe(true);
+        saveStateToLocalStorage(state, uiState);
+
+        const geladen = new DomainState();
+        loadStateFromLocalStorage(geladen, uiState);
+        expect(geladen.abgeschlossen).toBe(true);
+        const { abgeschlossen: _, ...von125 } = JSON.parse(localStorageMock.getItem('klassenplaner_state')!);
+        localStorageMock.setItem('klassenplaner_state', JSON.stringify(von125));
+        loadStateFromLocalStorage(geladen, uiState);
+        expect([geladen.rawStudentsData.length, geladen.abgeschlossen]).toEqual([1, false]);
     });
 });
 

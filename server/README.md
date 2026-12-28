@@ -11,7 +11,10 @@ wird von selbst.
   verschoben, bleibt es dort.
 - Vor dem Würfeln und vor einer neuen Liste fragt das Programm nach, wenn andere dabei sind.
 - Ein Klick auf die Namen oben öffnet den Verlauf. Er sagt, wer wann was geändert hat. Von dort lässt
-  sich auch der Plan zurückholen, der vor einer neuen Liste galt.
+  sich auch der Plan zurückholen, der vor einer neuen Liste galt, und mit [Tagesständen](#tagesstände)
+  der von einem früheren Tag.
+- Steht die Einteilung fest, schließt jemand den Plan im Menü ab. Danach ändert niemand mehr etwas, bis
+  ihn jemand wieder öffnet, der einteilen darf.
 - Oben rechts steht jederzeit, ob alles gespeichert ist, und daneben „Abmelden“. Das Programm wartet
   damit, bis der Server die letzte Änderung hat, und fragt nach, wenn das nicht gelingt.
 
@@ -122,6 +125,7 @@ Fehlt etwas Nötiges, startet der Server nicht und sagt, was. Mit Docker stehen 
 | `HOST`, `PORT` | worauf der Server hört; ohne Angabe Port 8095 auf allen Adressen. Mit Docker ist `PORT` der Anschluss für den Proxy. |
 | `PROXY_VERTRAUEN` | `1`, wenn ein Proxy davorsteht und `X-Real-IP` setzt |
 | `DATEN` | Ordner für Pläne und Rollen; ohne Angabe `daten` im Arbeitsverzeichnis |
+| `TAGESSTAENDE` | wie viele Tage der Server [Tagesstände](#tagesstände) aufhebt, höchstens 366. Ohne Angabe keine. |
 | `SCHULNAME` | steht über der Anmeldung |
 
 `APP_ENV=local` erlaubt die Anmeldung ohne HTTPS. Das ist nur für die Entwicklung gedacht: Sonst
@@ -165,8 +169,8 @@ location / {
 
 ### Betrieb
 
-- **Daten:** Im Ordner `DATEN` liegen `rollen.json` und je Jahrgang der Plan, sein Verlauf und bis zu
-  drei Pläne von vor einer neuen Liste. Lesen darf ihn nur das Konto, unter dem der Server läuft. Mit
+- **Daten:** Im Ordner `DATEN` liegen `rollen.json` und je Jahrgang der Plan, sein Verlauf, bis zu
+  drei Pläne von vor einer neuen Liste und die Tagesstände, falls eingeschaltet. Lesen darf ihn nur das Konto, unter dem der Server läuft. Mit
   Docker ist es das Volume `klassenplaner-daten`. Es bleibt bei jeder neuen Fassung erhalten, erst
   `docker compose down -v` löscht es.
 - **Sichern und zurückspielen:** Den Ordner zu kopieren genügt, auch im laufenden Betrieb. Die Befehle
@@ -184,6 +188,20 @@ location / {
   starten. Mit der nächsten Anmeldung haben sie alle.
 - **Protokoll:** Der Server meldet Störungen auf der Konsole, mit Docker zeigt sie `docker compose logs`.
   Namen von Kindern und Anmeldenamen schreibt er nicht dazu.
+
+### Tagesstände
+
+Merkt jemand erst am nächsten Tag, dass gestern etwas schiefgegangen ist, hilft Rückgängig nicht mehr. Mit
+`TAGESSTAENDE=14` legt der Server deshalb vor der ersten Änderung eines Tages den Plan so beiseite, wie er am
+letzten Arbeitstag war. Im Verlauf steht dann neben diesem Tag „Stand zurückholen“. Nach 14 Tagen löscht der
+Server den Stand, auch wenn niemand mehr am Plan arbeitet.
+
+Ab Werk ist das aus: Damit bleiben Daten von Kindern länger liegen, auch von solchen, die jemand aus dem
+Plan entfernt hat. Ob und wie lange, entscheidet die Schule, die Frage steht auf dem
+[Blatt für den Datenschutz](../docs/datenschutz.md). Wer die Zeile wieder entfernt, löscht mit dem nächsten
+Start alle Tagesstände.
+
+Eine Sicherung ersetzen sie nicht, denn sie liegen auf derselben Platte.
 
 ### Sichern mit Docker
 

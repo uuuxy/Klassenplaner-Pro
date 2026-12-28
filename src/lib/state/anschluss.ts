@@ -2,7 +2,7 @@ import type { Component } from 'svelte';
 import type { Student } from '../types';
 
 /** Was geschieht, wenn es mehr ist als eine einzelne Änderung. Steht so auch im Verlauf. */
-export type Vorgang = 'wuerfeln' | 'wurf' | 'liste' | 'neue-liste' | 'projekt';
+export type Vorgang = 'wuerfeln' | 'wurf' | 'liste' | 'neue-liste' | 'projekt' | 'abschliessen' | 'oeffnen';
 
 /**
  * Hier klinkt sich die Serverfassung ein (`src/gemeinsam`), in der mehrere Personen gleichzeitig

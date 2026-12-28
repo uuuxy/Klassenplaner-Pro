@@ -88,10 +88,10 @@ class Buehne {
             // eingesperrt wie in docker-compose.yml.
             fs.mkdirSync(this.daten, { recursive: true });
             this.server = spawn('docker', ['run', '--rm', '--read-only', '--cap-drop=ALL', '--security-opt=no-new-privileges:true',
-                `--user=${process.getuid()}:${process.getgid()}`, `--volume=${this.daten}:/daten`, '--env=HOST=0.0.0.0',
+                `--user=${process.getuid()}:${process.getgid()}`, `--volume=${this.daten}:/daten`, '--env=HOST=0.0.0.0', '--env=TAGESSTAENDE=14',
                 `--publish=127.0.0.1:${this.port}:8095`, IMAGE, '-probe'], { stdio: 'ignore' });
         } else {
-            this.server = spawn(PROGRAMM, ['-probe'], { env: { ...process.env, PORT: this.port, DATEN: this.daten }, stdio: 'ignore' });
+            this.server = spawn(PROGRAMM, ['-probe'], { env: { ...process.env, PORT: this.port, DATEN: this.daten, TAGESSTAENDE: '14' }, stdio: 'ignore' });
         }
         await bis('Der Server antwortet', () => fetch(this.hier + '/healthz', { signal: AbortSignal.timeout(1000) }).then(a => a.ok, () => false));
     }
@@ -368,6 +368,31 @@ async function betrieb(buehne, melde) {
     pruefe('Das Sekretariat würfelt nicht', !(await buero.werte(`document.body.innerText.includes('Neu würfeln')`)));
     await buero.schuss('sekretariat');
 
+    melde('Abschließen: Danach ändert niemand mehr etwas, bis jemand wieder öffnet');
+    await waehle(leitung, kind);
+    await leitung.klick('Bearbeiten');
+    const zugIn = wohin(await klasseVon(schulz, getippt));
+    await ziehe(schulz, getippt, zugIn, async () => {
+        await meier.klick('more_vert');
+        await meier.klick('Plan abschließen');
+        await meier.zeigt('Danach kann niemand mehr etwas ändern');
+        await meier.schuss('abschliessen');
+        await meier.klick('^Abschließen$');
+        await Promise.all([schulz, buero, leitung].map(f => f.zeigt('K. Meier hat den Plan abgeschlossen')));
+    });
+    pruefe('Das Kind in der Hand bleibt, wo es war', (await klasseVon(schulz, getippt)) !== zugIn);
+    await bis('Der offene Dialog ist zu', () => leitung.werte(`!document.querySelector('.dialog')`));
+    for (const f of [meier, schulz, buero, leitung]) {
+        const da = await f.werte(`document.querySelector('main').innerText`);
+        pruefe(`${f.person} kann nichts mehr ändern`, da.includes('Plan abgeschlossen') && !/Neu würfeln|Kind hinzufügen|Bearbeiten/.test(da));
+        pruefe(`${f.person} darf öffnen, wer einteilen darf`, da.includes('Wieder öffnen') === (f !== buero));
+    }
+    await gleich('Abgeschlossen', meier, schulz, buero, leitung);
+    await schulz.klick('^Wieder öffnen$');
+    await meier.zeigt('A. Schulz hat den Plan wieder geöffnet');
+    await meier.zeigt('Neu würfeln');
+    await buero.zeigt('Kind hinzufügen');
+
     melde('Anmelden und Startseite');
     const neu = await buehne.oeffne('/');
     await neu.zeigt('Anmeldename');
@@ -412,6 +437,33 @@ async function betrieb(buehne, melde) {
     await admin.werte(`fetch('/api/abmelden', { method: 'POST', headers: { 'X-Klassenplaner': '1' } }).then(() => { dispatchEvent(new Event('focus')); })`);
     await buehne.meldeAn(admin);
     await admin.zeigt('Person hinzufügen');
+
+    melde('Tagesstand: Zurück zum Plan von gestern Abend');
+    const gesternAbend = await gleich('Vor der Nacht', meier, schulz);
+    await buehne.halte();
+    // Der Server hebt den Stand vor der ersten Änderung eines neuen Tages auf. Also war alles Bisherige gestern.
+    const ordner = path.join(buehne.daten, 'j7');
+    const schreibeUm = (name, wie) => fs.writeFileSync(path.join(ordner, name), wie(fs.readFileSync(path.join(ordner, name), 'utf8')));
+    const gestern = (zeit) => new Date(new Date(zeit) - 24 * 3600 * 1000).toISOString();
+    schreibeUm('plan.json', roh => { const p = JSON.parse(roh); return JSON.stringify({ ...p, geaendert: gestern(p.geaendert) }); });
+    schreibeUm('verlauf.jsonl', roh => roh.trim().split('\n').map(z => { const e = JSON.parse(z); return JSON.stringify({ ...e, zeit: gestern(e.zeit) }) + '\n'; }).join(''));
+    await buehne.starte();
+    await Promise.all([meier, schulz].map(async f => { await f.zeigt('Deine Anmeldung ist abgelaufen'); await buehne.meldeAn(f); }));
+    await meier.zeigt('arbeiten mit');
+    pruefe('Heute wird umgesetzt', await ziehe(schulz, kind, wohin(await klasseVon(schulz, kind))));
+    await bis('Heute sieht es anders aus', async () => (await brett(meier)) !== gesternAbend);
+    await meier.werte(`document.querySelector('[aria-label*="arbeiten mit"]').focus()`);
+    await meier.taste('ArrowDown');
+    await meier.taste('Enter');
+    await meier.zeigt('Gestern');
+    await meier.zeigt('Stand zurückholen');
+    await meier.schuss('verlauf-tagesstand');
+    await meier.klick('^Stand zurückholen$');
+    await meier.zeigt('Er ersetzt für alle, was jetzt zu sehen ist');
+    await meier.schuss('tagesstand-zurueckholen');
+    await meier.klick('^Zurückholen$');
+    await schulz.zeigt('K. Meier hat den früheren Plan zurückgeholt');
+    pruefe('Alles ist wieder wie gestern Abend', (await gleich('Nach dem Zurückholen', meier, schulz)) === gesternAbend);
 
     melde('Scheitert das Abmelden, steht es da');
     await buehne.halte();

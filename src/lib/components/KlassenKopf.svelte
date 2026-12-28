@@ -15,7 +15,7 @@
     // Die Sammelspalte für noch nicht verteilte Kinder ist keine Klasse: Sie hat weder
     // Kapazität noch Schloss, und umbenennen lässt sie sich auch nicht.
     let istKlasse = $derived(klasse.name !== 'Unverteilt');
-    let aenderbar = $derived(istKlasse && domainState.darfEinteilen);
+    let aenderbar = $derived(istKlasse && domainState.kannEinteilen);
 
     // Umbenennen direkt in der Kopfzeile. Der Schlüssel (05G1) bleibt bestehen
     // und wird klein darunter gezeigt, sobald ein eigener Name vergeben ist –

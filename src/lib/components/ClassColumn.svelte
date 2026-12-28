@@ -1,6 +1,5 @@
 <script lang="ts">
     import type { Klasse } from '../types';
-    import { uiState } from '../state/index';
     import { ablageziel } from '../state/ziehen';
     import { nachName } from '../utils/reihenfolge';
     import KlassenKopf from './KlassenKopf.svelte';
@@ -10,7 +9,6 @@
 
     let sortiert = $derived([...klasse.mitglieder].sort(nachName));
     let zieltHierher = $state(false);
-    let kompakt = $derived(uiState.boardAnsicht === 'kompakt');
 </script>
 
 <div
@@ -20,9 +18,9 @@
     {...ablageziel(() => klasse.name, an => zieltHierher = an)}
 >
     <KlassenKopf {klasse} />
-    <div class="flex flex-col {kompakt ? '' : 'gap-2'}">
+    <div class="flex flex-col gap-2">
         {#each sortiert as student (student.id)}
-            <StudentCard {student} {kompakt} />
+            <StudentCard {student} />
         {:else}
             <p class="mt-8 text-center text-md-on-surface-variant">Kinder hierher ziehen</p>
         {/each}

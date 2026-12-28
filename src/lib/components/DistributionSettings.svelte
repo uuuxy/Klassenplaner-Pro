@@ -54,7 +54,7 @@
 
 <!-- Einklappbares Panel mit allen Verteilungs-Einstellungen. Öffnet über den
      "Einstellungen"-Knopf in der Werkzeugleiste (aria-controls verweist hierher). -->
-{#if uiState.showDistributionSettings && domainState.darfEinteilen}
+{#if uiState.showDistributionSettings && domainState.kannEinteilen}
     {const typ = $derived(uiState.activeTab)}
     <div id="verteilungs-einstellungen" class="flaeche p-6 mt-3 grid gap-x-10 gap-y-6 md:grid-cols-2 2xl:grid-cols-4 print:hidden">
         <section>

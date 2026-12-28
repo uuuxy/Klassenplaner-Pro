@@ -41,6 +41,7 @@ const ProjectDataSchema = z.object({
     spalten: z.optional(z.record(z.string(), z.string())),
     customCapacities: z.optional(z.record(z.string(), z.number())),
     klassenNamen: z.optional(z.record(z.string(), z.string())),
+    abgeschlossen: z.optional(z.boolean()),
 }); // Using default behavior (strip) to silently drop unknown keys, preventing prototype pollution while remaining backward-compatible.
 
 export function validateProjectData(data: unknown): ProjectData {

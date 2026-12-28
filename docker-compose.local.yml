@@ -10,6 +10,7 @@ services:
     restart: unless-stopped
     environment:
       HOST: 0.0.0.0
+      TAGESSTAENDE: "14"
     # 127.0.0.1 muss stehen bleiben: Das Passwort der Probe steht hier für jeden lesbar.
     ports:
       - "127.0.0.1:8095:8095"

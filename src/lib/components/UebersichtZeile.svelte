@@ -42,7 +42,7 @@
     id="student-card-{student.id}"
     role="button"
     tabindex="0"
-    draggable={domainState.darfEinteilen}
+    draggable={domainState.kannEinteilen}
     aria-pressed={gewaehlt}
     aria-label="{student.nachname}, {student.vorname}. {merkmale.join('. ')}"
     title={merkmale.join('\n')}

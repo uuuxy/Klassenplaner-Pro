@@ -22,6 +22,8 @@ class Server {
     nimm(von: Fenster, o: Offen) {
         if (this.verbucht.has(o.kennung)) return von.post.push({ typ: 'schon', kennung: o.kennung });
         this.verbucht.add(o.kennung);
+        const nurAbschluss = o.typ === 'aenderung' && o.teile.length === 1 && o.teile[0].f === 'abgeschlossen';
+        if (this.dok.plan.plan?.abgeschlossen && !nurAbschluss) return von.post.push({ typ: 'abgelehnt', kennung: o.kennung });
         if (o.typ === 'aenderung') {
             if (o.bestand !== this.bestand) return von.post.push({ typ: 'abgelehnt', kennung: o.kennung });
             const teile: Teil[] = [];
@@ -361,6 +363,36 @@ describe('Rückgängig', () => {
         zustellen(server);
         expect(a.abgleich.zurueck).toEqual([]);
         expect(a.ds.rawStudentsData).toHaveLength(1);
+        erwarteGleichstand(server);
+    });
+});
+
+describe('Abgeschlossener Plan', () => {
+    it('ist es in jedem Fenster, und Rückgängig schließt ihn nicht wieder ab', () => {
+        const { server, a, b } = zwei();
+        a.tu(ds => ds.moveStudent(1, anderswo(a, 1)));
+        a.abgleich.rueckgaengig();
+        zustellen(server);
+        a.tu(ds => ds.setzeAbgeschlossen(true), 'abschliessen', true);
+        zustellen(server);
+        expect([a.ds.abgeschlossen, b.ds.abgeschlossen]).toEqual([true, true]);
+        b.tu(ds => ds.setzeAbgeschlossen(false), 'oeffnen', true);
+        zustellen(server);
+        expect([a.ds.abgeschlossen, b.ds.abgeschlossen]).toEqual([false, false]);
+        // Offen steht nicht im Dokument. Ein Plan von früher wiche sonst schon beim Öffnen von sich selbst ab.
+        expect(server.dok.plan.plan).not.toHaveProperty('abgeschlossen');
+        expect([a.abgleich.zurueck.length, a.abgleich.vor.length, b.abgleich.zurueck.length]).toEqual([0, 1, 0]);
+    });
+
+    it('nimmt nicht mehr an, was noch unterwegs war', () => {
+        const { server, a, b } = zwei();
+        const vorher = b.kind(1).zugewiesenZu;
+        b.tu(ds => ds.moveStudent(1, anderswo(b, 1)));
+        a.tu(ds => ds.setzeAbgeschlossen(true), 'abschliessen', true);
+        a.sende();
+        zustellen(server);
+        expect(b.kind(1).zugewiesenZu).toBe(vorher);
+        expect(b.abgleich.zurueck).toEqual([]);
         erwarteGleichstand(server);
     });
 });

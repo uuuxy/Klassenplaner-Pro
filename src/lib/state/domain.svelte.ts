@@ -42,22 +42,62 @@ export class DomainState {
     defaultMaxGym = $state(30);
     defaultMaxFoe = $state(23);
 
+    private fertig = $state(false);
+
+    /**
+     * Der Plan ist fertig: Bis ihn jemand wieder öffnet, bleibt alles, wie es ist, die Schülerliste, die Klassen und
+     * die Einstellungen. Ansehen, Drucken und Ausgeben geht weiter. Ein leerer Plan ist es nie, ebenso in
+     * dokument.go: Für ihn gibt es keinen Knopf zum Öffnen, und es ließe sich nie wieder eine Liste laden.
+     */
+    get abgeschlossen() {
+        return this.fertig && this.rawStudentsData.length > 0;
+    }
+
+    set abgeschlossen(ja: boolean) {
+        this.fertig = ja;
+    }
+
     get canUndo() {
-        return this.anschluss?.kannRueckgaengig ?? this.undoStack.length > 0;
+        return !this.abgeschlossen && (this.anschluss?.kannRueckgaengig ?? this.undoStack.length > 0);
     }
 
     get canRedo() {
-        return this.anschluss?.kannWiederherstellen ?? this.redoStack.length > 0;
+        return !this.abgeschlossen && (this.anschluss?.kannWiederherstellen ?? this.redoStack.length > 0);
     }
 
+    /** Das Recht dazu. Wer es hat, schließt den Plan auch ab und öffnet ihn wieder. */
     get darfEinteilen() {
         return this.anschluss?.darfEinteilen ?? true;
     }
 
+    /** Ob es jetzt auch geht. */
+    get kannEinteilen() {
+        return this.darfEinteilen && !this.abgeschlossen;
+    }
+
+    /** Kein Schritt für Rückgängig: Zurück geht es dort, wo „Abgeschlossen“ steht. */
+    setzeAbgeschlossen(ja: boolean) {
+        if (ja === this.abgeschlossen) return;
+        this.anschluss?.benenne(ja ? 'abschliessen' : 'oeffnen');
+        this.abgeschlossen = ja;
+        this.saveToLocalStorage();
+        toastState.add(ja ? 'Der Plan ist abgeschlossen.' : 'Der Plan lässt sich wieder ändern.', 'info', 3000);
+    }
+
+    /**
+     * Steht vor jeder Änderung. Die Oberfläche bietet dann zwar nichts mehr an, aber schließt jemand anders den Plan
+     * ab, kommt hier noch an, was gerade offen war: ein gezogenes Kind, eine Rückfrage, ein Feld mitten im Tippen.
+     */
+    private istZu(): boolean {
+        if (this.abgeschlossen) toastState.add('Der Plan ist abgeschlossen. Ändern lässt er sich erst, wenn ihn jemand wieder öffnet.', 'warning');
+        return this.abgeschlossen;
+    }
+
     /** Für alles, was viele Kinder auf einmal bewegt, siehe Anschluss. */
     nachRueckfrage(was: string, tu: () => void) {
-        if (this.anschluss) this.anschluss.nachRueckfrage(was, tu);
-        else tu();
+        const wennOffen = () => { if (!this.istZu()) tu(); };
+        if (this.anschluss) this.anschluss.nachRueckfrage(was, wennOffen);
+        else wennOffen();
     }
     
     numR = $state(3);
@@ -118,7 +158,7 @@ export class DomainState {
     /** Leerer Name löscht die Beschriftung; der Schlüssel scheint dann wieder durch. */
     benenneKlasse(klassenName: string, neuerName: string) {
         const bereinigt = neuerName.trim();
-        if ((this.klassenNamen[klassenName] ?? '') === bereinigt) return;
+        if ((this.klassenNamen[klassenName] ?? '') === bereinigt || this.istZu()) return;
         this.saveUndoState();
         if (bereinigt) {
             this.klassenNamen[klassenName] = bereinigt;
@@ -218,6 +258,7 @@ export class DomainState {
     }
 
     updateClassCapacity(className: string, max: number) {
+        if (this.istZu()) return;
         this.saveUndoState();
         this.customCapacities[className] = max;
         const k = this.klassen.find(kl => kl.name === className);
@@ -249,7 +290,7 @@ export class DomainState {
     }
 
     updateDefaultClassCapacity(typ: 'R' | 'H', newMax: number) {
-        if (newMax < 1) return;
+        if (newMax < 1 || this.istZu()) return;
         this.saveUndoState();
         if (typ === 'R') {
             this.defaultMaxGym = newMax;
@@ -379,6 +420,7 @@ export class DomainState {
     }
 
     undo() {
+        if (this.istZu()) return;
         if (this.anschluss) return this.anschluss.rueckgaengig();
         if (this.undoStack.length === 0) return;
         const vorheriger = this.undoStack.pop();
@@ -396,6 +438,7 @@ export class DomainState {
     }
 
     redo() {
+        if (this.istZu()) return;
         if (this.anschluss) return this.anschluss.wiederherstellen();
         if (this.redoStack.length === 0) return;
         const naechster = this.redoStack.pop();
@@ -413,7 +456,7 @@ export class DomainState {
 
     toggleLockClass(klasseName: string) {
         const k = this.klassen.find(kl => kl.name === klasseName);
-        if (!k || k.mitglieder.length === 0) return;
+        if (!k || k.mitglieder.length === 0 || this.istZu()) return;
 
         this.saveUndoState();
         const allLocked = k.mitglieder.every(s => s.isLocked);
@@ -424,6 +467,7 @@ export class DomainState {
     }
 
     addStudent(newStudent: Partial<Student>) {
+        if (this.istZu()) return;
         this.saveUndoState();
         const maxId = this.rawStudentsData.reduce((max, s) => Math.max(max, s.id), 0);
         
@@ -502,6 +546,7 @@ export class DomainState {
             toastState.add('Dieses Kind steht nicht mehr in der Liste.', 'warning');
             return;
         }
+        if (this.istZu()) return;
 
         this.saveUndoState();
         
@@ -610,7 +655,7 @@ export class DomainState {
 
     deleteStudent(id: number) {
         const index = this.rawStudentsData.findIndex(s => s.id === id);
-        if (index === -1) return;
+        if (index === -1 || this.istZu()) return;
         
         this.saveUndoState();
         const s = this.rawStudentsData[index];
@@ -815,6 +860,7 @@ export class DomainState {
     }
 
     importProject(data: ProjectData) {
+        if (this.istZu()) return;
         this.anschluss?.benenne('projekt');
         importProjectData(this, uiState, data);
         this.verwirfWuerfe();
@@ -825,6 +871,7 @@ export class DomainState {
     }
 
     importCSVFromBuffer(buffer: ArrayBuffer, zuordnung?: SpaltenZuordnung) {
+        if (this.istZu()) return;
         const text = decodeCSVBuffer(buffer);
         const result = parseCSV(text, this.selectedProfile?.tags || [], zuordnung);
         
@@ -840,6 +887,8 @@ export class DomainState {
         this.undoStack = [];
         this.redoStack = [];
         this.verwirfWuerfe();
+        // Mit den neuen Kindern gälte sonst wieder, was der leere Plan noch mitschleppt, und niemand würde verteilt.
+        this.abgeschlossen = false;
         this.rawStudentsData = result.students;
         this.csvHeaders = result.csvHeaders;
         this.csvSeparator = result.csvSeparator;
@@ -859,6 +908,7 @@ export class DomainState {
     }
 
     smartSyncCSVFromBuffer(buffer: ArrayBuffer, zuordnung?: SpaltenZuordnung) {
+        if (this.istZu()) return;
         const text = decodeCSVBuffer(buffer);
         const result = parseCSV(text, this.selectedProfile?.tags || [], zuordnung);
         
@@ -1029,6 +1079,7 @@ export class DomainState {
     }
 
     shuffleAndDistribute(regenerateRandom: boolean = false, scope: 'ALL' | 'R' | 'H' = 'ALL', skipUndoState: boolean = false) {
+        if (this.istZu()) return;
         uiState.isLoading = true;
         uiState.loadingMessage = 'Klassen werden berechnet...';
 
@@ -1099,7 +1150,7 @@ export class DomainState {
 
     toggleLock(id: number) {
         let s = this.rawStudentsData.find(x => x.id === id);
-        if (s && s.zugewiesenZu) {
+        if (s && s.zugewiesenZu && !this.istZu()) {
             this.saveUndoState();
             s.isLocked = !s.isLocked;
             this.saveToLocalStorage();
@@ -1108,7 +1159,7 @@ export class DomainState {
 
     toggleFSP(id: number) {
         let s = this.rawStudentsData.find(x => x.id === id);
-        if (s) {
+        if (s && !this.istZu()) {
             this.saveUndoState();
             s.hasFSP = !s.hasFSP;
             this.updateStatus();
@@ -1116,6 +1167,7 @@ export class DomainState {
     }
 
     changeClassCount(typ: 'R'|'H', delta: number) {
+        if (this.istZu()) return;
         this.saveUndoState();
         if (typ === 'R') {
             this.numR = Math.max(1, Math.min(10, this.numR + delta));
@@ -1130,7 +1182,7 @@ export class DomainState {
 
     moveStudent(studentId: number, targetKlasseName: string) {
         let student = this.rawStudentsData.find(x => x.id === studentId);
-        if (!student || student.zugewiesenZu === targetKlasseName) return;
+        if (!student || student.zugewiesenZu === targetKlasseName || this.istZu()) return;
 
         let targetKlasse = this.klassen.find(k => k.name === targetKlasseName);
 
@@ -1162,7 +1214,7 @@ export class DomainState {
         const b = this.rawStudentsData.find(s => s.id === idB);
         const klasseA = this.klassen.find(k => k.name === a?.zugewiesenZu);
         const klasseB = this.klassen.find(k => k.name === b?.zugewiesenZu);
-        if (!a || !b || !klasseA || !klasseB || klasseA === klasseB || klasseA.typ !== klasseB.typ) return;
+        if (!a || !b || !klasseA || !klasseB || klasseA === klasseB || klasseA.typ !== klasseB.typ || this.istZu()) return;
         if (this.anschluss && !(this.anschluss.istFrei(a) && this.anschluss.istFrei(b))) return;
 
         this.saveUndoState();
@@ -1233,7 +1285,7 @@ export class DomainState {
     /** Holt einen früheren Wurf zurück. Kinder, die es damals noch nicht gab, bleiben sitzen. */
     zeigeWurf(typ: 'R' | 'H', nr: number) {
         const wurf = this.wuerfeVon(typ).find(w => w.nr === nr);
-        if (!wurf || this.aktiverWurf[typ] === nr) return;
+        if (!wurf || this.aktiverWurf[typ] === nr || this.istZu()) return;
 
         this.anschluss?.benenne('wurf', typ);
         this.merkeAktivenWurf(typ);
@@ -1250,6 +1302,7 @@ export class DomainState {
     }
 
     unlockAllStudents(scope: 'ALL' | 'R' | 'H' = 'ALL') {
+        if (this.istZu()) return;
         this.saveUndoState();
         let inScope = (s: Student) => scope === 'ALL' || (scope === 'R' ? s.schulform === 'R' : s.schulform === 'H');
         this.rawStudentsData.forEach(s => {
@@ -1263,6 +1316,7 @@ export class DomainState {
     }
 
     resetData() {
+        if (this.istZu()) return;
         if (this.anschluss) return this.anschluss.loescheFuerAlle();
         // Sonst löschte das Zurücksetzen hier, was in einem anderen Fenster entstanden ist.
         if (pruefeAnderesFenster(uiState)) return;
@@ -1274,6 +1328,7 @@ export class DomainState {
     }
 
     leere() {
+        this.abgeschlossen = false;
         this.rawStudentsData = [];
         this.klassen = [];
         this.unmatchedWishes = [];

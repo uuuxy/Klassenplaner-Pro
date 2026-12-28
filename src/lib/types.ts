@@ -149,4 +149,6 @@ export interface ProjectData {
     customCapacities?: Record<string, number>;
     /** Anzeigenamen je Klassenschlüssel, z.B. '05G1' -> '5a'. Nur wo vergeben. */
     klassenNamen?: Record<string, string>;
+    /** Der Plan ist fertig und lässt sich erst nach dem Wiederöffnen ändern (siehe DomainState.abgeschlossen). */
+    abgeschlossen?: boolean;
 }

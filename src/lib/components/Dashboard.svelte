@@ -21,6 +21,7 @@
     );
 
     let confirmReset = $state(false);
+    let fragtAbschluss = $state(false);
     /** Welche Ausgabe gerade nach ihren Spalten fragt. */
     let ausgabe = $state<'liste' | 'klassen' | null>(null);
 
@@ -72,8 +73,8 @@
                     <span aria-hidden="true" class="material-symbols-rounded">more_vert</span>
                 </button>
             {/snippet}
-            <Menuepunkt icon="upload_file" text="Schülerliste laden" tu={() => einlesen.waehleListe()} />
-            {#if domainState.darfEinteilen}<Menuepunkt icon="folder_open" text="Plan aus Datei öffnen" tu={() => einlesen.waehlePlan()} />{/if}
+            <Menuepunkt icon="upload_file" text="Schülerliste laden" aus={domainState.abgeschlossen} tu={() => einlesen.waehleListe()} />
+            {#if domainState.darfEinteilen}<Menuepunkt icon="folder_open" text="Plan aus Datei öffnen" aus={domainState.abgeschlossen} tu={() => einlesen.waehlePlan()} />{/if}
             <hr>
             <Menuepunkt icon="print" text="Drucken" tu={() => window.print()} />
             <Menuepunkt icon="table_view" text="Klassenlisten für Excel" tu={() => ausgabe = 'klassen'} />
@@ -88,10 +89,21 @@
             {#if domainState.darfEinteilen}
                 <hr>
                 <Menuepunkt
-                    icon="lock_open" text="Alle Fixierungen aufheben" zusatz="Nur {domainState.zweige[uiState.activeTab]}, verteilt neu" aus={!hatFixierteImZweig}
+                    icon="lock_open" text="Alle Fixierungen aufheben" zusatz="Nur {domainState.zweige[uiState.activeTab]}, verteilt neu" aus={!hatFixierteImZweig || domainState.abgeschlossen}
                     tu={() => domainState.nachRueckfrage('Alle Fixierungen aufheben und neu verteilen', () => domainState.unlockAllStudents(uiState.activeTab))}
                 />
-                <Menuepunkt icon="delete" text={domainState.anschluss ? 'Plan für alle löschen' : 'Plan löschen'} tu={() => confirmReset = true} />
+                {#if domainState.abgeschlossen}
+                    <Menuepunkt icon="edit" text="Plan wieder öffnen" tu={() => domainState.setzeAbgeschlossen(false)} />
+                {:else}
+                    <Menuepunkt
+                        icon="task_alt" text="Plan abschließen" zusatz="Danach lässt sich nichts mehr ändern"
+                        tu={() => { if (domainState.anschluss?.werNochDa) fragtAbschluss = true; else domainState.setzeAbgeschlossen(true); }}
+                    />
+                {/if}
+                <Menuepunkt
+                    icon="delete" text={domainState.anschluss ? 'Plan für alle löschen' : 'Plan löschen'}
+                    zusatz={domainState.abgeschlossen ? 'Erst wieder öffnen' : ''} aus={domainState.abgeschlossen} tu={() => confirmReset = true}
+                />
             {/if}
             {#snippet fuss()}
                 <hr>
@@ -108,6 +120,15 @@
         onClose={() => ausgabe = null}
     />
 {/if}
+
+<ConfirmModal
+    show={fragtAbschluss}
+    title="Plan abschließen?"
+    message={`${domainState.anschluss?.werNochDa ?? ''} Danach kann niemand mehr etwas ändern, bis ihn jemand wieder öffnet.`}
+    confirmText="Abschließen"
+    onConfirm={() => { fragtAbschluss = false; domainState.setzeAbgeschlossen(true); }}
+    onCancel={() => fragtAbschluss = false}
+/>
 
 <ConfirmModal
     show={confirmReset}

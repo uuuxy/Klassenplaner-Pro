@@ -157,6 +157,10 @@ und keine eigene Schaltfläche.
 - **Beim Schließen** nimmt Safari kein `blur()` mehr an, und das iPad kennt kein `beforeunload`.
   `sichereEingabe` in `App.svelte` meldet die Änderung deshalb selbst. Ein Feld, das nur auf `onblur`
   hört, verliert dort den letzten Eintrag.
+- **Ein abgeschlossener Plan ändert sich nicht.** Jede Methode in `domain.svelte.ts`, die den Plan ändert, beginnt
+  deshalb mit `istZu()`, und `abgeschlossen.test.ts` probiert sie alle durch; eine neue gehört dort hinein. Die
+  Oberfläche richtet sich nach `kannEinteilen`. `darfEinteilen` ist nur das Recht der Person und genügt allein
+  für „Wieder öffnen“.
 - **Drucken:** `PrintView.svelte` misst vor dem Druck, mit welcher Schriftgröße eine Klasse auf ein Blatt
   passt. Safari druckt alles um ein Fünfzehntel größer und setzt Kopf- und Fußzeile dazu, es hat dort
   ein eigenes Maß. Auf Papier stehen Kästen untereinander und nie im Raster, das trennen Firefox und
@@ -239,7 +243,12 @@ von dem das Fenster ausging. So macht niemand die Arbeit anderer zunichte.
   klingt: Dort erfährt `mitarbeit.svelte.ts` davon.
 - **`docs/datenschutz.md` verspricht der Schule etwas.** Wer mehr speichert, protokolliert oder jemandem
   mehr zeigt, ändert das Blatt mit und erzeugt die PDF neu.
-- **Rechte prüft der Server.** `darfEinteilen` in der Oberfläche blendet nur aus, was er ablehnte.
+- **Rechte prüft der Server.** `darfEinteilen` in der Oberfläche blendet nur aus, was er ablehnte. Dasselbe gilt für
+  den abgeschlossenen Plan: Ein Fenster kann noch nicht wissen, dass ihn gerade jemand abgeschlossen hat. Im
+  Dokument steht nur `abgeschlossen: true` oder nichts, und Öffnen darf nie in derselben Änderung mit anderem stehen.
+- **Tagesstände** (`TAGESSTAENDE`) bleiben ab Werk aus: Sie heben auf, was die Schule für gelöscht hält. Der Name der
+  Datei trägt den Tag, an dem weitergearbeitet wurde, und von dem an zählt die Frist. Zählte sie ab dem letzten
+  Arbeitstag, wäre der Stand von vor den Ferien schon am ersten Tag danach weg.
 - **Nach einem Neustart kennt der Server niemanden mehr**, Anmeldungen stehen nur in seinem Arbeitsspeicher.
   Das Fenster lädt dann nicht neu, sondern behält seinen Plan und reicht nach dem Anmelden nach, was noch
   nicht bestätigt war. Neu laden hieße, das zu verlieren.

@@ -18,6 +18,8 @@ export interface Verlaufszeile {
     namen?: Record<string, string>;
     kinder?: number;
     davor?: boolean;
+    /** Der Plan von davor liegt noch da, also der vom Ende des letzten Arbeitstags. */
+    ersteAmTag?: boolean;
     person: Person;
     anzahl: number;
 }
@@ -37,6 +39,8 @@ const GETAN: Record<string, string> = {
     projekt: 'eine Projektdatei geladen',
     davor: 'den früheren Plan zurückgeholt',
     loeschen: 'den Plan für alle gelöscht',
+    abschliessen: 'den Plan abgeschlossen',
+    oeffnen: 'den Plan wieder geöffnet',
     zurueck: 'einen eigenen Schritt zurückgenommen',
     vor: 'einen eigenen Schritt wiederhergestellt'
 };

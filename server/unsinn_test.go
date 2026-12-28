@@ -31,7 +31,7 @@ func (u unsinn) wert(tiefe int) any {
 
 func (u unsinn) feld() string {
 	return u.aus("", "nachname", "vorname", feldZweig, feldKlasse, feldFest, "rawData", "bku", "typ", "max", "numR", "klassen",
-		"plaetze", "nr", "merkmal:VM", "merkmal:", "platz:R1", "name:R1", "settingsR:bku", vorAktiverWurf+"R", "__proto__", "ä").(string)
+		"plaetze", "nr", "merkmal:VM", "merkmal:", "platz:R1", "name:R1", "settingsR:bku", vorAktiverWurf+"R", feldAbgeschlossen, "__proto__", "ä").(string)
 }
 
 func (u unsinn) bereich() string {
@@ -94,6 +94,8 @@ func TestUnsinnBringtNiemandenZuFall(t *testing.T) {
 			for runde := range 300 {
 				x.mu.Lock()
 				bestand, leer := x.stand.Bestand, len(x.stand.Dokument[bereichKind]) == 0
+				// Abgeschlossen nähme er nichts mehr an, und der Rest prüfte nichts.
+				delete(x.stand.Dokument[bereichPlan][bereichPlan], feldAbgeschlossen)
 				x.mu.Unlock()
 				// Ohne Kinder liefe fast jede Nachricht ins Leere.
 				if leer || runde%50 == 0 {

@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Die Pläne liegen als Dateien in einem Ordner, ohne Datenbank: Es sind zwei Pläne mit je ein paar
@@ -23,13 +24,18 @@ import (
 //	<daten>/j7/plan.json           der Plan, nach jeder Änderung neu geschrieben
 //	<daten>/j7/verlauf.jsonl       eine Zeile je Änderung
 //	<daten>/j7/davor-<nr>.json     der Plan vor einer neuen Liste
-type planablage struct{ ordner string }
+//	<daten>/j7/tag-<tag>-<nr>.json der Plan vor der ersten Änderung eines Tages, siehe tagesstand
+type planablage struct {
+	ordner string
+	// tage: So lange bleibt ein Tagesstand liegen. Mit 0 hebt der Server keinen auf.
+	tage int
+}
 
 // beiseiteGelegte: So viele Stände vor einer neuen Liste bleiben liegen.
 const beiseiteGelegte = 3
 
-func neueAblage(daten, plan string) (planablage, error) {
-	a := planablage{ordner: filepath.Join(daten, plan)}
+func neueAblage(daten, plan string, tage int) (planablage, error) {
+	a := planablage{ordner: filepath.Join(daten, plan), tage: tage}
 	// Nur für das Konto, unter dem der Server läuft: Hier stehen Daten von Kindern.
 	return a, errors.Join(os.MkdirAll(a.ordner, 0o700), raeumeHalbes(a.ordner))
 }
@@ -57,7 +63,7 @@ func (a planablage) pfad(name string) string { return filepath.Join(a.ordner, na
 func (a planablage) lies() (*planstand, []verlaufseintrag, error) {
 	roh, err := os.ReadFile(a.pfad("plan.json"))
 	if errors.Is(err, fs.ErrNotExist) {
-		if _, fehlt := os.Stat(a.pfad("verlauf.jsonl")); fehlt == nil || len(a.beiseite()) > 0 {
+		if _, fehlt := os.Stat(a.pfad("verlauf.jsonl")); fehlt == nil || len(a.beiseite()) > 0 || len(a.tagesstaende()) > 0 {
 			return nil, nil, fmt.Errorf("%s fehlt: aus der Sicherung zurücklegen oder den ganzen Ordner %s löschen",
 				a.pfad("plan.json"), a.ordner)
 		}
@@ -168,9 +174,88 @@ func (a planablage) beiseite() []int64 {
 	return nummern
 }
 
+// ── Tagesstände ──────────────────────────────────────────────────────────────
+
+// tagesstand ist der Plan, wie er vor der ersten Änderung eines Tages aussah, also am Ende des letzten Arbeitstags. Ob
+// und wie lange der Server ihn aufhebt, legt die Schule fest: Darin stehen auch Kinder, die inzwischen entfernt sind.
+type tagesstand struct {
+	// tag der Änderung. Von ihm an zählt die Frist, nicht vom Tag des Stands: Nach drei Wochen Ferien wäre gerade der
+	// schon abgelaufen, zu dem man zurückwill.
+	tag string
+	nr  int64
+}
+
+func (s tagesstand) datei() string { return fmt.Sprintf("tag-%s-%d.json", s.tag, s.nr) }
+
+const tagesform = "20060102"
+
+// schulzeit: Im Container gilt die Weltzeit, und der Tag wechselte dort erst um ein oder zwei Uhr nachts.
+var schulzeit = func() *time.Location {
+	if ort, err := time.LoadLocation("Europe/Berlin"); err == nil {
+		return ort
+	}
+	return time.Local
+}()
+
+func tagVon(zeit time.Time) string { return zeit.In(schulzeit).Format(tagesform) }
+
+func (a planablage) tagesstaende() (alle []tagesstand) {
+	dateien, err := os.ReadDir(a.ordner)
+	if err != nil {
+		return nil
+	}
+	for _, d := range dateien {
+		var s tagesstand
+		if _, err := fmt.Sscanf(d.Name(), "tag-%8s-%d.json", &s.tag, &s.nr); err == nil && s.datei() == d.Name() {
+			alle = append(alle, s)
+		}
+	}
+	return alle
+}
+
+func (a planablage) legeTagBeiseite(nr int64, tag string, stand planstand) error {
+	neu := tagesstand{tag: tag, nr: nr}
+	if err := schreibeJSONDatei(a.pfad(neu.datei()), stand); err != nil {
+		return err
+	}
+	a.loescheTage(func(s tagesstand) bool {
+		// Dieselbe oder eine höhere Nummer stammt aus der Zeit, bevor jemand eine ältere Sicherung zurückspielte.
+		return s != neu && s.nr >= nr
+	})
+	a.raeumeTage(tag)
+	return nil
+}
+
+// raeumeTage löscht, was länger liegt als erlaubt, und alles, wenn die Schule es wieder abgeschaltet hat.
+func (a planablage) raeumeTage(heute string) {
+	grenze := ""
+	if tag, err := time.Parse(tagesform, heute); err == nil {
+		grenze = tag.AddDate(0, 0, -a.tage).Format(tagesform)
+	}
+	a.loescheTage(func(s tagesstand) bool { return a.tage == 0 || s.tag < grenze })
+}
+
+func (a planablage) loescheTage(welche func(tagesstand) bool) {
+	for _, s := range a.tagesstaende() {
+		if !welche(s) {
+			continue
+		}
+		if err := a.loesche(s.datei()); err != nil {
+			slog.Warn("Tagesstand nicht gelöscht", "fehler", err)
+		}
+	}
+}
+
+// holeBeiseite liest den Plan, wie er vor der Änderung mit dieser Nummer war.
 func (a planablage) holeBeiseite(nr int64) (planstand, error) {
 	var stand planstand
-	roh, err := os.ReadFile(a.pfad(fmt.Sprintf("davor-%d.json", nr)))
+	name := fmt.Sprintf("davor-%d.json", nr)
+	if alle := a.tagesstaende(); !slices.Contains(a.beiseite(), nr) {
+		if i := slices.IndexFunc(alle, func(s tagesstand) bool { return s.nr == nr }); i >= 0 {
+			name = alle[i].datei()
+		}
+	}
+	roh, err := os.ReadFile(a.pfad(name))
 	if errors.Is(err, fs.ErrNotExist) {
 		return stand, ablehnung("Dieser Stand ist nicht mehr gespeichert.")
 	}
@@ -188,6 +273,9 @@ func (a planablage) leere(stand planstand) error {
 	fehler := a.loesche("verlauf.jsonl")
 	for _, nr := range a.beiseite() {
 		fehler = errors.Join(fehler, a.loesche(fmt.Sprintf("davor-%d.json", nr)))
+	}
+	for _, s := range a.tagesstaende() {
+		fehler = errors.Join(fehler, a.loesche(s.datei()))
 	}
 	return fehler
 }

@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -23,6 +24,9 @@ type konfiguration struct {
 	Schulname      string
 	Admins         map[string]bool
 	ProxyVertrauen bool
+	// Tagesstaende: So viele Tage bleibt der Plan liegen, wie er vor der ersten Änderung eines Tages aussah. Ab Werk
+	// keinen: Das Datenschutzblatt der Schule sagt sonst zu wenig.
+	Tagesstaende int
 	// Netze, aus denen der Server Anfragen annimmt. Leer, also aus allen, sind sie nur im Probebetrieb.
 	Netze []netip.Prefix
 	LDAP  ldapKonfig
@@ -39,6 +43,11 @@ func ladeKonfiguration(probe bool) (konfiguration, error) {
 		Schulname: wert("SCHULNAME", ""), Admins: map[string]bool{}, ProxyVertrauen: os.Getenv("PROXY_VERTRAUEN") == "1",
 		LDAP: leseLDAPKonfig(),
 	}
+	tage, err := strconv.Atoi(wert("TAGESSTAENDE", "0"))
+	if err != nil || tage < 0 || tage > 366 {
+		return k, fmt.Errorf("TAGESSTAENDE: %q ist keine Zahl von Tagen zwischen 0 und 366", os.Getenv("TAGESSTAENDE"))
+	}
+	k.Tagesstaende = tage
 	for _, konto := range liste(os.Getenv("ADMINS")) {
 		k.Admins[strings.ToLower(konto)] = true
 	}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +15,7 @@ type probeplan struct {
 	*plan
 	t     *testing.T
 	daten string
+	tage  int
 	zeit  time.Time
 }
 
@@ -30,7 +32,7 @@ func neuerPlan(t *testing.T, d dokument) *probeplan {
 // oeffne liest den Plan von der Platte wie nach einem Neustart.
 func (x *probeplan) oeffne() {
 	x.t.Helper()
-	ablage, err := neueAblage(x.daten, "j7")
+	ablage, err := neueAblage(x.daten, "j7", x.tage)
 	if err != nil {
 		x.t.Fatal(err)
 	}
@@ -404,9 +406,13 @@ func TestZweiWuerfelnGleichzeitig(t *testing.T) {
 func TestLoeschenFuerAlleLaesstNichtsZurueck(t *testing.T) {
 	x := neuerPlan(t, nil)
 	meier := x.fenster("k.meier")
+	x.ablage.tage = 14
 	neueListe(meier, "neue-liste", klein())
 	neueListe(meier, "neue-liste", klein())
+	x.zeit = x.zeit.AddDate(0, 0, 1)
 	meier.aendere(teil{Bereich: bereichKind, ID: "1"})
+	erwarte(t, "auch ein Tagesstand liegt da", len(x.ablage.tagesstaende()), 1)
+	x.zeit = x.zeit.AddDate(0, 0, 1)
 	neueListe(meier, artLoeschen, dokument{})
 	ordner := filepath.Join(x.daten, "j7")
 	dateien, err := os.ReadDir(ordner)
@@ -427,6 +433,117 @@ func TestLoeschenFuerAlleLaesstNichtsZurueck(t *testing.T) {
 	if zeilen, _ := x.liesVerlauf(0, ""); len(dateien) != 1 || len(zeilen) != 0 {
 		t.Errorf("%d Dateien, Verlauf %v", len(dateien), zeilen)
 	}
+}
+
+func TestAbgeschlossenerPlanBleibtWieErIst(t *testing.T) {
+	x := neuerPlan(t, nil)
+	meier, winter := x.fenster("k.meier"), x.fenster("r.winter")
+	abschluss := func(alt, neu any) teil {
+		return teil{Bereich: bereichPlan, ID: bereichPlan, Feld: feldAbgeschlossen, Alt: alt, Neu: neu}
+	}
+	abgelehnt := func(f *fenster, was string, grund ablehnung) {
+		t.Helper()
+		if n := f.letztes("abgelehnt"); n["grund"] != string(grund) {
+			t.Errorf("%s: %v", was, n["grund"])
+		}
+	}
+	// Für einen leeren Plan zeigt kein Fenster den Knopf zum Öffnen. Abgeschlossen bekäme ihn niemand mehr auf.
+	meier.aendere(abschluss(nil, true))
+	neueListe(winter, "neue-liste", klein())
+	neueListe(meier, "neue-liste", klein())
+	liste := x.stand.Nr
+
+	winter.aendere(abschluss(nil, true))
+	abgelehnt(winter, "das Sekretariat schließt ab", nurEinteilung)
+	meier.aendere(abschluss(nil, false))
+	abgelehnt(meier, "zwei Schreibweisen für „offen“", wertFalsch)
+	meier.aendere(abschluss(nil, true))
+	vorher := alsJSON(t, x.stand.Dokument)
+
+	winter.aendere(feld("1", "vorname", "Emir", "Emil"))
+	abgelehnt(winter, "Schülerliste", planZu)
+	meier.aendere(feld("1", feldKlasse, "R1", "R2"))
+	abgelehnt(meier, "Einteilung", planZu)
+	meier.aendere(abschluss(true, nil), feld("1", feldKlasse, "R1", "R2"))
+	abgelehnt(meier, "Öffnen und gleich etwas mit", planZu)
+	neueListe(meier, "neue-liste", klein())
+	abgelehnt(meier, "neue Liste", planZu)
+	neueListe(meier, artLoeschen, dokument{})
+	abgelehnt(meier, "Löschen", planZu)
+	x.holeDavor(meier.leitung, eingang{Kennung: neueKennung(), Nr: liste})
+	abgelehnt(meier, "früherer Plan", planZu)
+	winter.aendere(abschluss(true, nil))
+	abgelehnt(winter, "das Sekretariat öffnet", nurEinteilung)
+	x.oeffne()
+	erwarte(t, "der abgeschlossene Plan nach einem Neustart", alsJSON(t, x.stand.Dokument), vorher)
+
+	meier = x.fenster("k.meier")
+	meier.aendere(abschluss(true, nil))
+	meier.aendere(feld("1", feldKlasse, "R1", "R2"))
+	erwarte(t, "nach dem Öffnen", x.stand.Dokument[bereichKind]["1"][feldKlasse], "R2")
+}
+
+func TestTagesstaende(t *testing.T) {
+	x := neuerPlan(t, nil)
+	x.tage = 3
+	x.oeffne()
+	liegen := func() (tage []string) {
+		t.Helper()
+		for _, s := range x.ablage.tagesstaende() {
+			tage = append(tage, s.tag)
+		}
+		return tage
+	}
+	setze := func(von, nach string) { x.fenster("k.meier").aendere(feld("1", feldKlasse, von, nach)) }
+	neueListe(x.fenster("k.meier"), "neue-liste", klein())
+	setze("R1", "R2")
+	erwarte(t, "am ersten Tag gibt es noch keinen", len(liegen()), 0)
+
+	// Halb zwölf nach Weltzeit ist in Deutschland schon der nächste Tag.
+	x.zeit = time.Date(2027, 5, 3, 23, 30, 0, 0, time.UTC)
+	x.fenster("k.meier").aendere(feld("9", feldKlasse, nil, "R1"))
+	if zeilen, _ := x.liesVerlauf(0, ""); zeilen[0].ErsteAmTag {
+		t.Error("eine Änderung ohne Wirkung zählt nicht als die erste")
+	}
+	setze("R2", "R1")
+	setze("R1", "R2")
+	erwarte(t, "einer je Tag", alsJSON(t, liegen()), `["20270504"]`)
+	zeilen, _ := x.liesVerlauf(0, "")
+	if zeilen[0].ErsteAmTag || !zeilen[1].ErsteAmTag || zeilen[2].ErsteAmTag {
+		t.Fatalf("Verlauf: %s", alsJSON(t, zeilen))
+	}
+
+	// Drei Wochen Ferien: Der letzte Stand davor liegt drei Tage lang da, ab dem ersten Tag danach.
+	x.zeit = x.zeit.AddDate(0, 0, 21)
+	setze("R2", "R1")
+	zeilen, _ = x.liesVerlauf(0, "")
+	erwarte(t, "nur der von heute, der andere ist abgelaufen", alsJSON(t, liegen()), `["20270525"]`)
+	x.holeDavor(x.fenster("k.meier").leitung, eingang{Kennung: neueKennung(), Nr: zeilen[0].Nr})
+	erwarte(t, "der Plan vor den Ferien", x.stand.Dokument[bereichKind]["1"][feldKlasse], "R2")
+	x.zeit = x.zeit.AddDate(0, 0, 3)
+	x.raeumeTage()
+	erwarte(t, "am dritten Tag noch da", len(liegen()), 1)
+	x.zeit = x.zeit.AddDate(0, 0, 1)
+	x.raeumeTage()
+	erwarte(t, "danach auch ohne Änderung gelöscht", len(liegen()), 0)
+	if zeilen, _ = x.liesVerlauf(0, ""); slices.ContainsFunc(zeilen, func(z verlaufszeile) bool { return z.ErsteAmTag }) {
+		t.Errorf("der Verlauf bietet Gelöschtes an: %s", alsJSON(t, zeilen))
+	}
+
+	// Aus einer älteren Sicherung geht es mit Nummern weiter, die es schon einmal gab.
+	if err := x.ablage.legeTagBeiseite(x.stand.Nr+1, "20270601", planstand{}); err != nil {
+		t.Fatal(err)
+	}
+	setze("R2", "R1")
+	erwarte(t, "der überholte ist weg", alsJSON(t, liegen()), `["20270529"]`)
+
+	// Schaltet die Schule es ab, bleibt nichts liegen. Ebenso nach dem Löschen für alle.
+	x.tage = 0
+	x.oeffne()
+	x.raeumeTage()
+	x.zeit = x.zeit.AddDate(0, 0, 1)
+	setze("R1", "R2")
+	erwarte(t, "abgeschaltet", len(liegen()), 0)
 }
 
 func TestSekretariatNimmtZurueckWasEsDurfte(t *testing.T) {

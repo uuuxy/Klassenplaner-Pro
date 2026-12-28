@@ -16,6 +16,8 @@ describe('Verlaufstexte', () => {
     it('nennt, was jemand im Ganzen getan hat, und in welchem Zweig', () => {
         expect(getan('wuerfeln', 'H', B)).toBe('neu gewürfelt (Hauptschule)');
         expect(getan('neue-liste', '', B)).toBe('eine neue Schülerliste geladen');
+        expect(getan('abschliessen', '', B)).toBe('den Plan abgeschlossen');
+        expect(text(plan('abgeschlossen', true))).toEqual([]);
         // Eine einzelne Änderung von Hand steht schon in den Einzelheiten.
         expect(getan(undefined, undefined, B)).toBe('');
     });

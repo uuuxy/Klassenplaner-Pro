@@ -32,6 +32,9 @@ const (
 	feldZweig  = "schulform"
 	feldKlasse = "zugewiesenZu"
 	feldFest   = "isLocked"
+
+	// feldAbgeschlossen steht nur bei einem abgeschlossenen Plan da, siehe abgeschlossen.
+	feldAbgeschlossen = "abgeschlossen"
 )
 
 // teil ist die kleinste Änderung: ein Feld eines Eintrags. Ohne Feld ist der ganze Eintrag gemeint,
@@ -134,6 +137,7 @@ var felder = map[string]map[string]feldregel{
 		"numR": {einteilung: true, gueltig: zahlen(1, 10)}, "numH": {einteilung: true, gueltig: zahlen(1, 10)},
 		"fspSplitModeR": {einteilung: true, gueltig: janein}, "fspSplitModeH": {einteilung: true, gueltig: janein},
 		"defaultMaxGym": {einteilung: true, gueltig: zahlen(1, 999)}, "defaultMaxFoe": {einteilung: true, gueltig: zahlen(1, 999)},
+		feldAbgeschlossen: {einteilung: true, gueltig: func(w any) bool { return w == nil || w == true }},
 	},
 	bereichWurf: {
 		"typ": {einteilung: true, gueltig: eins("R", "H")}, "nr": {einteilung: true, gueltig: zahlen(1, 1e6)},
@@ -267,6 +271,17 @@ func (d dokument) pruefe() error {
 		}
 	}
 	return nil
+}
+
+// abgeschlossen: Der Plan ist fertig und bleibt, wie er ist, bis ihn jemand wieder öffnet. Ein leerer ist es nie, denn
+// für ihn zeigt kein Fenster den Knopf dazu.
+func (d dokument) abgeschlossen() bool {
+	return len(d[bereichKind]) > 0 && d[bereichPlan][bereichPlan][feldAbgeschlossen] == true
+}
+
+// nurAbschluss: Die Änderung betrifft allein, ob der Plan abgeschlossen ist.
+func nurAbschluss(teile []teil) bool {
+	return len(teile) == 1 && teile[0].Bereich == bereichPlan && teile[0].Feld == feldAbgeschlossen
 }
 
 // ── Änderungen übernehmen ────────────────────────────────────────────────────

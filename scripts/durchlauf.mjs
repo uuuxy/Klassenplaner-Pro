@@ -9,6 +9,7 @@
  * Jede Eingabe ist sofort gespeichert, auch die letzte vor dem Schliessen. Jeder Text
  * hebt sich genug von seinem Grund ab, hell wie dunkel, und was ein Vorleseprogramm vorläse,
  * ergibt Sinn. Das Menü lässt sich mit Maus und Tastatur bedienen, wie Material es vorgibt.
+ * An einem abgeschlossenen Plan lässt sich nichts ändern, auch nicht nach dem Neuladen.
  * Listen kommen auch aus altem Excel an: Vom Excel-Paket fehlt in der fertigen Datei ein Teil.
  * Auf dem Tablet rollt Wischen die Liste, und wer hält und zieht, setzt ein Kind um.
  * Dazu zwei Dinge, die ein Paketwechsel still brechen könnte: Die App greift nie
@@ -72,22 +73,22 @@ try {
     await werte('localStorage.clear()');
     await oeffne('file://' + DATEI);
 
-    console.log('1/10 Profil wählen');
+    console.log('1/11 Profil wählen');
     await schuss('jahrgang');
     await klick('Jahrgang 5');
     await schuss('startbildschirm');
 
-    console.log('2/10 Datei einspielen');
+    console.log('2/11 Datei einspielen');
     const feld = await werte(`document.querySelector('input[type=file][accept*="csv"]')`, false);
     await sende('DOM.setFileInputFiles', { files: [CSV], objectId: feld });
     await zeigt('Liste einlesen');
     await schuss('import-assistent');
 
-    console.log('3/10 Import bestätigen');
+    console.log('3/11 Import bestätigen');
     await klick('Liste einlesen');
     await schuss('board');
 
-    console.log('4/10 Verteilung würfeln');
+    console.log('4/11 Verteilung würfeln');
     await klick('Neu würfeln');
     await schuss('uebersicht');
     await klick('Ausführlich');
@@ -104,7 +105,7 @@ try {
     if (await gewicht() !== gewichtVorher) throw new Error('Rückgängig lässt die geänderte Einstellung stehen');
     await klick('Einstellungen');
 
-    console.log('5/10 Ein Kind ändern: Jede Angabe ist sofort gespeichert');
+    console.log('5/11 Ein Kind ändern: Jede Angabe ist sofort gespeichert');
     const gespeichert = (text) => werte(`Object.values(localStorage).some(w => w.includes(${JSON.stringify(text)}))`);
     const schreibe = async (feld, text) => {
         await werte(`(f => { f.focus(); f.select(); })([...document.querySelectorAll('.feld')].find(f => f.textContent.trim().startsWith('${feld}')).querySelector('input'))`);
@@ -138,7 +139,7 @@ try {
     await schuss('neues-kind');
     await klick('^Abbrechen$');
 
-    console.log('6/10 Menü mit Maus und Tastatur');
+    console.log('6/11 Menü mit Maus und Tastatur');
     const MENUE = '[aria-label="Menü"]';
     const fokusAuf = async (erwartet, nach) => {
         const ist = await werte(`(e => e.matches('[role=menuitem]') ? e.lastElementChild.textContent : e.ariaLabel)(document.activeElement)`);
@@ -194,7 +195,37 @@ try {
         if (await menueOffen()) throw new Error('Nach einem Klick auf den Vermerk schließt Esc das Menü nicht mehr');
     }
 
-    console.log('7/10 Auswertung öffnen, mit den Pfeiltasten');
+    console.log('7/11 Plan abschließen und wieder öffnen');
+    // Ein fixiertes Kind, damit es im offenen Plan auch etwas aufzuheben gäbe.
+    await werte(`document.querySelector('.zeile').click()`);
+    await klick('Fixieren$');
+    await mausklick(MENUE);
+    await klick('Plan abschließen');
+    await zeigt('Plan abgeschlossen');
+    // Nach dem Neuladen erst recht: Sonst wäre der Schutz weg, sobald jemand den Rechner neu startet.
+    await oeffne('file://' + DATEI);
+    await zeigt('Plan abgeschlossen');
+    const aenderbar = () => werte(`[...document.querySelectorAll('main button, main input, main [draggable=true]')]
+        .filter(e => !e.disabled && /casino|person_add|tune|lock|Fixier|Plätze in|umbenennen/.test(e.textContent + e.title + e.ariaLabel) || e.draggable).length`);
+    if (await aenderbar() > 0) throw new Error('Am abgeschlossenen Plan lässt sich noch etwas ändern');
+    await werte(`document.querySelector('.zeile').click()`);
+    await schuss('abgeschlossen');
+    if (await werte(`/Bearbeiten|Wohin verschieben/.test(document.querySelector('aside').innerText)`)) throw new Error('Ein Kind im abgeschlossenen Plan lässt sich noch bearbeiten');
+    const vorher7 = await werte('localStorage.klassenplaner_state');
+    await mausklick(MENUE);
+    await schuss('menue-abgeschlossen');
+    for (const eintrag of ['Schülerliste laden', 'Plan aus Datei öffnen', 'Alle Fixierungen aufheben', 'Plan löschen']) {
+        if (!await werte(`[...document.querySelectorAll('[role=menuitem]')].find(e => e.textContent.includes('${eintrag}')).ariaDisabled`)) throw new Error(`„${eintrag}“ ist nicht abgeblendet`);
+    }
+    await taste('Escape');
+    if (await werte('localStorage.klassenplaner_state') !== vorher7) throw new Error('Der abgeschlossene Plan hat sich geändert');
+    await klick('^Wieder öffnen$');
+    await zeigt('Neu würfeln');
+    if (await aenderbar() === 0) throw new Error('Nach dem Öffnen lässt sich nichts ändern');
+    await klick('Lösen$');
+    await werte(`document.querySelector('.zeile[aria-pressed=true]').click()`);
+
+    console.log('8/11 Auswertung öffnen, mit den Pfeiltasten');
     await werte(`document.querySelector('[aria-label="Seite"] button').focus()`);
     await taste('ArrowRight');
     await taste('Enter');
@@ -202,7 +233,7 @@ try {
     await schuss('auswertung');
 
     // Der Schalter trägt nur sein Icon als Text; die Ligatur heißt dark_mode.
-    console.log('8/10 Dunkles Schema');
+    console.log('9/11 Dunkles Schema');
     await klick('dark_mode');
     await schuss('auswertung-dunkel');
     await mausklick(MENUE);
@@ -217,7 +248,7 @@ try {
     await klick('Fertig');
     await klick('light_mode');
 
-    console.log('9/10 Jahrgang 7: Excel lesen, Spalten zuordnen, drucken, Listen ausgeben');
+    console.log('10/11 Jahrgang 7: Excel lesen, Spalten zuordnen, drucken, Listen ausgeben');
     const sieben = await browser.neueSeite();
     await sieben.oeffne('file://' + DATEI);
     await sieben.klick('Jahrgang 7');
@@ -264,7 +295,7 @@ try {
     if (!papier.includes('Auswertung für Jahrgang 7') || !papier.includes('Hauptschule')) throw new Error('Gedruckt fehlt die Auswertung');
     for (const f of sieben.unbehandelt) unbehandelt.add(f);
 
-    console.log('10/10 Auf dem Tablet, mit dem Finger');
+    console.log('11/11 Auf dem Tablet, mit dem Finger');
     // Das Ziehen übernimmt dort eine Bibliothek. Lange kam kein Kind an, und jedes Wischen griff eines, statt zu rollen.
     const tablet = await browser.neueSeite('tablet-');
     await tablet.sende('Emulation.setDeviceMetricsOverride', { width: 1180, height: 700, deviceScaleFactor: 1, mobile: true });

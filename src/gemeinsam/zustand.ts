@@ -73,6 +73,8 @@ export function liesZustand(ds: DomainState): Dokument {
     for (const [vorsatz, sammlung] of Object.entries(SAMMLUNGEN)) {
         for (const [name, wert] of Object.entries(ds[sammlung])) plan[`${vorsatz}:${name}`] = wert;
     }
+    // Offen ist das Übliche und steht nicht da: Ein Plan von früher wiche sonst schon beim Öffnen von sich selbst ab.
+    if (ds.abgeschlossen) plan.abgeschlossen = true;
     dok.plan.plan = ohneLeere(plan);
     return dok;
 }
@@ -163,7 +165,8 @@ export function zeigeZustand(ds: DomainState, dok: Dokument, teile: readonly Tei
 
 function setzePlanfeld(ds: DomainState, feld: string, wert: unknown) {
     const [vorsatz, name] = feld.split(/:(.*)/s);
-    if (vorsatz in SAMMLUNGEN && name) {
+    if (feld === 'abgeschlossen') ds.abgeschlossen = wert === true;
+    else if (vorsatz in SAMMLUNGEN && name) {
         const sammlung = SAMMLUNGEN[vorsatz as keyof typeof SAMMLUNGEN];
         const { [name]: _, ...uebrige } = ds[sammlung] as Record<string, unknown>;
         (ds as unknown as Record<string, unknown>)[sammlung] = wert == null ? uebrige : { ...uebrige, [name]: wert };

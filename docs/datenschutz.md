@@ -14,7 +14,7 @@ Eine rechtliche Prüfung ersetzt es nicht.
 - Das Programm macht einen Vorschlag, entscheiden müssen Menschen: Jedes Kind lässt sich von Hand
   umsetzen. Künstliche Intelligenz ist nicht beteiligt. Das Programm probiert viele Einteilungen durch
   und bewertet sie nach festen Regeln, die öffentlich nachzulesen sind.
-- Von selbst wird nichts gelöscht. Dafür braucht die Schule einen Termin.
+- Den Plan löscht das Programm nie von selbst. Dafür braucht die Schule einen Termin.
 - Der Quelltext ist öffentlich: <https://github.com/uuuxy/Klassenplaner-Pro>. Der Urheber hat keinen
   Zugriff auf Daten der Schule.
 
@@ -80,6 +80,11 @@ liegen dort unverschlüsselt.
 Rollen bleiben, bis sie jemand entfernt. Beim Laden einer neuen Liste bleiben bis zu drei frühere Pläne
 liegen, damit sie sich zurückholen lassen.
 
+**Tagesstände** gibt es nur, wenn die Schule sie einschaltet. Der Server legt dann vor der ersten Änderung
+eines Tages den Plan so beiseite, wie er am letzten Arbeitstag war, und löscht ihn nach so vielen Tagen, wie
+die Schule festlegt. Ein Kind, das jemand aus dem Plan entfernt, steht darin bis dahin weiter. „Plan für alle
+löschen“ entfernt auch die Tagesstände sofort.
+
 In den Sicherungen des Servers und in ausgegebenen Dateien steht alles weiter, bis auch sie gelöscht
 werden.
 
@@ -93,6 +98,7 @@ werden.
 | Wer bekommt welche Rolle, und wer ist Admin? | |
 | Wo steht der Server, und wer verwaltet ihn? Ist es nicht die Schule selbst, braucht es einen Vertrag zur Auftragsverarbeitung (Art. 28 DSGVO). | |
 | Wann wird der Plan gelöscht? Vorschlag: sobald die neuen Klassen in der Schulverwaltung eingetragen sind. | |
+| Hebt der Server Tagesstände auf, damit sich ein Versehen vom Vortag beheben lässt, und wie lange? Ohne Angabe hebt er keine auf. Vorschlag: 14 Tage. | |
 | Wo liegen die Sicherungen, und wann werden sie gelöscht? | |
 | Ist der Personalrat wegen des Verlaufs zu beteiligen? | |
 | Ist eine Datenschutz-Folgenabschätzung nötig (Art. 35 DSGVO)? | |

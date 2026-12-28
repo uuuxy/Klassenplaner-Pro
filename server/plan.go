@@ -315,6 +315,8 @@ const (
 	speichernGestoert = ablehnung("Der Server kann gerade nicht speichern. Deine letzte Änderung ist nicht übernommen.")
 	listeSchonDa      = ablehnung("Inzwischen hat schon jemand eine Liste hochgeladen. Du siehst jetzt diesen Plan.")
 	schonWeiter       = ablehnung("Das lässt sich nicht mehr zurücknehmen: Andere haben inzwischen weitergearbeitet.")
+	// Wortgleich in domain.svelte.ts: Dieselbe Meldung steht dann nur einmal da.
+	planZu = ablehnung("Der Plan ist abgeschlossen. Ändern lässt er sich erst, wenn ihn jemand wieder öffnet.")
 )
 
 // verbuche nimmt eine Änderung an, sichert sie und schickt sie an alle, auch an den Absender: Für ihn
@@ -329,6 +331,11 @@ func (p *plan) verbuche(l *leitung, e eingang) {
 		l.lehneAb(e, inzwischenErsetzt)
 		return
 	}
+	if p.stand.Dokument.abgeschlossen() && !nurAbschluss(e.Teile) {
+		l.lehneAb(e, planZu)
+		return
+	}
+	ersteAmTag := p.hebeTagAuf()
 	wirksam, uebergangen, err := p.stand.Dokument.uebernimm(e.Teile, e.Sanft, umstaende{
 		darfEinteilen: l.darfEinteilen,
 		gehaltenVon:   func(kind string) string { return p.gehaltenVon(kind, l) },
@@ -350,7 +357,7 @@ func (p *plan) verbuche(l *leitung, e eingang) {
 	p.stand.Nr++
 	p.stand.Geaendert = p.jetzt()
 	zeile := verlaufseintrag{Nr: p.stand.Nr, Zeit: p.stand.Geaendert, P: l.p, Art: e.Art, Zweig: e.Zweig,
-		Teile: ohneWuerfe(wirksam), Namen: p.stand.Dokument.namen(wirksam)}
+		Teile: ohneWuerfe(wirksam), Namen: p.stand.Dokument.namen(wirksam), ErsteAmTag: ersteAmTag}
 	if err := p.sichere(zeile); err != nil {
 		slog.Error("Änderung nicht gespeichert", "plan", p.id, "fehler", err)
 		p.stand.Nr, p.stand.Geaendert = vorher.Nr, vorher.Geaendert
@@ -379,6 +386,8 @@ func (p *plan) ersetze(l *leitung, e eingang) {
 	// verlieren könnte.
 	case !leer && !l.darfEinteilen:
 		l.lehneAb(e, nurEinteilung)
+	case p.stand.Dokument.abgeschlossen():
+		l.lehneAb(e, planZu)
 	case !gueltigeKennung(e.Bestand), e.Bestand == p.stand.Bestand:
 		l.lehneAb(e, fensterAlt)
 	default:
@@ -391,7 +400,7 @@ func (p *plan) ersetze(l *leitung, e eingang) {
 }
 
 // holeDavor macht eine neue Liste oder Projektdatei ungeschehen, auch wenn sie jemand anders geladen
-// hat und dessen Fenster längst zu ist.
+// hat und dessen Fenster längst zu ist. Ebenso alles seit Beginn eines Tages, siehe hebeTagAuf.
 func (p *plan) holeDavor(l *leitung, e eingang) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -401,6 +410,9 @@ func (p *plan) holeDavor(l *leitung, e eingang) {
 	switch {
 	case !l.darfEinteilen:
 		l.lehneAb(e, nurEinteilung)
+		return
+	case p.stand.Dokument.abgeschlossen():
+		l.lehneAb(e, planZu)
 		return
 	case e.NurEigene && slices.ContainsFunc(p.verlauf, func(v verlaufseintrag) bool { return v.Nr > e.Nr && v.P != l.p }):
 		l.lehneAb(e, schonWeiter)
@@ -427,11 +439,12 @@ func (p *plan) tausche(l *leitung, e eingang, bestand string, neu dokument) {
 		}
 	}
 	neu.ordne()
+	ersteAmTag := e.Art != artLoeschen && p.hebeTagAuf()
 	vorher, verlauf := p.stand, p.verlauf
 	p.stand.Nr++
 	p.stand.Geaendert = p.jetzt()
 	p.stand.Bestand, p.stand.Dokument = bestand, neu
-	if err := p.sichereTausch(l.p, e.Art, vorher); err != nil {
+	if err := p.sichereTausch(l.p, e.Art, vorher, ersteAmTag); err != nil {
 		slog.Error("Neuer Plan nicht gespeichert", "plan", p.id, "fehler", err)
 		p.stand, p.verlauf = vorher, verlauf
 		l.lehneAb(e, speichernGestoert)
@@ -449,19 +462,39 @@ func (p *plan) tausche(l *leitung, e eingang, bestand string, neu dokument) {
 	p.anAlle(nachricht{"typ": "marken", "marken": p.marken()})
 }
 
-func (p *plan) sichereTausch(wer int, art string, vorher planstand) error {
+func (p *plan) sichereTausch(wer int, art string, vorher planstand, ersteAmTag bool) error {
 	if art == artLoeschen {
 		p.verlauf = nil
 		return p.ablage.leere(p.stand)
 	}
 	zeile := verlaufseintrag{Nr: p.stand.Nr, Zeit: p.stand.Geaendert, P: wer, Art: art,
-		Kinder: len(p.stand.Dokument[bereichKind]), Davor: len(vorher.Dokument[bereichKind]) > 0}
+		Kinder: len(p.stand.Dokument[bereichKind]), Davor: len(vorher.Dokument[bereichKind]) > 0, ErsteAmTag: ersteAmTag}
 	if zeile.Davor {
 		if err := p.ablage.legeBeiseite(p.stand.Nr, vorher); err != nil {
 			return err
 		}
 	}
 	return p.sichere(zeile)
+}
+
+// hebeTagAuf hebt vor der ersten Änderung eines Tages den Plan auf, wie ihn der letzte Arbeitstag hinterließ. Erst
+// dann steht fest, dass es sein letzter Stand war. Ob es gelang, steht im Verlauf bei dieser Änderung.
+func (p *plan) hebeTagAuf() bool {
+	heute := tagVon(p.jetzt())
+	if p.ablage.tage == 0 || len(p.stand.Dokument[bereichKind]) == 0 || tagVon(p.stand.Geaendert) == heute {
+		return false
+	}
+	if err := p.ablage.legeTagBeiseite(p.stand.Nr+1, heute, p.stand); err != nil {
+		slog.Warn("Der Stand des letzten Arbeitstags ist nicht aufgehoben", "plan", p.id, "fehler", err)
+		return false
+	}
+	return true
+}
+
+func (p *plan) raeumeTage() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.ablage.raeumeTage(tagVon(p.jetzt()))
 }
 
 // sichere schreibt erst den Plan, dann den Verlauf. Bricht der Strom dazwischen ab, fehlt höchstens

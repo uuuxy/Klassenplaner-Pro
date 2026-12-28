@@ -43,8 +43,11 @@ const HOECHSTENS_SCHRITTE = 50;
 export const neueKennung = () =>
     Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
 
-/** Die gemerkten Würfe bleiben beim Zurücknehmen stehen, damit man zu ihnen zurückkann. */
-const ohneWuerfe = (teile: Teil[]) => teile.filter(t => t.b !== 'wurf');
+/**
+ * Was Rückgängig zurücknimmt. Die gemerkten Würfe bleiben stehen, damit man zu ihnen zurückkann. Und ob der Plan
+ * abgeschlossen ist, sagt nur, wer ihn abschließt oder öffnet: Rückgängig schlösse sonst einen, der eben aufging.
+ */
+const zumZuruecknehmen = (teile: Teil[]) => teile.filter(t => t.b !== 'wurf' && t.f !== 'abgeschlossen');
 
 export class Abgleich {
     basis = leeresDokument();
@@ -66,8 +69,11 @@ export class Abgleich {
         if (teile.length === 0) return false;
         this.gezeigt = neu;
         const kennung = this.verschicke({ typ: 'aenderung', bestand: this.eigenerBestand, art, zweig, sanft, teile });
-        this.merke(this.zurueck, { kennung, teile: ohneWuerfe(teile) });
-        this.vor = [];
+        const schritt = zumZuruecknehmen(teile);
+        if (schritt.length > 0) {
+            this.merke(this.zurueck, { kennung, teile: schritt });
+            this.vor = [];
+        }
         return true;
     }
 
@@ -164,7 +170,7 @@ export class Abgleich {
         if (eigene) {
             // Der Server weiß, was wirklich geschah und welche Werte vorher galten.
             this.aendereSchritt(n.kennung, s => {
-                s.teile = ohneWuerfe(n.teile);
+                s.teile = zumZuruecknehmen(n.teile);
                 return s.teile.length > 0;
             });
         }

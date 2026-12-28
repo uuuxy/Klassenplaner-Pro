@@ -56,7 +56,7 @@ export function zufallsschritt(f: Testfenster, zufall: (bis: number) => number) 
     const liste = f.ds.rawStudentsData;
     const s = liste[zufall(liste.length)];
     const klassen = f.ds.klassen;
-    switch (zufall(18)) {
+    switch (zufall(19)) {
         case 0: case 1: case 2: case 3:
             if (s && klassen.length) f.tu(ds => ds.moveStudent(s.id, klassen[zufall(klassen.length)].name));
             break;
@@ -87,6 +87,12 @@ export function zufallsschritt(f: Testfenster, zufall: (bis: number) => number) 
                 f.ds.klassen = [];
                 f.ds.rebuildKlassenFromData();
                 f.abgleich.ersetze('neue-liste');
+            }
+            break;
+        case 18:
+            // Seltener zu als auf, sonst prüfte der Rest nichts.
+            if (f.ds.abgeschlossen || zufall(4) === 0) {
+                f.tu(ds => ds.setzeAbgeschlossen(!ds.abgeschlossen), f.ds.abgeschlossen ? 'oeffnen' : 'abschliessen', true);
             }
             break;
     }

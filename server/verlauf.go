@@ -23,6 +23,8 @@ type verlaufseintrag struct {
 	Kinder int `json:"kinder,omitempty"`
 	// Davor: Der Plan vor dieser Liste liegt noch da und lässt sich zurückholen.
 	Davor bool `json:"davor,omitempty"`
+	// ErsteAmTag: ebenso, weil es die erste Änderung eines Tages war und die Schule Tagesstände aufhebt.
+	ErsteAmTag bool `json:"ersteAmTag,omitempty"`
 }
 
 const (
@@ -54,7 +56,7 @@ func (p *plan) liesVerlauf(vor int64, suche string) (zeilen []verlaufszeile, meh
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	suche = strings.ToLower(strings.TrimSpace(suche))
-	davor := p.ablage.beiseite()
+	davor, tage := p.ablage.beiseite(), p.ablage.tagesstaende()
 	zeilen = []verlaufszeile{}
 	for _, e := range slices.Backward(p.verlauf) {
 		if vor > 0 && e.Nr >= vor {
@@ -62,6 +64,7 @@ func (p *plan) liesVerlauf(vor int64, suche string) (zeilen []verlaufszeile, meh
 		}
 		z := verlaufszeile{verlaufseintrag: e, Person: p.personNr(e.P)}
 		z.Davor = e.Davor && slices.Contains(davor, e.Nr)
+		z.ErsteAmTag = e.ErsteAmTag && slices.ContainsFunc(tage, func(t tagesstand) bool { return t.nr == e.Nr })
 		if suche != "" && !strings.Contains(strings.ToLower(z.Person.Name), suche) {
 			z.Teile = slices.DeleteFunc(slices.Clone(e.Teile), func(t teil) bool {
 				return t.Bereich != bereichKind || !strings.Contains(strings.ToLower(e.Namen[t.ID]), suche)

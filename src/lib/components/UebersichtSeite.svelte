@@ -104,7 +104,7 @@
             <StudentCard student={kind} detail />
         </div>
 
-        {#if domainState.darfEinteilen}
+        {#if domainState.kannEinteilen}
             <div>
                 {@render ueberschrift('Wohin verschieben?')}
                 {#each vorschlaege as v (v.klasse)}
@@ -128,7 +128,7 @@
         {/if}
     {:else}
         <p class="text-md-on-surface-variant">
-            {#if domainState.darfEinteilen}
+            {#if domainState.kannEinteilen}
                 Klick ein Kind an, dann stehen hier Einzelheiten und Vorschläge. Oder zieh es in eine andere Klasse<span
                     class="hidden pointer-coarse:inline">, dafür hältst du es kurz gedrückt</span>.
             {:else}
@@ -172,7 +172,7 @@
                         class="antippbar w-full grid grid-cols-[2rem_3rem_1fr_auto] items-center py-1.5 pointer-coarse:py-3 px-2 rounded-md-small text-left {aktiv ? 'bg-md-secondary-container text-md-on-secondary-container' : ''}"
                         aria-pressed={aktiv}
                         title={aktiv ? 'Dieser Wurf ist gerade zu sehen' : 'Diesen Wurf zurückholen'}
-                        disabled={!domainState.darfEinteilen}
+                        disabled={!domainState.kannEinteilen}
                         onclick={() => { if (!aktiv) domainState.nachRueckfrage(`Wurf ${wurf.nr} zurückholen`, () => domainState.zeigeWurf(uiState.activeTab, wurf.nr)); }}
                     >
                         <strong>{wurf.nr}</strong>
