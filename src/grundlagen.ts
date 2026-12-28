@@ -20,15 +20,19 @@ import '@fontsource/google-sans/latin-ext-500.css';
 // Die vollstaendige Schrift aus `material-symbols` waere 5,1 MB gross.
 import './assets/material-symbols-subset.css';
 
-// iPad/Mobile Drag & Drop Polyfill
-import { polyfill } from "mobile-drag-drop";
-import { scrollBehaviourDragImageTranslateOverride } from "mobile-drag-drop/scroll-behaviour";
-import "mobile-drag-drop/default.css";
+// Ziehen mit dem Finger, wo es der Browser nicht selbst kann: auf Android, auf dem Handy und auf Laptops mit
+// Touchscreen. Das iPad bringt es mit und verlangt dieselbe Geste.
+import { polyfill } from 'mobile-drag-drop';
+import { scrollBehaviourDragImageTranslateOverride } from 'mobile-drag-drop/scroll-behaviour';
+import 'mobile-drag-drop/default.css';
 
-// Initialize polyfill with scroll behaviour workaround
 polyfill({
-    dragImageTranslateOverride: scrollBehaviourDragImageTranslateOverride
+    dragImageTranslateOverride: scrollBehaviourDragImageTranslateOverride,
+    // Erst halten, dann ziehen. Ohne die Wartezeit griffe jedes Wischen über die Liste ein Kind, statt zu scrollen.
+    holdToDrag: 300,
+    // Die Bibliothek fragt sonst das Ereignis nach seinem Weg, und den hat der Browser nach der Wartezeit vergessen.
+    tryFindDraggableTarget: e => (e.target as Element).closest<HTMLElement>('[draggable=true]') ?? undefined
 });
 
-// Fix for iOS Safari to allow polyfill to work correctly
-window.addEventListener('touchmove', function() {}, {passive: false});
+// Safari lässt das Ziehen sonst in ein Scrollen übergehen.
+window.addEventListener('touchmove', () => {}, { passive: false });

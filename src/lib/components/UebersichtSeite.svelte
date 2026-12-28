@@ -5,6 +5,7 @@
     import { uiState, domainState } from '../state/index';
     import { konfliktGrund } from '../state/warnungen.svelte';
     import { getEffectiveSize, musikprofil, platzbedarf, profilKlassenRolle } from '../algorithm/klassen';
+    import { nachName } from '../utils/reihenfolge';
     import StudentCard from './StudentCard.svelte';
     import LiveStats from './LiveStats.svelte';
     import Wunschmarke from './Wunschmarke.svelte';
@@ -20,7 +21,7 @@
     let ohneWunsch = $derived(
         domainState.rawStudentsData
             .filter(s => s.schulform === uiState.activeTab && domainState.istOhneWunsch(s))
-            .sort((a, b) => a.fullname.localeCompare(b.fullname, 'de'))
+            .sort(nachName)
     );
     let wuerfe = $derived(domainState.wuerfeVon(uiState.activeTab));
 
@@ -107,9 +108,9 @@
             <div>
                 {@render ueberschrift('Wohin verschieben?')}
                 {#each vorschlaege as v (v.klasse)}
-                    {@const dagegen = einwaende(v)}
-                    {@const bessert = v.wuensche > 0 || v.ohneWunsch < 0}
-                    {@const lohnt = bessert && v.wuensche >= 0 && v.ohneWunsch <= 0 && dagegen.length === 0}
+                    {const dagegen = $derived(einwaende(v))}
+                    {const bessert = $derived(v.wuensche > 0 || v.ohneWunsch < 0)}
+                    {const lohnt = $derived(bessert && v.wuensche >= 0 && v.ohneWunsch <= 0 && dagegen.length === 0)}
                     <button type="button" class="antippbar w-full flex gap-3 py-1.5 pointer-coarse:py-3 px-2 rounded-md-small text-left" onclick={() => uebernimm(v)}>
                         <strong class="shrink-0 min-w-10">{domainState.anzeigeName(v.klasse)}</strong>
                         <span class="min-w-0">
@@ -127,14 +128,19 @@
         {/if}
     {:else}
         <p class="text-md-on-surface-variant">
-            {domainState.darfEinteilen ? 'Klick ein Kind an, dann stehen hier Einzelheiten und Vorschläge. Oder zieh es in eine andere Klasse.' : 'Klick ein Kind an, dann stehen hier die Einzelheiten.'}
+            {#if domainState.darfEinteilen}
+                Klick ein Kind an, dann stehen hier Einzelheiten und Vorschläge. Oder zieh es in eine andere Klasse<span
+                    class="hidden pointer-coarse:inline">, dafür hältst du es kurz gedrückt</span>.
+            {:else}
+                Klick ein Kind an, dann stehen hier die Einzelheiten.
+            {/if}
         </p>
 
         {#if konflikte.length > 0}
             <div>
                 {@render ueberschrift(`Trennungs-Konflikte (${konflikte.length})`)}
                 {#each konflikte as { s1, s2, klasse } (`${s1.id}-${s2.id}`)}
-                    {@const grund = konfliktGrund(s1, s2)}
+                    {const grund = $derived(konfliktGrund(s1, s2))}
                     <button type="button" class="antippbar w-full block py-1 pointer-coarse:py-3 px-2 rounded-md-small text-left" onclick={() => uiState.scrollToStudent(s1)}>
                         <span class="font-medium text-md-error">{s1.vorname} {s1.nachname} und {s2.vorname} {s2.nachname}</span>
                         <span class="text-md-on-surface-variant">({domainState.anzeigeName(klasse)})</span>
@@ -158,9 +164,9 @@
                 {@render ueberschrift('Letzte Würfe')}
                 <!-- Dieselben Spalten in jeder Zeile, damit sich die Zahlen untereinander vergleichen lassen. -->
                 {#each wuerfe as wurf (wurf.nr)}
-                    {@const aktiv = domainState.aktiverWurf[uiState.activeTab] === wurf.nr}
-                    {@const z = aktiv ? domainState.kennzahlen : wurf.kennzahlen}
-                    {@const maengel = z.konflikte + z.ueberfuellt}
+                    {const aktiv = $derived(domainState.aktiverWurf[uiState.activeTab] === wurf.nr)}
+                    {const z = $derived(aktiv ? domainState.kennzahlen : wurf.kennzahlen)}
+                    {const maengel = $derived(z.konflikte + z.ueberfuellt)}
                     <button
                         type="button"
                         class="antippbar w-full grid grid-cols-[2rem_3rem_1fr_auto] items-center py-1.5 pointer-coarse:py-3 px-2 rounded-md-small text-left {aktiv ? 'bg-md-secondary-container text-md-on-secondary-container' : ''}"

@@ -10,6 +10,7 @@
  * hebt sich genug von seinem Grund ab, hell wie dunkel, und was ein Vorleseprogramm vorläse,
  * ergibt Sinn. Das Menü lässt sich mit Maus und Tastatur bedienen, wie Material es vorgibt.
  * Listen kommen auch aus altem Excel an: Vom Excel-Paket fehlt in der fertigen Datei ein Teil.
+ * Auf dem Tablet rollt Wischen die Liste, und wer hält und zieht, setzt ein Kind um.
  * Dazu zwei Dinge, die ein Paketwechsel still brechen könnte: Die App greift nie
  * auf das Netz zu, und kein Fehler bleibt unbehandelt. Und ohne Urhebervermerk und
  * Lizenztexte darf die Datei nicht weitergegeben werden.
@@ -23,7 +24,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import XLSX from 'xlsx-js-style';
-import { bis, starteBrowser } from './browser.mjs';
+import { bis, starteBrowser, warte } from './browser.mjs';
 import { sichereIconVerwendungen } from './icon-namen.mjs';
 
 const WURZEL = path.resolve(import.meta.dirname, '..');
@@ -71,22 +72,22 @@ try {
     await werte('localStorage.clear()');
     await oeffne('file://' + DATEI);
 
-    console.log('1/9 Profil wählen');
+    console.log('1/10 Profil wählen');
     await schuss('jahrgang');
     await klick('Jahrgang 5');
     await schuss('startbildschirm');
 
-    console.log('2/9 Datei einspielen');
+    console.log('2/10 Datei einspielen');
     const feld = await werte(`document.querySelector('input[type=file][accept*="csv"]')`, false);
     await sende('DOM.setFileInputFiles', { files: [CSV], objectId: feld });
     await zeigt('Liste einlesen');
     await schuss('import-assistent');
 
-    console.log('3/9 Import bestätigen');
+    console.log('3/10 Import bestätigen');
     await klick('Liste einlesen');
     await schuss('board');
 
-    console.log('4/9 Verteilung würfeln');
+    console.log('4/10 Verteilung würfeln');
     await klick('Neu würfeln');
     await schuss('uebersicht');
     await klick('Ausführlich');
@@ -103,7 +104,7 @@ try {
     if (await gewicht() !== gewichtVorher) throw new Error('Rückgängig lässt die geänderte Einstellung stehen');
     await klick('Einstellungen');
 
-    console.log('5/9 Ein Kind ändern: Jede Angabe ist sofort gespeichert');
+    console.log('5/10 Ein Kind ändern: Jede Angabe ist sofort gespeichert');
     const gespeichert = (text) => werte(`Object.values(localStorage).some(w => w.includes(${JSON.stringify(text)}))`);
     const schreibe = async (feld, text) => {
         await werte(`(f => { f.focus(); f.select(); })([...document.querySelectorAll('.feld')].find(f => f.textContent.trim().startsWith('${feld}')).querySelector('input'))`);
@@ -137,7 +138,7 @@ try {
     await schuss('neues-kind');
     await klick('^Abbrechen$');
 
-    console.log('6/9 Menü mit Maus und Tastatur');
+    console.log('6/10 Menü mit Maus und Tastatur');
     const MENUE = '[aria-label="Menü"]';
     const fokusAuf = async (erwartet, nach) => {
         const ist = await werte(`(e => e.matches('[role=menuitem]') ? e.lastElementChild.textContent : e.ariaLabel)(document.activeElement)`);
@@ -193,7 +194,7 @@ try {
         if (await menueOffen()) throw new Error('Nach einem Klick auf den Vermerk schließt Esc das Menü nicht mehr');
     }
 
-    console.log('7/9 Auswertung öffnen, mit den Pfeiltasten');
+    console.log('7/10 Auswertung öffnen, mit den Pfeiltasten');
     await werte(`document.querySelector('[aria-label="Seite"] button').focus()`);
     await taste('ArrowRight');
     await taste('Enter');
@@ -201,7 +202,7 @@ try {
     await schuss('auswertung');
 
     // Der Schalter trägt nur sein Icon als Text; die Ligatur heißt dark_mode.
-    console.log('8/9 Dunkles Schema');
+    console.log('8/10 Dunkles Schema');
     await klick('dark_mode');
     await schuss('auswertung-dunkel');
     await mausklick(MENUE);
@@ -216,7 +217,7 @@ try {
     await klick('Fertig');
     await klick('light_mode');
 
-    console.log('9/9 Jahrgang 7: Excel lesen, Spalten zuordnen, drucken, Listen ausgeben');
+    console.log('9/10 Jahrgang 7: Excel lesen, Spalten zuordnen, drucken, Listen ausgeben');
     const sieben = await browser.neueSeite();
     await sieben.oeffne('file://' + DATEI);
     await sieben.klick('Jahrgang 7');
@@ -262,6 +263,59 @@ try {
     const papier = await sieben.werte('document.body.innerText');
     if (!papier.includes('Auswertung für Jahrgang 7') || !papier.includes('Hauptschule')) throw new Error('Gedruckt fehlt die Auswertung');
     for (const f of sieben.unbehandelt) unbehandelt.add(f);
+
+    console.log('10/10 Auf dem Tablet, mit dem Finger');
+    // Das Ziehen übernimmt dort eine Bibliothek. Lange kam kein Kind an, und jedes Wischen griff eines, statt zu rollen.
+    const tablet = await browser.neueSeite('tablet-');
+    await tablet.sende('Emulation.setDeviceMetricsOverride', { width: 1180, height: 700, deviceScaleFactor: 1, mobile: true });
+    await tablet.sende('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+    await tablet.oeffne('file://' + DATEI);
+    await tablet.klick('Jahrgang 5');
+    await tablet.sende('DOM.setFileInputFiles', {
+        files: [CSV], objectId: await tablet.werte(`document.querySelector('input[type=file][accept*="csv"]')`, false)
+    });
+    await tablet.klick('Liste einlesen');
+    await tablet.zeigt('Neu würfeln');
+    await tablet.schuss('uebersicht');
+    const finger = (type, ...wo) => tablet.sende('Input.dispatchTouchEvent', { type, touchPoints: wo.map(([x, y]) => ({ x, y })) });
+    const klasseVon = id => tablet.werte(`document.getElementById('${id}').closest('[role=region]').ariaLabel`);
+    /** Ein Kind im unteren Teil des Bildes und ein Punkt in einer anderen Klasse, der gerade zu sehen ist. */
+    const griff = async () => JSON.parse(await tablet.werte(`JSON.stringify((() => {
+        const mitte = e => {
+            const r = e.getBoundingClientRect(), x = [Math.max(r.left, 0), Math.min(r.right, innerWidth)], y = [Math.max(r.top, 0), Math.min(r.bottom, innerHeight)];
+            return [(x[0] + x[1]) / 2, (y[0] + y[1]) / 2];
+        };
+        const liegtOben = e => e.contains(document.elementFromPoint(...mitte(e)));
+        const zeile = [...document.querySelectorAll('.zeile')].find(z => liegtOben(z) && mitte(z)[1] > innerHeight * 0.6);
+        const ziel = [...document.querySelectorAll('[role=region][aria-label^=Klasse]')].find(k => !k.contains(zeile) && liegtOben(k));
+        return { id: zeile.id, von: mitte(zeile), nach: mitte(ziel), ziel: ziel.ariaLabel };
+    })())`));
+
+    const wisch = await griff();
+    const hoehe = () => tablet.werte(`document.getElementById('${wisch.id}').getBoundingClientRect().y`);
+    const [vorher, sass] = [await hoehe(), await klasseVon(wisch.id)];
+    await finger('touchStart', wisch.von);
+    for (let i = 1; i <= 12; i++) {
+        await finger('touchMove', [wisch.von[0], wisch.von[1] - 20 * i]);
+        await warte(16);
+    }
+    await finger('touchEnd');
+    await bis('Wischen rollt die Liste', async () => await hoehe() < vorher - 50);
+    if (await klasseVon(wisch.id) !== sass) throw new Error('Wischen über die Liste verschiebt ein Kind');
+
+    await tablet.werte('scrollTo(0, 0)');
+    const zug = await griff();
+    await finger('touchStart', zug.von);
+    await warte(650); // länger als `holdToDrag` in grundlagen.ts
+    for (let i = 1; i <= 8; i++) {
+        await finger('touchMove', [0, 1].map(k => zug.von[k] + (zug.nach[k] - zug.von[k]) * i / 8));
+        await warte(50);
+    }
+    await warte(400); // Die Bibliothek sieht nur alle 150 Millisekunden nach, was unter dem Finger liegt.
+    await finger('touchEnd');
+    await bis('Halten und ziehen setzt das Kind um', async () => await klasseVon(zug.id) === zug.ziel);
+    for (const fund of tablet.unbehandelt) unbehandelt.add(fund);
+    for (const fund of tablet.unlesbar) unlesbar.add(fund);
 
     // Die eigentliche Kontrolle: ein Icon, das die Schrift nicht kennt, wird als
     // Wort gerendert und ist dann viel breiter als hoch.
