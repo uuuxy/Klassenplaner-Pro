@@ -459,6 +459,33 @@ describe('csvParser.ts tests', () => {
     });
 });
 
+describe('Wünsche und Trennungen an der Überschrift erkennen', () => {
+    // Je Zeile die Überschriften nach „Klasse“ und was bei „Birke Tom“ und „Linde Lea“ darin als w1, w2, dn1, dn2 herauskommt.
+    it.each([
+        ['Freund 1;Freund 2', ['Birke Tom', 'Linde Lea', '', '']],
+        ['Beste Freundin;Weitere Freunde', ['Birke Tom', 'Linde Lea', '', '']],
+        // Beide enden auf „d1“ und galten deshalb als Trennung, das genaue Gegenteil.
+        ['Freund1;Freund2', ['Birke Tom', 'Linde Lea', '', '']],
+        ['Wunschkind1;Wunschkind2', ['Birke Tom', 'Linde Lea', '', '']],
+        ['D1;D2', ['', '', 'Birke Tom', 'Linde Lea']],
+        ['Name D1;NameD2', ['', '', 'Birke Tom', 'Linde Lea']],
+        ['Freund;Getrennt von', ['Birke Tom', '', 'Linde Lea', '']],
+        ['Von Freunden trennen;Wunsch', ['Linde Lea', '', 'Birke Tom', '']],
+        ['Wunsch;Freundlichkeit', ['Birke Tom', '', '', '']]
+    ])('%s', (kopf, erwartet) => {
+        const ueberschriften = `Nachname;Vorname;Geschlecht;Klasse;${kopf}`;
+        const { students: [s] } = parseCSV(`${ueberschriften}\nAhorn;Mia;w;6a;Birke Tom;Linde Lea`, ['BKU', 'Spanisch']);
+        expect([s.w1, s.w2, s.dn1, s.dn2]).toEqual(erwartet);
+        expect(erkenneSpalten(ueberschriften.split(';'), ['BKU', 'Spanisch']).geraten).toEqual([]);
+    });
+
+    it('setzt einen Freund aus zwei Spalten zusammen', () => {
+        const { students: [s] } = parseCSV(
+            'Freund 1 Nachname;Freund 1 Vorname;Nachname;Vorname;Geschlecht;Klasse\nBirke;Tom;Ahorn;Mia;w;6a', ['BKU', 'Spanisch']);
+        expect([s.fullname, s.w1, s.w2]).toEqual(['Ahorn Mia', 'Birke Tom', '']);
+    });
+});
+
 describe('Geschlecht-Erkennung', () => {
     it('rät keine Spalte, die eine Anschrift oder schon etwas anderes ist', () => {
         const lies = (kopf: string, zeile: string) => {
@@ -476,7 +503,7 @@ describe('Geschlecht-Erkennung', () => {
         // Ein Wunsch in zwei Spalten ist eine Angabe: Bleibt eine übrig, ist sie auch keiner.
         expect(lies('Nachname;Vorname;Geschlecht;Klasse;Straße;Konfession', 'Ahorn;Mia;w;6a;Musterweg 5;ev').s.w1).toBe('');
         // Ohne eine solche Spalte bleibt es beim Raten, das Fenster beim Einlesen fragt danach.
-        expect(lies('Nachname;Vorname;Geschlecht;Klasse;Freund;Rufname', 'Ahorn;Mia;w;6a;Birke;Tom')).toMatchObject({ s: { w1: 'Birke Tom' }, geraten: ['w1Name', 'w1Vorname'] });
+        expect(lies('Nachname;Vorname;Geschlecht;Klasse;Wahl;Rufname', 'Ahorn;Mia;w;6a;Birke;Tom')).toMatchObject({ s: { w1: 'Birke Tom' }, geraten: ['w1Name', 'w1Vorname'] });
     });
 
     it.each([

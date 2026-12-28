@@ -116,11 +116,11 @@ In der Übersicht lässt sich ein Kind auch anklicken. Das Programm nennt dann f
 
 ## Mehrere Würfe vergleichen
 
-Jedes „Neu würfeln" ergibt eine etwas andere Einteilung. Die letzten fünf je Zweig bleiben erhalten und lassen sich in der Übersicht mit ihrer Wunschquote vergleichen und zurückholen, samt allem, was daran von Hand geändert wurde. Ein neuer Import, das Laden einer Projektdatei und „Daten zurücksetzen" verwerfen sie; gespeichert wird nur die angezeigte Einteilung.
+Jedes „Neu würfeln" ergibt eine etwas andere Einteilung. Die letzten fünf je Zweig bleiben erhalten und lassen sich in der Übersicht mit ihrer Wunschquote vergleichen und zurückholen, samt allem, was daran von Hand geändert wurde. Ein neuer Import, das Laden einer Projektdatei und „Plan löschen" verwerfen sie; gespeichert wird nur die angezeigte Einteilung.
 
 ## Technische Hinweise
 
-- **CSV-Import & Dynamische Header:** Das System liest die erste Zeile der CSV-Datei aus und sucht case-insensitive (unabhängig von Groß-/Kleinschreibung) nach Schlüsselbegriffen. Die Spalten können eine beliebige Reihenfolge haben. Erkannt werden Wünsche (z. B. `Wunsch 1 (Nachname)`, `Wunsch 1 (Vorname)`), Trennungen (z. B. `Darf nicht mit 1 (Nachname)`, `Trennung 1`) und Inklusion/IB (z. B. `IB bleiben zusammen`, `FSP`, `Inklusionsbedarf`). Sagt eine Überschrift nichts aus, wird die übliche Reihenfolge angenommen und beim Einlesen nachgefragt.
+- **CSV-Import & Dynamische Header:** Das System liest die erste Zeile der CSV-Datei aus und sucht case-insensitive (unabhängig von Groß-/Kleinschreibung) nach Schlüsselbegriffen. Die Spalten können eine beliebige Reihenfolge haben. Erkannt werden Wünsche (z. B. `Wunsch 1 (Nachname)`, `Wunsch 1 (Vorname)`, `Freund 1`), Trennungen (z. B. `Darf nicht mit 1 (Nachname)`, `Trennung 1`, `Getrennt von`) und Inklusion/IB (z. B. `IB bleiben zusammen`, `FSP`, `Inklusionsbedarf`). Sagt eine Überschrift nichts aus, wird die übliche Reihenfolge angenommen und beim Einlesen nachgefragt.
 - **Excel-Kompatibilität:** Deutsche Excel-Wahrheitswerte (`WAHR`, `W`, `V` für Häkchen) werden beim Import automatisch erkannt und als `true` ausgewertet.
 - **CSV-Formel-Injektion (Sicherheitsschutz):** Felder, die mit den Zeichen `=`, `+`, `-` oder `@` beginnen, bekommen beim Export einen Tabulator vorangestellt. Sonst führte Microsoft Excel sie beim Öffnen als Formel aus. Beim erneuten Einlesen fällt er wieder weg.
 - **UTF-8 Support & BOM:** Unterstützt sowohl UTF-8 als auch Windows-1252 (ANSI/Latin1) beim Import. Der CSV-Export erfolgt standardmäßig in UTF-8 inklusive BOM (Byte Order Mark), damit Microsoft Excel die Sonderzeichen und Umlaute beim Öffnen direkt korrekt darstellt.

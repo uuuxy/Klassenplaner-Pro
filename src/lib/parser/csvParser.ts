@@ -237,12 +237,14 @@ export function erkenneSpalten(headerCols: string[], profileTags: string[] = [])
     const findHeaderIndices = (pred: (h: string) => boolean): number[] =>
         headerColsLower.map((h, i) => pred(h) ? i : -1).filter(i => i !== -1);
 
-    const isW = (h: string) => (h.includes('wunsch') && !h.includes('no go') && !h.includes('trennung')) || h.includes('w1') || h.includes('w2');
+    // Vor „d1“ steht nichts, ein Zeichen oder „Name“: „Freund1“ und „Wunschkind1“ enden auf dieselben zwei Zeichen, und
+    // aus den Freunden wurden Kinder, die getrennt werden.
+    const isD = (h: string) => /trennung|trennen|getrennt von|dementi|darf nicht|no go|(^|[^\p{L}]|name)d[12]/u.test(h);
+    const isW = (h: string) => (/wunsch|freund(?!lich)/.test(h) && !isD(h)) || h.includes('w1') || h.includes('w2');
     const wunschCols = findHeaderIndices(isW);
     const wunschNameCols = wunschCols.filter(i => !headerColsLower[i].includes('vorname'));
     const wunschVornameCols = wunschCols.filter(i => headerColsLower[i].includes('vorname'));
 
-    const isD = (h: string) => h.includes('trennung') || h.includes('dementi') || h.includes('darf nicht') || h.includes('no go') || h.includes('d1') || h.includes('d2');
     const dCols = findHeaderIndices(isD);
     const dNameCols = dCols.filter(i => !headerColsLower[i].includes('vorname'));
     const dVornameCols = dCols.filter(i => headerColsLower[i].includes('vorname'));
