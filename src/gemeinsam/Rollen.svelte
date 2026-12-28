@@ -77,7 +77,7 @@
                 </thead>
                 <tbody>
                     {#each liste.personen as x (x.konto)}
-                        {@const ich = x.konto === sitzung.ich?.konto}
+                        {const ich = $derived(x.konto === sitzung.ich?.konto)}
                         <tr class="border-t border-md-outline-variant">
                             <td class={zelle}>
                                 <span class="flex items-center gap-4">

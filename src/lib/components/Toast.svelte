@@ -19,7 +19,7 @@
             {#if BILD[toast.type]}<span aria-hidden="true" class="material-symbols-rounded text-[20px]">{BILD[toast.type]}</span>{/if}
             <div class="flex-1 basis-40 py-2 whitespace-pre-wrap">{toast.message}</div>
             {#if toast.aktion}
-                {@const { text, tu } = toast.aktion}
+                {const { text, tu } = $derived(toast.aktion)}
                 <button type="button" class="knopf text-md-inverse-primary" onclick={() => { toastState.remove(toast.id); tu(); }}>{text}</button>
             {/if}
             <button type="button" class="symbolknopf text-md-inverse-on-surface" aria-label="Schließen" onclick={() => toastState.remove(toast.id)}>

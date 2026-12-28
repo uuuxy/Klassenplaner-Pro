@@ -9,11 +9,9 @@ export function wandere(ziele: HTMLElement[], um: 1 | -1) {
 export function holeFokus(knoten: HTMLElement) {
     const vorher = document.activeElement as HTMLElement | null;
     (knoten.querySelector<HTMLElement>('[data-fokus]') ?? knoten).focus();
-    return {
-        destroy() {
-            // Neben einem Seitenblatt lässt sich weiterarbeiten. Wer das tut, wird nicht zurückgeholt.
-            const jetzt = document.activeElement;
-            if (!jetzt || jetzt === document.body || knoten.contains(jetzt)) vorher?.focus({ preventScroll: true });
-        }
+    return () => {
+        // Neben einem Seitenblatt lässt sich weiterarbeiten. Wer das tut, wird nicht zurückgeholt.
+        const jetzt = document.activeElement;
+        if (!jetzt || jetzt === document.body || knoten.contains(jetzt)) vorher?.focus({ preventScroll: true });
     };
 }

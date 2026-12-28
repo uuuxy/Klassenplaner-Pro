@@ -43,7 +43,7 @@
             </nav>
         </section>
     {:else}
-        <section class="flaeche max-w-md mx-auto mt-[8vh] p-10 max-sm:p-6 text-center" class:spaet={phase === 'laden' && !hinweis}>
+        <section class={['flaeche max-w-md mx-auto mt-[8vh] p-10 max-sm:p-6 text-center', { spaet: phase === 'laden' && !hinweis }]}>
             {#if phase === 'laden'}
                 <p class="text-body-large text-md-on-surface-variant" role="status">{hinweis || 'Einen Augenblick …'}</p>
             {:else if phase === 'anmelden'}

@@ -61,7 +61,7 @@
 <!-- Ein Seitenblatt neben dem Plan, der bedienbar bleibt. Auch dafür ist die Rolle bei Google „dialog“. -->
 <div
     class="fixed inset-y-0 right-0 z-1000 w-full max-w-sm bg-md-schwebend rounded-l-md-large max-sm:rounded-none shadow-[0_0_16px_rgb(0_0_0/0.25)] flex flex-col outline-none print:hidden"
-    role="dialog" aria-label="Verlauf" tabindex="-1" use:holeFokus
+    role="dialog" aria-label="Verlauf" tabindex="-1" {@attach holeFokus}
 >
     <div class="px-6 pt-4 pb-3">
         <div class="flex items-center justify-between mb-3">
@@ -78,7 +78,7 @@
     <div class="flex-1 overflow-y-auto px-6 pb-6">
         {#if fehler}<p class="text-md-error" role="alert">{fehler}</p>{/if}
         {#each zeilen as z, i (z.nr)}
-            {@const was = getan(z.art, z.zweig, m.benennung)}
+            {const was = $derived(getan(z.art, z.zweig, m.benennung))}
             {#if i === 0 || tag(z) !== tag(zeilen[i - 1])}
                 <h3 class="mt-4 mb-1 text-title-small text-md-on-surface-variant">{tagesname(z)}</h3>
             {/if}

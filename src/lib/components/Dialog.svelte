@@ -49,7 +49,7 @@
 >
     <div
         class="dialog {breite}" role={zwingend ? 'alertdialog' : 'dialog'} aria-modal="true" aria-labelledby={id} tabindex="-1"
-        bind:this={kasten} use:holeFokus transition:scale={{ start: 0.96, duration: 120 }} onkeydown={taste}
+        bind:this={kasten} {@attach holeFokus} transition:scale={{ start: 0.96, duration: 120 }} onkeydown={taste}
     >
         <h2 {id} class="px-6 pt-6 pb-2 text-headline-small">{titel}</h2>
         <div class="px-6 py-2 min-h-0 overflow-y-auto text-body-medium text-md-on-surface-variant">{@render children()}</div>
