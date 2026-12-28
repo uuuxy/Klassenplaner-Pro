@@ -5,10 +5,13 @@ import { cleanName, tryFixUTF8Garbage } from '../utils/stringUtils';
 // Persönliche Adress-/Kontaktdaten dürfen aus Datenschutzgründen niemals
 // importiert werden (und landen damit auch nicht im Export). Schulstandort-
 // Spalten wie "AbgebSchulOrt" oder "abgebende Schule" sind bewusst ausgenommen.
+/** Anschrift, Telefon und E-Mail kommen nie in den Plan, das sagt docs/datenschutz.md zu. */
 function isAddressColumn(headerLower: string): boolean {
-    const h = headerLower.trim();
-    if (h === 'ort' || h === 'stadt' || h === 'wohnort' || h === 'plz' || h === 'ort/stadt') return true;
-    return /stra(ß|ss)e|str\.|hausnummer|haus-?nr|postleitzahl|adresse|anschrift|telefon|tel\.|handy|mobil|festnetz|rufnummer|e-?mail/.test(h);
+    // In Excel sind Überschriften oft umgebrochen: „E-⏎Mail“, „Tele-⏎fon“.
+    const h = headerLower.trim().replace(/-\s*\n\s*/g, '').replace(/\s+/g, ' ');
+    if (/stra(ß|ss)e|str\.|haus[ -]?(nummer|nr)|postleitzahl|adresse|anschrift|telefon|tel\.|handy|mobil|festnetz|rufnummer|e-?mail|kontaktdaten|notfall[ -]?(nummer|nr|kontakt)/.test(h)) return true;
+    // Kurze Wörter nur für sich: „Sorte“ ist kein Ort. Und der Ort der Schule oder der Geburt ist keine Anschrift.
+    return !/schul|geb/.test(h) && /plz|(^|[^\p{L}])((wohn)?ort|ortsteil|stadt(teil)?|str|tel(nr)?|mail|fax)(?!\p{L})/u.test(h);
 }
 
 /** Unsere eigene Spalte aus einer früheren Ausgabe. Als Teil der Liste gelesen, hielte sie jeder für die bisherige Klasse. */
@@ -586,7 +589,10 @@ export function parseCSV(csvText: string, profileTags: string[] = [], zuordnungV
         if (isActiveJ5 && idxGym < 0) {
             const zweigVal = hasSchulformHeader ? cleanName(tryFixUTF8Garbage(cols[idxSchulform] || ''), false).toUpperCase() : '';
             const eignungVal = idxSchulzweigempfehlung >= 0 ? cleanName(tryFixUTF8Garbage(cols[idxSchulzweigempfehlung] || ''), false).toUpperCase() : '';
-            const saysGym = zweigVal.includes('GYM') || zweigVal === 'G' || eignungVal.includes('GYM');
+            // Die Eignung zählt nur, wenn die Zweig-Spalte nichts sagt: Wer trotz Eignung in die Förderstufe geht, saß
+            // sonst im Gymnasium.
+            const zweigSagtFoerderstufe = zweigVal !== '' && schulform === 'H';
+            const saysGym = zweigVal.includes('GYM') || zweigVal === 'G' || (!zweigSagtFoerderstufe && eignungVal.includes('GYM'));
             if (customTags['Bläserklasse'] || customTags['Singklasse'] || saysGym) {
                 schulform = 'R';
             } else {

@@ -400,7 +400,10 @@ describe('csvParser.ts tests', () => {
                 `GYM;A;Anna;w;GYM\n` +     // Zweig + Eignung GYM -> Gymnasium (R)
                 `F;B;Bea;w;\n` +           // Zweig F, Eignung leer -> Förderstufe (H)
                 `GYM;C;Cleo;m;\n` +        // Zweig GYM, Eignung leer -> Gymnasium (R)
-                `F;D;Doro;w;ESE\n`;        // Zweig F, Eignung nicht zuordenbar -> Förderstufe (H)
+                `F;D;Doro;w;ESE\n` +       // Zweig F, Eignung nicht zuordenbar -> Förderstufe (H)
+                `F;E;Ella;w;GYM\n` +       // Zweig F trotz Eignung GYM -> Förderstufe (H), sie saß im Gymnasium
+                `Förderstufe;F;Finn;m;Gymnasium\n` +
+                `;G;Gina;w;GYM\n`;         // Zweig leer -> die Eignung entscheidet
             const result = parseCSV(csvText, ['Bläserklasse', 'Singklasse']);
             expect(result.error).toBeNull();
             const byName = (n: string) => result.students.find(s => s.nachname === n)!;
@@ -408,6 +411,9 @@ describe('csvParser.ts tests', () => {
             expect(byName('B').schulform).toBe('H');
             expect(byName('C').schulform).toBe('R');
             expect(byName('D').schulform).toBe('H');
+            expect(byName('E').schulform).toBe('H');
+            expect(byName('F').schulform).toBe('H');
+            expect(byName('G').schulform).toBe('R');
             expect(result.students.some(s => s.schulform === 'schwebend')).toBe(false);
         });
 
@@ -434,27 +440,30 @@ describe('csvParser.ts tests', () => {
         });
 
         it('never imports personal address/contact columns (Datenschutz)', () => {
-            const addressHeaders = ['Ort', 'Wohnort', 'Stadt', 'PLZ', 'Straße', 'Adresse', 'Telefon', 'E-Mail'];
+            const addressHeaders = ['Ort', 'Wohnort', 'Stadt', 'PLZ', 'Straße', 'Adresse', 'Telefon', 'E-Mail',
+                // docs/datenschutz.md sagt es auch für diese zu, sie standen aber im Plan.
+                'PLZ Ort', 'PLZ/Ort', 'Ortsteil', 'Str', 'Haus Nr.', 'Tel', 'Tel 1', 'Telnr', 'Mail', 'Mail Mutter', 'Fax', 'Notfallnummer',
+                'E-\nMail', 'Tele-\nfon', 'Wohn-\nort'];
             for (const header of addressHeaders) {
+                const csvText =
+                    `Nachname;Vorname;Geschlecht;"${header}"\n` +
+                    `Müller;Max;M;Musterdorf\n`;
+                const result = parseCSV(csvText);
+                expect(result.error).toBeNull();
+                expect(result.students.length).toBe(1);
+                expect(JSON.stringify(result.students[0]), header).not.toContain('Musterdorf');
+            }
+        });
+
+        it('keeps the school location column AbgebSchulOrt (not a personal address)', () => {
+            for (const header of ['AbgebSchulOrt', 'Ort der Schule', 'Geburtsort', 'Geb.-Ort', 'Notfallmedikament', 'Sorte', 'Titel']) {
                 const csvText =
                     `Nachname;Vorname;Geschlecht;${header}\n` +
                     `Müller;Max;M;Musterdorf\n`;
                 const result = parseCSV(csvText);
                 expect(result.error).toBeNull();
-                expect(result.students.length).toBe(1);
-                // Weder als grundschule übernommen noch in den Rohdaten gespeichert
-                expect(result.students[0].grundschule).toBe('');
-                expect(result.students[0].rawData[header]).toBeUndefined();
+                expect(result.students[0].rawData[header], header).toBe('Musterdorf');
             }
-        });
-
-        it('keeps the school location column AbgebSchulOrt (not a personal address)', () => {
-            const csvText =
-                `Nachname;Vorname;Geschlecht;AbgebSchulOrt\n` +
-                `Müller;Max;M;Musterdorf\n`;
-            const result = parseCSV(csvText);
-            expect(result.error).toBeNull();
-            expect(result.students[0].rawData['AbgebSchulOrt']).toBe('Musterdorf');
         });
     });
 });
